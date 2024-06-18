@@ -2,6 +2,10 @@
 
 ## Installing / Getting Started
 
+To clone this repository along with the private-skypilot submodule, run this command:
+```
+git clone --recurse-submodules https://github.com/adviserlabs/cli.git
+```
 After cloning the repository, run the commands below:
 ```
 # Recommended: use a new conda env to avoid package conflicts.
@@ -42,4 +46,11 @@ Navigate to the root of the repository and run `python3 skytest.py` to ensure th
 ```
 # To perform this test, navigate to private-skypilot/sky/task.py and uncomment the test function on lines 46-47
 python3 skytest.py
+```
+
+## Proper git pull command
+
+To pull this repository along with the private-skypilot submodule, run this command:
+```
+git pull --recurse-submodules
 ```
