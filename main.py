@@ -1,5 +1,7 @@
 import argparse
 import getpass
+import re
+from email_validator import validate_email, EmailNotValidError, EmailUndeliverableError
 import requests
 import importlib  
 
@@ -18,13 +20,59 @@ def create_parser():
     login_parser.set_defaults(func=login)
 
     return parser
+    
+def validate_password(password):
+    """Validate password for a minimum length and complexity."""
+    if len(password) < 8:
+        print("Password must be at least 8 characters long.")
+        return False
+    if not re.search(r'[A-Z]', password):
+        print("Password must contain at least one uppercase letter.")
+        return False
+    if not re.search(r'[a-z]', password):
+        print("Password must contain at least one lowercase letter.")
+        return False
+    if not re.search(r'[0-9]', password):
+        print("Password must contain at least one digit.")
+        return False
+    if not re.search(r'[\W_]', password):
+        print("Password must contain at least one special character.")
+        return False
+    return True
 
 def signup(args):
 
     user_signup_info = {}
     user_signup_info['name'] = input("Enter your name: ")
-    user_signup_info['email'] = input("Enter your email: ")
-    user_signup_info['password'] = getpass.getpass("Enter your password: ")
+
+    while True:
+        email = input("Enter your email: ")
+        try:
+
+            # Check that the email address is valid. Turn on check_deliverability
+            # for first-time validations like on account creation pages (but not
+            # login pages).
+            emailinfo = validate_email(email, check_deliverability=False)
+
+            # After this point, use only the normalized form of the email address,
+            # especially before going to a database query.
+            # email = emailinfo.normalized
+            user_signup_info['email'] = emailinfo.normalized
+
+            break
+
+        except EmailNotValidError as e:
+
+            # The exception message is human-readable explanation of why it's
+            # not a valid (or deliverable) email address.
+            print(str(e))
+
+    while True:
+        password = getpass.getpass("Enter your password: ")
+        if validate_password(password):
+            user_signup_info['password'] = password
+            break
+
     user_signup_info['organization'] = input("Enter your organization: ")
     user_signup_info['payment_info'] = input("Enter your payment information: ")
 
@@ -32,8 +80,21 @@ def signup(args):
 
 def login(args):
     user_login_info = {}
-    user_login_info['email'] = input("Enter your email: ")  # validate email
-    user_login_info['password'] = getpass.getpass("Enter your password: ")  # validate password
+    while True:
+        email = input("Enter your email: ")
+        try:
+            emailinfo = validate_email(email, check_deliverability=False)
+            user_login_info['email'] = emailinfo.normalized
+            break
+
+        except EmailNotValidError as e:
+            print(str(e))
+
+    while True:
+        password = getpass.getpass("Enter your password: ")
+        if validate_password(password):
+            user_login_info['password'] = password
+            break
     return user_login_info
 
 def main():
