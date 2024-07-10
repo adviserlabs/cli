@@ -80,7 +80,11 @@ def signup(args):
         password = getpass.getpass("Enter your password: ")
         if validate_password(password):
             user_signup_info['password'] = password
-            break
+            password = getpass.getpass("Enter your password again: ")
+            if user_signup_info['password'] == password:
+                user_signup_info['passwordConfirmation'] = password
+                break
+            print("Passwords do not match")
 
     user_signup_info['organization'] = input("Enter your organization: ")
     user_signup_info['payment_info'] = input("Enter your payment information: ")
