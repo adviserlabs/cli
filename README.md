@@ -1,11 +1,13 @@
 # adviser CLI
 
-## Installing / Getting Started
+A Python CLI packaged into a single binary with Pyoxidizer.
 
+## Installing / Getting Started
 To clone this repository along with the private-skypilot submodule, run this command:
 ```
-git clone --recurse-submodules https://github.com/adviserlabs/cli.git
+git clone --recurse-submodules git@github.com:adviserlabs/cli.git
 ```
+
 After cloning the repository, run the commands below:
 ```
 # Recommended: use a new conda env to avoid package conflicts.
@@ -13,12 +15,17 @@ After cloning the repository, run the commands below:
 conda create -y -n sky python=3.10
 conda activate sky
 
-cd private-skypilot
+cd private_skypilot
 pip install -e ".[aws]"
 ```
 
-## AWS cloud account setup
+## Building the Binary
+Run this:
+```
+pyoxidizer build
+```
 
+## AWS cloud account setup
 To get the **AWS access** key required by `aws configure`, please go to the [AWS IAM Management Console](https://us-east-1.console.aws.amazon.com/iam/home?region=us-east-1#/security_credentials) and click on the “Access keys” dropdown (detailed instructions [here](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html#Using_CreateAccessKey)). The **Default region name [None]:** and **Default output format [None]:** fields are optional and can be left blank to choose defaults.
 ```
 # Install boto
@@ -31,26 +38,21 @@ To use AWS IAM Identity Center (AWS SSO), see [here](https://skypilot.readthedoc
 
 **Optional**: To create a new AWS user with minimal permissions for SkyPilot, see [AWS User Creation](https://skypilot.readthedocs.io/en/latest/cloud-setup/cloud-permissions/aws.html#cloud-permissions-aws).
 
-
-
 ## Verifying cloud access
-
 After installation, run `sky check` to verify that credentials are correctly set up:
 ```
 sky check
 ```
 
-## Skypilot code access test
-
+## Skypilot Code Access Test
 Navigate to the root of the repository and run `python3 skytest.py` to ensure that we have access to functions within skypilot's codebase:
 ```
-# To perform this test, navigate to private-skypilot/sky/task.py and uncomment the test function on lines 46-47
+# To perform this test, navigate to private_skypilot/sky/task.py and uncomment the test function on lines 46-47
 python3 skytest.py
 ```
 
 ## Proper git pull command
-
-To pull this repository along with the private-skypilot submodule, run this command:
+To pull this repository along with the private_skypilot submodule, run this command:
 ```
 git pull --recurse-submodules
 ```
