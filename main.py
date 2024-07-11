@@ -87,9 +87,13 @@ def signup(args):
             print("Passwords do not match")
 
     user_signup_info['organization'] = input("Enter your organization: ")
-    user_signup_info['payment_info'] = input("Enter your payment information: ")
 
-    return user_signup_info
+    response = requests.post('http://localhost:3000/api/v1/signup', json=user_signup_info)
+
+    if response.status_code == 200:
+        return response.text
+    else:
+        return "Failed to connect to the server: " + str(response.status_code) + " " + str(response.text)
 
 def login(args):
     user_login_info = {}
@@ -116,7 +120,7 @@ def main():
     
     if hasattr(args, 'func'):
         result = args.func(args)
-        print("Operation successful for:", result)
+        print(result)
     else:
         parser.print_help()
 
