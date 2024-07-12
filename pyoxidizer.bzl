@@ -249,7 +249,7 @@ def make_exe():
     # `add_python_resources()` adds these objects to the binary, with a load
     # location as defined by the packaging policy's resource location
     # attributes.
-    exe.add_python_resources(exe.pip_install(["--disable-pip-version-check", "requests"]))
+    exe.add_python_resources(exe.pip_install(["--disable-pip-version-check", "requests", "email_validator"]))
     #exe.add_python_resources(exe.pip_install(["appdirs"]))
 
     local_package_path = "./private_skypilot"  # Adjust this path to your package directory

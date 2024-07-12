@@ -6,6 +6,7 @@ A Python CLI packaged into a single binary with Pyoxidizer.
 To clone this repository along with the private-skypilot submodule, run this command:
 ```
 git clone --recurse-submodules git@github.com:adviserlabs/cli.git
+git submodule update --init --recursive
 ```
 
 After cloning the repository, run the commands below:
@@ -55,4 +56,5 @@ python3 skytest.py
 To pull this repository along with the private_skypilot submodule, run this command:
 ```
 git pull --recurse-submodules
+git submodule update --recursive --remote
 ```
