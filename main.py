@@ -3,7 +3,11 @@ import getpass
 import re
 from email_validator import validate_email, EmailNotValidError, EmailUndeliverableError
 import requests
-import importlib  
+import importlib
+import os
+import json
+
+from cryptography.fernet import Fernet
 
 from private_skypilot.sky import task
 
@@ -18,6 +22,10 @@ def create_parser():
     # Create subparser for the "login" command
     login_parser = subparsers.add_parser('login')
     login_parser.set_defaults(func=login)
+
+    # Create subparser for the "test_protected" command
+    login_parser = subparsers.add_parser('test_protected')
+    login_parser.set_defaults(func=test_protected)
 
     return parser
     
@@ -107,12 +115,67 @@ def login(args):
         except EmailNotValidError as e:
             print(str(e))
 
-    while True:
-        password = getpass.getpass("Enter your password: ")
-        if validate_password(password):
-            user_login_info['password'] = password
-            break
-    return user_login_info
+    user_login_info['password'] = getpass.getpass("Enter your password: ")
+
+
+    response = requests.post('http://localhost:3000/api/v1/login', json=user_login_info)
+
+    response_data = None
+    if response.status_code == 200:
+        response_data = response.json()
+        save_credentials(response_data["accessToken"])
+    else:
+        response_data = {
+            "error": "Failed to connect to the server",
+            "status_code": response.status_code,
+            "response_text": response.text
+        }
+
+    return response_data
+
+def test_protected(args):
+    token = load_credentials()
+    if token:
+        headers = {
+            "Authorization": f"Bearer {token}"
+        }
+        response = requests.get('http://localhost:3000/api/v1/setup-intent', headers=headers)
+        
+        if response.status_code == 200:
+            return response.json()
+        else:
+            return {
+                "error": "Failed to connect to the server",
+                "status_code": response.status_code,
+                "response_text": response.text
+            }
+    else:
+        return {"error": "No access token found"}
+
+def save_credentials(data):
+    home_dir = os.path.expanduser("~")
+    adviser_dir = os.path.join(home_dir, ".adviser")
+
+    if not os.path.exists(adviser_dir):
+        os.makedirs(adviser_dir)
+
+    credentials_path = os.path.join(adviser_dir, "credentials")
+
+    with open(credentials_path, 'w') as credentials_file:
+        json.dump(data, credentials_file, indent=4)
+
+def load_credentials():
+    home_dir = os.path.expanduser("~")
+    credentials_path = os.path.join(home_dir, ".adviser", "credentials")
+
+    if os.path.exists(credentials_path):
+        with open(credentials_path, 'r') as credentials_file:
+            data = json.load(credentials_file)
+            return data
+    else:
+        return None
+
+
 
 def main():
     parser = create_parser()
