@@ -7,9 +7,8 @@ import importlib
 import os
 import json
 
-from cryptography.fernet import Fernet
+from private_skypilot.sky import task, launch
 
-from private_skypilot.sky import task
 
 def create_parser():
     parser = argparse.ArgumentParser(description="Adviser")
@@ -24,8 +23,8 @@ def create_parser():
     login_parser.set_defaults(func=login)
 
     # Create subparser for the "test_protected" command
-    login_parser = subparsers.add_parser('test_protected')
-    login_parser.set_defaults(func=test_protected)
+    test_protected = subparsers.add_parser('test_protected')
+    test_protected.set_defaults(func=test_protected)
 
     return parser
     
@@ -123,7 +122,7 @@ def login(args):
     response_data = None
     if response.status_code == 200:
         response_data = response.json()
-        save_credentials(response_data["accessToken"])
+        save_credentials(response_data["accessToken"], "accessToken")
     else:
         response_data = {
             "error": "Failed to connect to the server",
@@ -152,21 +151,31 @@ def test_protected(args):
     else:
         return {"error": "No access token found"}
 
-def save_credentials(data):
+def save_credentials(data, field):
     home_dir = os.path.expanduser("~")
     adviser_dir = os.path.join(home_dir, ".adviser")
 
     if not os.path.exists(adviser_dir):
         os.makedirs(adviser_dir)
 
-    credentials_path = os.path.join(adviser_dir, "credentials")
+    credentials_path = os.path.join(adviser_dir, "config")
 
+    # Read the existing JSON file if it exists
+    if os.path.exists(credentials_path):
+        with open(credentials_path, 'r') as credentials_file:
+            credentials = json.load(credentials_file)
+            if not isinstance(credentials, dict):
+                credentials = {}
+    else:
+        credentials = {}
+    credentials[field] = data
+    
     with open(credentials_path, 'w') as credentials_file:
-        json.dump(data, credentials_file, indent=4)
+        json.dump(credentials, credentials_file, indent=4)
 
 def load_credentials():
     home_dir = os.path.expanduser("~")
-    credentials_path = os.path.join(home_dir, ".adviser", "credentials")
+    credentials_path = os.path.join(home_dir, ".adviser", "config")
 
     if os.path.exists(credentials_path):
         with open(credentials_path, 'r') as credentials_file:
