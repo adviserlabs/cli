@@ -2,7 +2,7 @@ import requests
 from utils.load_credentials import load_credentials
 
 def test_protected(args):
-    token = load_credentials()
+    token = load_credentials("accessToken")
     if token:
         headers = {
             "Authorization": f"Bearer {token}"
