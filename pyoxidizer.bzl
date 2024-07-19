@@ -265,7 +265,7 @@ def make_exe():
     # Python packages.
     exe.add_python_resources(exe.read_package_root(
        path=".",
-       packages=["main", "private_skypilot"],
+       packages=["main", "argument_parser", "commands", "utils", "private_skypilot"],
     ))
 
     exe.add_python_resources(exe.read_package_root(
