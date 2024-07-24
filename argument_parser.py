@@ -20,8 +20,11 @@ def create_parser():
     test_protected_parser = subparsers.add_parser('test_protected')
     test_protected_parser.set_defaults(func=test_protected)
 
+<<<<<<< HEAD
     # Create subparser for the "run" command
     run_parser = subparsers.add_parser('run')
     run_parser.set_defaults(func=run)
 
+=======
+>>>>>>> main
     return parser
