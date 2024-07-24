@@ -1,9 +1,14 @@
 import getpass
 import requests
+import os
+from dotenv import load_dotenv
 from email_validator import validate_email, EmailNotValidError
 from utils.save_credentials import save_credentials
 
 def login(args):
+    load_dotenv()
+    BACKEND_URL = os.getenv('BACKEND_URL')
+
     user_login_info = {}
     while True:
         email = input("Enter your email: ")
@@ -16,7 +21,7 @@ def login(args):
 
     user_login_info['password'] = getpass.getpass("Enter your password: ")
 
-    response = requests.post('http://localhost:3000/api/v1/login', json=user_login_info)
+    response = requests.post(f"{BACKEND_URL}/api/v1/login", json=user_login_info)
 
     response_data = None
     if response.status_code == 200:
@@ -24,7 +29,7 @@ def login(args):
         save_credentials(response_data["accessToken"], "accessToken")
     else:
         response_data = {
-            "error": "Failed to connect to the server",
+            "error": f"Failed to connect to {BACKEND_URL}/api/v1/login",
             "status_code": response.status_code,
             "response_text": response.text
         }

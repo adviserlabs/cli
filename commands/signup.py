@@ -1,9 +1,14 @@
 import getpass
 import requests
+import os
+from dotenv import load_dotenv
 from email_validator import validate_email, EmailNotValidError
 from utils.validate_password import validate_password
 
 def signup(args):
+    load_dotenv()
+    BACKEND_URL = os.getenv('BACKEND_URL')
+
     user_signup_info = {}
     user_signup_info['name'] = input("Enter your name: ")
 
@@ -28,9 +33,9 @@ def signup(args):
 
     user_signup_info['organization'] = input("Enter your organization: ")
 
-    response = requests.post('http://localhost:3000/api/v1/signup', json=user_signup_info)
+    response = requests.post(f"{BACKEND_URL}/api/v1/signup", json=user_signup_info)
 
     if response.status_code == 200:
         return response.text
     else:
-        return "Failed to connect to the server: " + str(response.status_code) + " " + str(response.text)
+        return f"Failed to connect to {BACKEND_URL}/api/v1/signup " + str(response.status_code) + " " + str(response.text)
