@@ -1,5 +1,5 @@
 from argument_parser import create_parser
-from private_skypilot.sky import task, launch
+from private_skypilot.sky import task
 
 def main():
     parser = create_parser()
