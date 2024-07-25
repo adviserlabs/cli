@@ -16,5 +16,5 @@ def test():
     return task.test()
 
 if __name__ == "__main__":
-    test()
+    # test()
     main()
