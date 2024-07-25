@@ -4,6 +4,10 @@ from utils.load_credentials import load_credentials
 from utils.validate_credentials import validate_credentials
 from private_skypilot.sky import Task, Resources, AWS, launch
 
+# The run command begins by calling validate_credentials() to check if the user is 
+# logged in, AWS credentials exist, and are not expired. If these checks pass, 
+# validated credentials are loaded into the environment variables. Users do not 
+# need to manually set these variables; the system manages AWS credentials automatically.
 def run(args):
     if validate_credentials() != True:
         return validate_credentials()
