@@ -3,7 +3,6 @@ from commands.signup import signup
 from commands.login import login
 from commands.test_protected import test_protected
 from commands.run import run
-from commands.run_with_bucket import run_with_bucket
 
 def create_parser():
     parser = argparse.ArgumentParser(description="Adviser")
