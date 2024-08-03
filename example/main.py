@@ -5,7 +5,7 @@ content = 'Hello adviser'
 
 # Define the directory and filename
 directory = 'src'
-filename = 'output.py'
+filename = 'output.txt'
 
 # Create the directory if it doesn't exist
 os.makedirs(directory, exist_ok=True)
