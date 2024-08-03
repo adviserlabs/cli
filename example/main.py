@@ -1,7 +1,7 @@
 import os
 
 # Define the content to write to the file
-content = 'print("hello skypilot")'
+content = 'Hello adviser'
 
 # Define the directory and filename
 directory = 'src'
