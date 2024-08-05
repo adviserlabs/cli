@@ -2,7 +2,8 @@ import requests
 import os
 from utils.load_credentials import load_credentials
 from utils.validate_credentials import validate_credentials
-from private_skypilot.sky import Task, Resources, AWS, launch
+from utils.is_valid_directory import is_valid_directory
+from private_skypilot.sky import Task, Resources, AWS, launch, Storage, StoreType, StorageMode
 
 # The run command begins by calling validate_credentials() to check if the user is 
 # logged in, AWS credentials exist, and are not expired. If these checks pass, 
@@ -15,11 +16,27 @@ def run(args):
     os.environ['AWS_ACCESS_KEY_ID'] = credentials['AWS_ACCESS_KEY_ID']
     os.environ['AWS_SECRET_ACCESS_KEY'] = credentials['AWS_SECRET_ACCESS_KEY']
     os.environ['AWS_SESSION_TOKEN'] = credentials['AWS_SESSION_TOKEN']
+
     setup_command = args.setup if args.setup else None
     run_command = args.run if args.run else None
     workdir = args.workdir if args.workdir else None
+    mount = args.mount if args.mount else None
+
+    if mount:
+        parent_directory = workdir
+        directory = mount
+        if not is_valid_directory(parent_directory, directory):
+            print(f"{directory} is not a valid directory within {parent_directory}.")
+            return
+        
+        storage_1 = Storage(name="adviser-test-bucket-creation", mode=StorageMode.MOUNT)
+        storage_1.add_store(StoreType.S3)  # Transfers data from local to S3
 
     task = Task(setup=setup_command, run=run_command, workdir=workdir)
+    if mount:
+        task.set_storage_mounts({
+        f'~/adviser_workdir/{mount}': Storage(source="s3://adviser-test-bucket-creation/")
+        })
     task.set_resources(
         Resources(cloud=AWS(), instance_type='t2.medium', region='us-west-2'))
     launch(task, cluster_name='cli-cluster', down=True)

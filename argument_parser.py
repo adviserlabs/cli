@@ -25,6 +25,7 @@ def create_parser():
     run_parser.add_argument('--setup', type=str, help='Setup command to run before the main command')
     run_parser.add_argument('--run', type=str, help='Main command to run')
     run_parser.add_argument('--workdir', type=str, help='Working directory')
+    run_parser.add_argument('--mount', type=str, help='Working directory')
     run_parser.set_defaults(func=run)
 
     return parser
