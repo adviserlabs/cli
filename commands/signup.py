@@ -7,8 +7,8 @@ from utils.validate_password import validate_password
 
 def signup(args):
     load_dotenv()
-    BACKEND_URL = os.getenv('BACKEND_URL')
-
+    # BACKEND_URL = os.getenv('BACKEND_URL')
+    BACKEND_URL = "http://localhost:3000"
     user_signup_info = {}
     user_signup_info['name'] = input("Enter your name: ")
 

@@ -7,7 +7,8 @@ from utils.save_credentials import save_credentials
 
 def login(args):
     load_dotenv()
-    BACKEND_URL = os.getenv('BACKEND_URL')
+    # BACKEND_URL = os.getenv('BACKEND_URL')
+    BACKEND_URL = "http://localhost:3000"
 
     user_login_info = {}
     while True:
