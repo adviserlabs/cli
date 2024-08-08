@@ -3,6 +3,7 @@ from commands.signup import signup
 from commands.login import login
 from commands.test_protected import test_protected
 from commands.run import run
+from commands.download import download
 
 def create_parser():
     parser = argparse.ArgumentParser(description="Adviser")
@@ -27,5 +28,10 @@ def create_parser():
     run_parser.add_argument('--workdir', type=str, help='Working directory')
     run_parser.add_argument('--mount', type=str, help='Working directory')
     run_parser.set_defaults(func=run)
+
+    # Create subparser for the "download" command
+    run_parser = subparsers.add_parser('download')
+    run_parser.add_argument('--destination', type=str, help='Destination directory')
+    run_parser.set_defaults(func=download)
 
     return parser
