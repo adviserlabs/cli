@@ -26,12 +26,13 @@ def create_parser():
     run_parser.add_argument('--setup', type=str, help='Setup command to run before the main command')
     run_parser.add_argument('--run', type=str, help='Main command to run')
     run_parser.add_argument('--workdir', type=str, help='Working directory')
-    run_parser.add_argument('--mount', type=str, help='Working directory')
+    run_parser.add_argument('--mount', type=str, help='Directory to mount')
     run_parser.set_defaults(func=run)
 
     # Create subparser for the "download" command
-    run_parser = subparsers.add_parser('download')
-    run_parser.add_argument('--destination', type=str, help='Destination directory')
-    run_parser.set_defaults(func=download)
+    download_parser = subparsers.add_parser('download')
+    download_parser.add_argument('job_id', type=str, help='Job ID for the download')
+    download_parser.add_argument('--destination', type=str, help='Destination directory for downloads')
+    download_parser.set_defaults(func=download)
 
     return parser

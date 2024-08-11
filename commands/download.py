@@ -9,14 +9,17 @@ def download(args):
     destination_dir = args.destination if args.destination else "~/Downloads"
 
     #TODO make sure to fill in your root aws creds here
-    os.environ['AWS_ACCESS_KEY_ID'] = "fake_key" 
-    os.environ['AWS_SECRET_ACCESS_KEY'] = "fake_key"
+    os.environ['AWS_ACCESS_KEY_ID'] = "" 
+    os.environ['AWS_SECRET_ACCESS_KEY'] = ""
 
     #initiate s3 resource
     s3 = boto3.resource('s3')
 
     # select bucket
     my_bucket = s3.Bucket('adviser-test-bucket-creation')
+
+    #TODO: delete after demo
+    destination_dir = "/Users/jiashuhuang/Documents/Vanderbilt/Research/Hyde-lab/Handwritten-Digit-Recognition-using-Deep-Learning/Outputs"
 
     # download file into current directory
     for s3_object in my_bucket.objects.all():
