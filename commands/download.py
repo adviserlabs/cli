@@ -6,7 +6,7 @@ from utils.validate_password import validate_password
 import boto3
 
 def download(args):
-    destination_dir = args.destination if args.destination else "~/Downloads"
+    destination_dir = args.destination if args.destination else "~/Downloads" #TODO: set default to user's Output dir
 
     #TODO make sure to fill in your root aws creds here
     os.environ['AWS_ACCESS_KEY_ID'] = "" 

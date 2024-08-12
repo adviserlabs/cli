@@ -1,5 +1,6 @@
 import requests
 import os
+import sys
 from utils.load_credentials import load_credentials
 from utils.validate_credentials import validate_credentials
 from utils.is_valid_directory import is_valid_directory
@@ -23,10 +24,16 @@ def run(args):
 
 
 
-    setup_command = args.setup if args.setup else None
+    setup_command = args.setup if args.setup else "pip install -r requirements.txt"
     run_command = args.run if args.run else None
-    workdir = args.workdir if args.workdir else None
-    mount = args.mount if args.mount else None
+    workdir = args.workdir if args.workdir else None #TODO: set default to current dir of user
+    mount = args.mount if args.mount else "Outputs" #TODO: create output directory if doesn't exist
+
+    #TODO: delete after demo
+    workdir = "/Users/jiashuhuang/Documents/Vanderbilt/Research/Hyde-lab/Handwritten-Digit-Recognition-using-Deep-Learning"
+
+    #TODO: modify after demo
+    run_command = run_command[0] + " " + run_command[1]
 
     if mount:
         parent_directory = workdir
