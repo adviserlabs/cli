@@ -27,3 +27,4 @@ def download(args):
         path, filename = os.path.split(s3_object.key)
         local_file_path = os.path.join(destination_dir, filename)
         my_bucket.download_file(s3_object.key, local_file_path)
+    return f"Downloaded output files to {destination_dir}"

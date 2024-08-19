@@ -26,8 +26,8 @@ def login(args):
 
     response_data = None
     if response.status_code == 200:
-        response_data = response.json()
-        save_credentials(response_data["accessToken"], "accessToken")
+        save_credentials(response.json()["accessToken"], "accessToken")
+        response_data = "Successfully logged in"
     else:
         response_data = {
             "error": f"Failed to connect to {BACKEND_URL}/api/v1/login",

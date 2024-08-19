@@ -18,9 +18,6 @@ def run(args):
     # os.environ['AWS_SECRET_ACCESS_KEY'] = credentials['AWS_SECRET_ACCESS_KEY']
     # os.environ['AWS_SESSION_TOKEN'] = credentials['AWS_SESSION_TOKEN']
 
-    #TODO make sure to fill in your root aws creds here
-    os.environ['AWS_ACCESS_KEY_ID'] = "fake_key" 
-    os.environ['AWS_SECRET_ACCESS_KEY'] = "fake_key"
 
 
 
