@@ -8,10 +8,6 @@ import boto3
 def download(args):
     destination_dir = args.destination if args.destination else "~/Downloads" #TODO: set default to user's Output dir
 
-    #TODO make sure to fill in your root aws creds here
-    os.environ['AWS_ACCESS_KEY_ID'] = "" 
-    os.environ['AWS_SECRET_ACCESS_KEY'] = ""
-
     #initiate s3 resource
     s3 = boto3.resource('s3')
 
