@@ -20,7 +20,7 @@ def run(args):
     # os.environ['AWS_SECRET_ACCESS_KEY'] = credentials['AWS_SECRET_ACCESS_KEY']
     # os.environ['AWS_SESSION_TOKEN'] = credentials['AWS_SESSION_TOKEN']
     logger = LoggerSingleton.get_logger()
-    parser = argparse.ArgumentParser(description="Run a task")
+    parser = argparse.ArgumentParser(description="Run a job")
     parser.add_argument("run_command", nargs='+', help="Main command to run")
     parser.add_argument("--setup",required=False, help="Setup command to run before the main command")
     parser.add_argument("--workdir", required=False, help="Working directory for the task")
@@ -41,26 +41,43 @@ def run(args):
     if os.listdir(mount):
         print(f"{mount} is not empty. Please set a valid output directory using the --mount flag.")
         return
+    
+    credentials = load_credentials()
 
-    # if mount:
-    #     parent_directory = workdir
-    #     directory = mount
-    #     if not is_valid_directory(parent_directory, directory):
-    #         print(f"{directory} is not a valid directory within {parent_directory}.")
-    #         return
+    # Send a POST request to the backend to create a job
+    response = requests.post("http://localhost:3000/api/v1/jobs", json={
+        "setup": setup_command,
+        "run": run_command,
+        "workDir": workdir,
+        "mount": mount
+    }, headers={
+        "Authorization": f"Bearer {credentials['accessToken']}"
+    })
+
+    if (response.status_code != 200):
+        logger.error(f"Failed to create job")
+        if (response.status_code == 401):
+            logger.error("Please log in to create a job")
+        return
+    created_job = response.json()
+    logger.debug(f"Job created: {created_job}")
+    logger.info("Successfully created job")
         
-    #     storage_1 = Storage(name="adviser-test-bucket-creation", mode=StorageMode.MOUNT)
-    #     storage_1.add_store(StoreType.S3)  # Transfers data from local to S3
+    # storage_1 = Storage(name="adviser-test-bucket-creation", mode=StorageMode.MOUNT)
+    # storage_1.add_store(StoreType.S3)  # Transfers data from local to S3
 
-    # try:
-    #     task = Task(setup=setup_command, run=run_command, workdir=workdir)
-    #     if mount:
-    #         task.set_storage_mounts({
-    #         f'~/adviser_workdir/{mount}': Storage(source="s3://adviser-test-bucket-creation/")
-    #         })
-    #     task.set_resources(
-    #         Resources(cloud=AWS(), instance_type='t2.medium', region='us-west-2'))
-    #     launch(task, cluster_name='cli-cluster', down=True)
-    # except:
-    #     down(cluster_name="cli-cluster")
-    #     storage_1.delete(StoreType.S3)
+    try:
+        # task = Task(setup=setup_command, run=run_command, workdir=workdir)
+        # if mount:
+        #     task.set_storage_mounts({
+        #     f'~/adviser_workdir/{mount}': Storage(source="s3://adviser-test-bucket-creation/")
+        #     })
+        # task.set_resources(
+        #     Resources(cloud=AWS(), instance_type='t2.medium', region='us-west-2'))
+        # launch(task, cluster_name='cli-cluster', down=True)
+        logger.info("Job is running")
+
+    except:
+        # down(cluster_name="cli-cluster")
+        # storage_1.delete(StoreType.S3)
+        logger.error("Job failed to run")
