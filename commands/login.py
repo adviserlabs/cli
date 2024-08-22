@@ -4,11 +4,13 @@ import os
 from dotenv import load_dotenv
 from email_validator import validate_email, EmailNotValidError
 from utils.save_credentials import save_credentials
+from utils.logger import LoggerSingleton
 
 def login(args):
+    logger = LoggerSingleton.get_logger()
     load_dotenv()
-    # BACKEND_URL = os.getenv('BACKEND_URL')
-    BACKEND_URL = "http://localhost:3000"
+    BACKEND_URL = os.getenv('BACKEND_URL')
+    # BACKEND_URL = "http://localhost:3000"
 
     user_login_info = {}
     while True:
@@ -24,15 +26,8 @@ def login(args):
 
     response = requests.post(f"{BACKEND_URL}/api/v1/login", json=user_login_info)
 
-    response_data = None
     if response.status_code == 200:
         save_credentials(response.json()["accessToken"], "accessToken")
-        response_data = "Successfully logged in"
+        save_credentials(response.json()["refreshToken"], "refreshToken")
     else:
-        response_data = {
-            "error": f"Failed to connect to {BACKEND_URL}/api/v1/login",
-            "status_code": response.status_code,
-            "response_text": response.text
-        }
-
-    return response_data
+        logger.error(f"Failed to login. Please check your email and password or contact support.")
