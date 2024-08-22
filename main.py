@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 def main():
     load_dotenv()
     logger = LoggerSingleton.get_logger()
-    parser = argparse.ArgumentParser(description="Adviser CLI")
+    parser = argparse.ArgumentParser(description="Adviser CLI", usage="adviser [-h] command [args ...]")
     parser.add_argument('command', help="The command to run")
     parser.add_argument("args", nargs=argparse.REMAINDER)
   
