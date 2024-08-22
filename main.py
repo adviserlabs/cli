@@ -19,11 +19,11 @@ def main():
         command_function = getattr(command_module, args.command)
         command_function(args.args)
     except ModuleNotFoundError as error:
-        logger.debug(error.msg)
+        logger.debug(error)
         logger.error(f"Command '{args.command}' not found.")
         sys.exit(1)
     except AttributeError as error:
-        logger.debug(error.msg)
+        logger.debug(error)
         logger.error(f"Function '{args.command}' not found in module.")
         sys.exit(1)
 

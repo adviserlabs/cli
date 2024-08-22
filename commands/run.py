@@ -46,7 +46,7 @@ def run(args):
     credentials = load_credentials()
 
     # Send a POST request to the backend to create a job
-    response = requests.post("http://localhost:3000/api/v1/jobs", json={
+    response = requests.post(f"{os.getenv('BACKEND_URL')}/api/v1/jobs", json={
         "setup": setup_command,
         "run": run_command,
         "workDir": workdir,
@@ -77,6 +77,15 @@ def run(args):
         #     Resources(cloud=AWS(), instance_type='t2.medium', region='us-west-2'))
         # launch(task, cluster_name='cli-cluster', down=True)
         logger.info("Job is running")
+
+        # Wait for the job to finish
+
+        # Update job status
+        response = requests.patch(f"{os.getenv('BACKEND_URL')}/api/v1/jobs/{created_job['job']['id']}/status", json={
+            "status": "COMPLETED"
+        }, headers={
+            "Authorization": f"Bearer {credentials['accessToken']}"
+        })
 
     except:
         # down(cluster_name="cli-cluster")
