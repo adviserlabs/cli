@@ -5,6 +5,7 @@ import argparse
 from utils.load_credentials import load_credentials
 from utils.validate_credentials import validate_credentials
 from utils.is_valid_directory import is_valid_directory
+from utils.logger import LoggerSingleton
 from private_skypilot.sky import Task, Resources, AWS, launch, Storage, StoreType, StorageMode, down
 
 # The run command begins by calling validate_credentials() to check if the user is 
@@ -18,26 +19,28 @@ def run(args):
     # os.environ['AWS_ACCESS_KEY_ID'] = credentials['AWS_ACCESS_KEY_ID']
     # os.environ['AWS_SECRET_ACCESS_KEY'] = credentials['AWS_SECRET_ACCESS_KEY']
     # os.environ['AWS_SESSION_TOKEN'] = credentials['AWS_SESSION_TOKEN']
-
+    logger = LoggerSingleton.get_logger()
     parser = argparse.ArgumentParser(description="Run a task")
     parser.add_argument("run_command", nargs='+', help="Main command to run")
     parser.add_argument("--setup",required=False, help="Setup command to run before the main command")
-    parser.add_argument("--run", required=False, nargs='+', help="Main command to run")
     parser.add_argument("--workdir", required=False, help="Working directory for the task")
     parser.add_argument("--mount", required=False, help="Directory to mount")
     args = parser.parse_args(args)
-    print(args)
+    logger.debug(f"args: {args}")
 
+    run_command = ' '.join(args.run_command) if args.run_command else None
+    logger.debug(f"run_command: {run_command}")
     setup_command = args.setup if args.setup else "pip install -r requirements.txt"
-    run_command = args.run if args.run else None
-    workdir = args.workdir if args.workdir else None #TODO: set default to current dir of user
-    mount = args.mount if args.mount else "Outputs" #TODO: create output directory if doesn't exist
+    workdir = args.workdir if args.workdir else "." #TODO: set default to current dir of user
+    mount = args.mount if args.mount else "output" #TODO: create output directory if doesn't exist
 
-    #TODO: delete after demo
-    workdir = "/Users/jiashuhuang/Documents/Vanderbilt/Research/Hyde-lab/Handwritten-Digit-Recognition-using-Deep-Learning"
-
-    #TODO: modify after demo
-    # run_command = run_command[0] + " " + run_command[1]
+    # Check if mount directory exists in the workdir and it is empty
+    if not is_valid_directory(workdir, mount):
+        logger.error(f"{mount} is not a valid directory within {workdir}")
+        return
+    if os.listdir(mount):
+        print(f"{mount} is not empty. Please set a valid output directory using the --mount flag.")
+        return
 
     # if mount:
     #     parent_directory = workdir
