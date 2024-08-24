@@ -23,7 +23,7 @@ def run(args):
     # os.environ['AWS_ACCESS_KEY_ID'] = credentials['AWS_ACCESS_KEY_ID']
     # os.environ['AWS_SECRET_ACCESS_KEY'] = credentials['AWS_SECRET_ACCESS_KEY']
     # os.environ['AWS_SESSION_TOKEN'] = credentials['AWS_SESSION_TOKEN']
-    parser = argparse.ArgumentParser(description="Run a job")
+    parser = argparse.ArgumentParser(description="Run a job", usage="adviser run [-h] run_command [--setup SETUP] [--workdir WORKDIR] [--mount MOUNT]")
     parser.add_argument("run_command", nargs='+', help="Main command to run")
     parser.add_argument("--setup",required=False, help="Setup command to run before the main command")
     parser.add_argument("--workdir", required=False, help="Working directory for the task")
