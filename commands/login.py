@@ -3,6 +3,7 @@ import requests
 import os
 from dotenv import load_dotenv
 from email_validator import validate_email, EmailNotValidError
+from utils.load_credentials import load_credentials
 from utils.save_credentials import save_credentials
 from utils.logger import LoggerSingleton
 
@@ -27,7 +28,15 @@ def login(args):
     response = requests.post(f"{BACKEND_URL}/api/v1/login", json=user_login_info)
 
     if response.status_code == 200:
+        credentials = load_credentials()
+        if (credentials["refreshToken"]):
+            # Revoke the previous refresh token
+            requests.post(f"{BACKEND_URL}/api/v1/revoke-refresh-token", json={
+                "refreshToken": credentials["refreshToken"]
+            })
         save_credentials(response.json()["accessToken"], "accessToken")
         save_credentials(response.json()["refreshToken"], "refreshToken")
     else:
         logger.error(f"Failed to login. Please check your email and password or contact support.")
+
+    logger.info("Successfully logged in.")
