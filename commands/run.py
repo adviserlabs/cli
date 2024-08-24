@@ -35,13 +35,19 @@ def run(args):
     logger.debug(f"run_command: {run_command}")
     setup_command = args.setup if args.setup else "pip install -r requirements.txt"
     workdir = args.workdir if args.workdir else "." #TODO: set default to current dir of user
-    mount = args.mount if args.mount else "output" #TODO: create output directory if doesn't exist
+    mount = None
+    if (args.mount == None):
+        mount = "output"
+        logger.info("Mount directory not specified. Defaulting to 'output'. Please make sure the job output is saved in this directory.")
+    else:
+        mount = args.mount
 
     # Check if mount directory exists in the workdir and it is empty
     if not is_valid_directory(workdir, mount):
         # Create a new directory in workdir named mount
         os.makedirs(f"{workdir}/{mount}", exist_ok=True)
-    if os.listdir(mount):
+    
+    if os.listdir(f"{workdir}/{mount}"):
         print(f"{mount} is not empty. Please set a valid output directory using the --mount flag.")
         return
     
@@ -72,17 +78,17 @@ def run(args):
     logger.info(f"Successfully created job with id {job_id}")
 
     try:
-        # storage = Storage(name=bucket_name, mode=StorageMode.MOUNT)
-        # storage.add_store(StoreType.S3)  # Transfers data from local to S3
-        # task = Task(setup=setup_command, run=run_command, workdir=workdir)
-        # if mount:
-        #     task.set_storage_mounts({
-        #     f'~/adviser_workdir/{mount}': Storage(source=f"s3://{bucket_name}/")
-        #     })
-        # task.set_resources(
-        #     Resources(cloud=AWS(), instance_type='t2.medium', region='us-west-2'))
-        # logger.info(f"Job {job_id} starts running")
-        # launch(task, cluster_name=cluster_name, down=True)
+        storage = Storage(name=bucket_name, mode=StorageMode.MOUNT)
+        storage.add_store(StoreType.S3)  # Transfers data from local to S3
+        task = Task(setup=setup_command, run=run_command, workdir=workdir)
+        if mount:
+            task.set_storage_mounts({
+            f'~/adviser_workdir/{mount}': Storage(source=f"s3://{bucket_name}/")
+            })
+        task.set_resources(
+            Resources(cloud=AWS(), instance_type='t2.medium', region='us-west-2'))
+        logger.info(f"Job {job_id} starts running")
+        launch(task, cluster_name=cluster_name, down=True)
 
         # Update access token using refresh token
         response = requests.post(f"{os.getenv('BACKEND_URL')}/api/v1/refresh-token", json={
@@ -106,7 +112,13 @@ def run(args):
         })
 
     except:
+        logger.error("Job failed to run")
         down(cluster_name=cluster_name)
         s3_client = boto3.client('s3')
         s3_client.delete_bucket(Bucket=bucket_name)
-        logger.error("Job failed to run")
+        requests.patch(f"{os.getenv('BACKEND_URL')}/api/v1/jobs/{job_id}/status", json={
+            "status": "ERROR"
+        }, headers={
+            "Authorization": f"Bearer {credentials['accessToken']}"
+        })
+        
