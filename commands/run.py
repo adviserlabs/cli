@@ -1,42 +1,124 @@
 import requests
 import os
+import sys
+import argparse
 from utils.load_credentials import load_credentials
 from utils.validate_credentials import validate_credentials
+from utils.save_credentials import save_credentials
 from utils.is_valid_directory import is_valid_directory
-from private_skypilot.sky import Task, Resources, AWS, launch, Storage, StoreType, StorageMode
+from utils.logger import LoggerSingleton
+from private_skypilot.sky import Task, Resources, AWS, launch, Storage, StoreType, StorageMode, down
+import boto3
 
 # The run command begins by calling validate_credentials() to check if the user is 
 # logged in, AWS credentials exist, and are not expired. If these checks pass, 
 # validated credentials are loaded into the environment variables. Users do not 
 # need to manually set these variables; the system manages AWS credentials automatically.
 def run(args):
+    logger = LoggerSingleton.get_logger()
     if validate_credentials() != True:
-        return validate_credentials()
+        logger.error("Please log in to run a job")
+        return
+    # credentials = load_credentials()
+    # os.environ['AWS_ACCESS_KEY_ID'] = credentials['AWS_ACCESS_KEY_ID']
+    # os.environ['AWS_SECRET_ACCESS_KEY'] = credentials['AWS_SECRET_ACCESS_KEY']
+    # os.environ['AWS_SESSION_TOKEN'] = credentials['AWS_SESSION_TOKEN']
+    parser = argparse.ArgumentParser(description="Run a job", usage="adviser run [-h] run_command [--setup SETUP] [--workdir WORKDIR] [--mount MOUNT]")
+    parser.add_argument("run_command", nargs='+', help="Main command to run")
+    parser.add_argument("--setup",required=False, help="Setup command to run before the main command")
+    parser.add_argument("--workdir", required=False, help="Working directory for the task")
+    parser.add_argument("--mount", required=False, help="Directory to mount")
+    args = parser.parse_args(args)
+    logger.debug(f"args: {args}")
+
+    run_command = ' '.join(args.run_command) if args.run_command else None
+    logger.debug(f"run_command: {run_command}")
+    setup_command = args.setup if args.setup else "pip install -r requirements.txt"
+    workdir = args.workdir if args.workdir else "." #TODO: set default to current dir of user
+    mount = None
+    if (args.mount == None):
+        mount = "output"
+        logger.info("Mount directory not specified. Defaulting to 'output'. Please make sure the job output is saved in this directory.")
+    else:
+        mount = args.mount
+
+    # Check if mount directory exists in the workdir and it is empty
+    if not is_valid_directory(workdir, mount):
+        # Create a new directory in workdir named mount
+        os.makedirs(f"{workdir}/{mount}", exist_ok=True)
+    
+    if os.listdir(f"{workdir}/{mount}"):
+        print(f"{mount} is not empty. Please set a valid output directory using the --mount flag.")
+        return
+    
     credentials = load_credentials()
-    os.environ['AWS_ACCESS_KEY_ID'] = credentials['AWS_ACCESS_KEY_ID']
-    os.environ['AWS_SECRET_ACCESS_KEY'] = credentials['AWS_SECRET_ACCESS_KEY']
-    os.environ['AWS_SESSION_TOKEN'] = credentials['AWS_SESSION_TOKEN']
 
-    setup_command = args.setup if args.setup else None
-    run_command = args.run if args.run else None
-    workdir = args.workdir if args.workdir else None
-    mount = args.mount if args.mount else None
+    # Send a POST request to the backend to create a job
+    response = requests.post(f"{os.getenv('BACKEND_URL')}/api/v1/jobs", json={
+        "setup": setup_command,
+        "run": run_command,
+        "workDir": workdir,
+        "mount": mount
+    }, headers={
+        "Authorization": f"Bearer {credentials['accessToken']}"
+    })
 
-    if mount:
-        parent_directory = workdir
-        directory = mount
-        if not is_valid_directory(parent_directory, directory):
-            print(f"{directory} is not a valid directory within {parent_directory}.")
-            return
-        
-        storage_1 = Storage(name="adviser-test-bucket-creation", mode=StorageMode.MOUNT)
-        storage_1.add_store(StoreType.S3)  # Transfers data from local to S3
+    if (response.status_code != 200):
+        logger.error(f"Failed to create job")
+        if (response.status_code == 401):
+            logger.error("Please log in to create a job")
+        return
+    created_job = response.json()
 
-    task = Task(setup=setup_command, run=run_command, workdir=workdir)
-    if mount:
-        task.set_storage_mounts({
-        f'~/adviser_workdir/{mount}': Storage(source="s3://adviser-test-bucket-creation/")
+    job_id = created_job['job']['id']
+    cluster_name = f"adviser-job-{job_id}"
+    bucket_name = f"adviser-job-bucket-{job_id}"
+
+    logger.debug(f"Job created: {created_job}")
+    logger.info(f"Successfully created job with id {job_id}")
+
+    try:
+        storage = Storage(name=bucket_name, mode=StorageMode.MOUNT)
+        storage.add_store(StoreType.S3)  # Transfers data from local to S3
+        task = Task(setup=setup_command, run=run_command, workdir=workdir)
+        if mount:
+            task.set_storage_mounts({
+            f'~/adviser_workdir/{mount}': Storage(source=f"s3://{bucket_name}/")
+            })
+        task.set_resources(
+            Resources(cloud=AWS(), instance_type='t2.medium', region='us-west-2'))
+        logger.info(f"Job {job_id} starts running")
+        launch(task, cluster_name=cluster_name, down=True)
+
+        # Update access token using refresh token
+        response = requests.post(f"{os.getenv('BACKEND_URL')}/api/v1/refresh-token", json={
+            "refreshToken": credentials['refreshToken']
         })
-    task.set_resources(
-        Resources(cloud=AWS(), instance_type='t2.medium', region='us-west-2'))
-    launch(task, cluster_name='cli-cluster', down=True)
+
+        if (response.status_code != 200):
+            logger.error("Failed to refresh token")
+            raise Exception("Failed to refresh token")
+        
+        new_credentials = response.json()
+        logger.debug(f"New credentials: {new_credentials}")
+        save_credentials(new_credentials['accessToken'], "accessToken")
+        save_credentials(new_credentials['refreshToken'], "refreshToken")
+
+        # Update job status
+        response = requests.patch(f"{os.getenv('BACKEND_URL')}/api/v1/jobs/{job_id}/status", json={
+            "status": "COMPLETED"
+        }, headers={
+            "Authorization": f"Bearer {new_credentials['accessToken']}"
+        })
+
+    except:
+        logger.error("Job failed to run")
+        down(cluster_name=cluster_name)
+        s3_client = boto3.client('s3')
+        s3_client.delete_bucket(Bucket=bucket_name)
+        requests.patch(f"{os.getenv('BACKEND_URL')}/api/v1/jobs/{job_id}/status", json={
+            "status": "ERROR"
+        }, headers={
+            "Authorization": f"Bearer {credentials['accessToken']}"
+        })
+        

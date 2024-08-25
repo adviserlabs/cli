@@ -1,0 +1,52 @@
+import argparse
+import getpass
+import requests
+import os
+from dotenv import load_dotenv
+from utils.load_credentials import load_credentials
+from utils.validate_password import validate_password
+import boto3
+from utils.logger import LoggerSingleton
+from utils.is_valid_directory import is_valid_directory
+
+
+def download(args):
+    logger = LoggerSingleton.get_logger()
+    parser = argparse.ArgumentParser(description="Download output files from S3", usage="adviser job download [-h] job_id [--destination DESTINATION]")
+    parser.add_argument("job_id", help="Job ID to download output files from")
+    parser.add_argument("--destination", required=False, help="Destination directory to save downloaded files")
+    args = parser.parse_args(args)
+
+    destination_dir = args.destination if args.destination else "output" #TODO: set default to user's Output dir
+    if not is_valid_directory("", destination_dir):
+        # Create a new directory in current directory named destination_dir
+        os.makedirs(destination_dir, exist_ok=True)
+
+    # initiate s3 resource
+    s3 = boto3.resource('s3')
+
+    # Verify if the job_id is valid
+    credentials = load_credentials()
+    response = requests.get(f"{os.getenv('BACKEND_URL')}/api/v1/users/jobs/{args.job_id}", headers={
+        "Authorization": f"Bearer {credentials['accessToken']}"
+    })
+    if (response.status_code != 200):
+        logger.error("Failed to download output files")
+        if (response.status_code == 401):
+            logger.error("Please log in to download output files")
+        return
+    job = response.json()
+    if (job == None):
+        logger.error(f"Job with ID {args.job_id} not found")
+        return
+
+    # select bucket
+    my_bucket = s3.Bucket(f"adviser-job-bucket-{args.job_id}")
+
+    # download file into current directory
+    for s3_object in my_bucket.objects.all():
+        # Need to split s3_object.key into path and file name, else it will give error file not found.
+        path, filename = os.path.split(s3_object.key)
+        local_file_path = os.path.join(destination_dir, filename)
+        my_bucket.download_file(s3_object.key, local_file_path)
+    logger.info(f"Downloaded output files to {destination_dir}")

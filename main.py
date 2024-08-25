@@ -1,15 +1,31 @@
-from argument_parser import create_parser
+import argparse
+import sys
+import importlib
 from private_skypilot.sky import task
+from utils.logger import LoggerSingleton
+from dotenv import load_dotenv
 
 def main():
-    parser = create_parser()
+    load_dotenv()
+    logger = LoggerSingleton.get_logger()
+    parser = argparse.ArgumentParser(description="Adviser CLI", usage="adviser [-h] command [args ...]")
+    parser.add_argument('command', help="The command to run")
+    parser.add_argument("args", nargs=argparse.REMAINDER)
+  
     args = parser.parse_args()
-    
-    if hasattr(args, 'func'):
-        result = args.func(args)
-        print(result)
-    else:
-        parser.print_help()
+
+    try:
+        command_module = importlib.import_module(f"commands.{args.command}")
+        command_function = getattr(command_module, args.command)
+        command_function(args.args)
+    except ModuleNotFoundError as error:
+        logger.debug(error)
+        logger.error(f"Command '{args.command}' not found.")
+        sys.exit(1)
+    except AttributeError as error:
+        logger.debug(error)
+        logger.error(f"Function '{args.command}' not found in module.")
+        sys.exit(1)
 
 def test():
     print(task.test())
