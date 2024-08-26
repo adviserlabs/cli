@@ -39,10 +39,29 @@ To use AWS IAM Identity Center (AWS SSO), see [here](https://skypilot.readthedoc
 
 **Optional**: To create a new AWS user with minimal permissions for SkyPilot, see [AWS User Creation](https://skypilot.readthedocs.io/en/latest/cloud-setup/cloud-permissions/aws.html#cloud-permissions-aws).
 
+## Azure
+Install dependencies:
+
+```
+conda activate sky
+brew install az
+pip install skypilot[azure]
+az login
+# subscription ID comes from Azure subscriptions page
+az account set -s a32a7eeb-328a-4a8f-ac17-5f5073175305
+```
+
 ## Verifying cloud access
 After installation, run `sky check` to verify that credentials are correctly set up:
 ```
 sky check
+```
+
+If you've done it right, you should see at the very end at least:
+```
+Enabled clouds
+  AWS
+  Azure
 ```
 
 ## Skypilot Code Access Test
