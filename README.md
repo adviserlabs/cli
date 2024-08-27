@@ -23,6 +23,8 @@ pip install -e ".[aws]"
 ## Building the Binary
 Run this:
 ```
+# if it asks for a password, this is you Github access token
+# you generate that from your personal settings, developer section
 pip install skypilot@git+https://github.com/adviserlabs/private_skypilot.git
 pip install pyinstaller
 pyinstaller cli.py
