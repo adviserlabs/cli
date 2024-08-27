@@ -5,6 +5,14 @@ from private_skypilot.sky import task
 from utils.logger import LoggerSingleton
 from dotenv import load_dotenv
 
+# For compilation
+from commands.signup import signup
+from commands.login import login
+from commands.test_protected import test_protected
+from commands.run import run
+from commands.job import job
+
+
 def main():
     load_dotenv()
     logger = LoggerSingleton.get_logger()

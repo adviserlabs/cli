@@ -48,7 +48,7 @@ def run(args):
         os.makedirs(f"{workdir}/{mount}", exist_ok=True)
     
     if os.listdir(f"{workdir}/{mount}"):
-        print(f"{mount} is not empty. Please set a valid output directory using the --mount flag.")
+        logger.error(f"{mount} is not empty. Please set a valid output directory using the --mount flag.")
         return
     
     credentials = load_credentials()
@@ -113,12 +113,15 @@ def run(args):
 
     except:
         logger.error("Job failed to run")
-        down(cluster_name=cluster_name)
-        s3_client = boto3.client('s3')
-        s3_client.delete_bucket(Bucket=bucket_name)
         requests.patch(f"{os.getenv('BACKEND_URL')}/api/v1/jobs/{job_id}/status", json={
             "status": "ERROR"
         }, headers={
             "Authorization": f"Bearer {credentials['accessToken']}"
         })
         
+        s3_client = boto3.client('s3')
+        s3_client.delete_bucket(Bucket=bucket_name)
+        try:
+            down(cluster_name=cluster_name)
+        except:
+            logger.error("Cluster is not created")

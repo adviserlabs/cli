@@ -3,6 +3,9 @@ import argparse
 import sys
 import importlib
 
+from commands.job_commands.download import download
+from commands.job_commands.ls import ls
+
 def job(args):
     logger = LoggerSingleton.get_logger()
     logger.debug(f"Running job command with args: {args}")
