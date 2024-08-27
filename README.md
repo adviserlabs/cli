@@ -32,7 +32,11 @@ pyinstaller cli.py
 ```
 
 ## AWS cloud account setup
-To get the **AWS access** key required by `aws configure`, please go to the [AWS IAM Management Console](https://us-east-1.console.aws.amazon.com/iam/home?region=us-east-1#/security_credentials) and click on the “Access keys” dropdown (detailed instructions [here](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html#Using_CreateAccessKey)). The **Default region name [None]:** and **Default output format [None]:** fields are optional and can be left blank to choose defaults.
+To get the **AWS access** key required by `aws configure`, please go to the
+[AWS IAM Management Console](https://us-east-1.console.aws.amazon.com/iam/home?region=us-east-1#/security_credentials)
+and click on the 'Access keys' dropdown (detailed instructions [here](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html#Using_CreateAccessKey)).
+The **Default region name [None]:** and **Default output format [None]:** fields are optional and can be left blank to choose defaults.
+
 ```
 # Install boto
 pip install boto3
@@ -40,9 +44,11 @@ pip install boto3
 # Configure your AWS credentials
 aws configure
 ```
+
 To use AWS IAM Identity Center (AWS SSO), see [here](https://skypilot.readthedocs.io/en/latest/cloud-setup/cloud-auth.html#aws-sso) for instructions.
 
-**Optional**: To create a new AWS user with minimal permissions for SkyPilot, see [AWS User Creation](https://skypilot.readthedocs.io/en/latest/cloud-setup/cloud-permissions/aws.html#cloud-permissions-aws).
+**Optional**: To create a new AWS user with minimal permissions for SkyPilot,
+see [AWS User Creation](https://skypilot.readthedocs.io/en/latest/cloud-setup/cloud-permissions/aws.html#cloud-permissions-aws).
 
 ## Azure
 Install dependencies:
