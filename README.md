@@ -23,7 +23,12 @@ pip install -e ".[aws]"
 ## Building the Binary
 Run this:
 ```
-pyoxidizer build
+pip install skypilot@git+https://github.com/adviserlabs/private_skypilot.git
+pip install pyinstaller
+pyinstaller cli.py
+
+# to test the built CLI
+./dist/cli/cli
 ```
 
 ## AWS cloud account setup
