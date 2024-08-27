@@ -29,7 +29,7 @@ def login(args):
 
     if response.status_code == 200:
         credentials = load_credentials()
-        if (credentials["refreshToken"]):
+        if ("refreshToken" in credentials.keys()):
             # Revoke the previous refresh token
             requests.post(f"{BACKEND_URL}/api/v1/revoke-refresh-token", json={
                 "refreshToken": credentials["refreshToken"]
@@ -38,5 +38,6 @@ def login(args):
         save_credentials(response.json()["refreshToken"], "refreshToken")
     else:
         logger.error(f"Failed to login. Please check your email and password or contact support.")
+        return
 
     logger.info("Successfully logged in.")
