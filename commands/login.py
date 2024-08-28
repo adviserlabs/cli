@@ -10,7 +10,9 @@ from utils.logger import LoggerSingleton
 def login(args):
     logger = LoggerSingleton.get_logger()
     load_dotenv()
-    BACKEND_URL = os.getenv('BACKEND_URL')
+    BACKEND_URL = os.environ.get('BACKEND_URL', 'https://api.adviser.sh')
+
+    # in DEV mode we would want to do this
     # BACKEND_URL = "http://localhost:3000"
 
     user_login_info = {}
