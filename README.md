@@ -70,6 +70,31 @@ az login
 az account set -s a32a7eeb-328a-4a8f-ac17-5f5073175305
 ```
 
+## Supported Instance types with Intel CPU:
+
+### AWS:
+```
+General Purpose: T2, T3, M4, M5zn, M5n, M5, M6in, M6i, Mac, M7i-flex, M7i
+Compute Optimized: C4, C5n, C5, C6in, C6i, C7i-flex, C7i
+Memory Optimized: z1d, X1e, X1, X2iezn, X2iedn, X2idn, R4, R5b, R5n, R5, R6in, R6i, R7iz, R7i,
+Accelerated Computing: VT1, F1, DL2q, DL1, Inf1, Trn1, G3, G4dn, P2, P3, P4
+Storage Optimized: H1, D2, D3en, D3, I3en, I3, I4i
+HPC Optimized: Hpc6id
+```
+
+### Azure
+```
+General purpose compute (D-series): Dv3, Dv4, Ddv4, Dv5, Ddv5
+Optimized for in-memory applications (E-series): Ev4, Edv4, Ev5, Edv5
+Compute optimized VMs (F-series): Fsv2-series
+Memory and storage optimized VMs (G-series): All G-series VMs
+HPC VMs (H-series): HC VMs
+Storage optimized VMs (Ls-Series): Ls-series VMs
+Memory optimized VMs (M-series):
+Largest memory optimized VMs (Mv2-Series): Mv2-series VMs
+GPU enabled VMs (N-Series): -
+```
+
 ## Verifying cloud access
 
 After installation, run `sky check` to verify that credentials are correctly set up:
