@@ -33,7 +33,7 @@ def get_access_key():
     credentials = load_credentials()
     
     load_dotenv()
-    BACKEND_URL = os.getenv('BACKEND_URL')
+    BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
 
     headers = {
         "Authorization": f"Bearer {credentials['accessToken']}"

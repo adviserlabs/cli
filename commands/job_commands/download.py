@@ -24,10 +24,11 @@ def download(args):
 
     # initiate s3 resource
     s3 = boto3.resource('s3')
+    BACKEND_URL = os.environ.get('BACKEND_URL', 'https://api.adviser.sh')
 
     # Verify if the job_id is valid
     credentials = load_credentials()
-    response = requests.get(f"{os.getenv('BACKEND_URL')}/api/v1/users/jobs/{args.job_id}", headers={
+    response = requests.get(f"{BACKEND_URL}/api/v1/users/jobs/{args.job_id}", headers={
         "Authorization": f"Bearer {credentials['accessToken']}"
     })
     if (response.status_code != 200):
