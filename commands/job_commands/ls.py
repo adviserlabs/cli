@@ -7,7 +7,9 @@ def ls(args):
     logger = LoggerSingleton.get_logger()
     credentials = load_credentials()
 
-    response = requests.get(f"{os.getenv('BACKEND_URL')}/api/v1/users/jobs", headers={
+    BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
+
+    response = requests.get(f"{BACKEND_URL}/api/v1/users/jobs", headers={
         "Authorization": f"Bearer {credentials['accessToken']}"
     })
 

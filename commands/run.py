@@ -53,8 +53,10 @@ def run(args):
     
     credentials = load_credentials()
 
+    BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
+
     # Send a POST request to the backend to create a job
-    response = requests.post(f"{os.getenv('BACKEND_URL')}/api/v1/jobs", json={
+    response = requests.post(f"{BACKEND_URL}/api/v1/jobs", json={
         "setup": setup_command,
         "run": run_command,
         "workDir": workdir,
@@ -91,7 +93,7 @@ def run(args):
         launch(task, cluster_name=cluster_name, down=True)
 
         # Update access token using refresh token
-        response = requests.post(f"{os.getenv('BACKEND_URL')}/api/v1/refresh-token", json={
+        response = requests.post(f"{BACKEND_URL}/api/v1/refresh-token", json={
             "refreshToken": credentials['refreshToken']
         })
 
@@ -105,7 +107,7 @@ def run(args):
         save_credentials(new_credentials['refreshToken'], "refreshToken")
 
         # Update job status
-        response = requests.patch(f"{os.getenv('BACKEND_URL')}/api/v1/jobs/{job_id}/status", json={
+        response = requests.patch(f"{BACKEND_URL}/api/v1/jobs/{job_id}/status", json={
             "status": "COMPLETED"
         }, headers={
             "Authorization": f"Bearer {new_credentials['accessToken']}"
@@ -113,7 +115,7 @@ def run(args):
 
     except:
         logger.error("Job failed to run")
-        requests.patch(f"{os.getenv('BACKEND_URL')}/api/v1/jobs/{job_id}/status", json={
+        requests.patch(f"{BACKEND_URL}/api/v1/jobs/{job_id}/status", json={
             "status": "ERROR"
         }, headers={
             "Authorization": f"Bearer {credentials['accessToken']}"
