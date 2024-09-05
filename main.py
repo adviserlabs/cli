@@ -4,6 +4,7 @@ import importlib
 from private_skypilot.sky import task
 from utils.logger import LoggerSingleton
 from dotenv import load_dotenv
+import inspect
 
 # For compilation
 from commands.signup import signup
@@ -27,12 +28,15 @@ def main():
         command_function = getattr(command_module, args.command)
         command_function(args.args)
     except ModuleNotFoundError as error:
-        logger.debug(error)
+        logger.exception(error)
         logger.error(f"Command '{args.command}' not found.")
         sys.exit(1)
     except AttributeError as error:
-        logger.debug(error)
-        logger.error(f"Function '{args.command}' not found in module.")
+        frm = inspect.trace()[-1]
+        mod = inspect.getmodule(frm[0])
+        modname = mod.__name__ if mod else frm[1]
+        logger.exception(f"Found exception in {modname} module")
+        logger.error("Sorry an error occurred. Please contact support")
         sys.exit(1)
 
 def test():

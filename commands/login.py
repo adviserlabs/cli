@@ -31,7 +31,7 @@ def login(args):
 
     if response.status_code == 200:
         credentials = load_credentials()
-        if ("refreshToken" in credentials.keys()):
+        if (credentials is not None and "refreshToken" in credentials.keys()):
             # Revoke the previous refresh token
             requests.post(f"{BACKEND_URL}/api/v1/revoke-refresh-token", json={
                 "refreshToken": credentials["refreshToken"]
