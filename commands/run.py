@@ -28,6 +28,7 @@ def run(args):
     parser.add_argument("--setup",required=False, help="Setup command to run before the main command")
     parser.add_argument("--workdir", required=False, help="Working directory for the task")
     parser.add_argument("--mount", required=False, help="Directory to mount")
+    parser.add_argument("--cloud", required=False, help="Cloud provider")
     args = parser.parse_args(args)
     logger.debug(f"args: {args}")
 
@@ -35,6 +36,7 @@ def run(args):
     logger.debug(f"run_command: {run_command}")
     setup_command = args.setup if args.setup else "pip install -r requirements.txt"
     workdir = args.workdir if args.workdir else "." #TODO: set default to current dir of user
+    cloud = args.cloud if args.cloud else "AWS"
     mount = None
     if (args.mount == None):
         mount = "output"
