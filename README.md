@@ -64,7 +64,7 @@ Install dependencies:
 ```
 conda activate sky
 brew install az
-pip install skypilot[azure]
+pip install -e ".[azure]" 
 az login
 # subscription ID comes from Azure subscriptions page
 az account set -s a32a7eeb-328a-4a8f-ac17-5f5073175305
