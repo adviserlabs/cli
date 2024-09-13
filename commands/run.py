@@ -2,12 +2,13 @@ import requests
 import os
 import sys
 import argparse
+from utils.add_store_with_retries import add_store_with_retries
 from utils.load_credentials import load_credentials
 from utils.validate_credentials import validate_credentials
 from utils.save_credentials import save_credentials
 from utils.is_valid_directory import is_valid_directory
 from utils.logger import LoggerSingleton
-from private_skypilot.sky import Task, Resources, AWS, launch, Storage, StoreType, StorageMode, down
+from private_skypilot.sky import Task, Resources, AWS, Azure, launch, Storage, StoreType, StorageMode, down
 import boto3
 
 # The run command begins by calling validate_credentials() to check if the user is 
@@ -36,7 +37,7 @@ def run(args):
     logger.debug(f"run_command: {run_command}")
     setup_command = args.setup if args.setup else "pip install -r requirements.txt"
     workdir = args.workdir if args.workdir else "." #TODO: set default to current dir of user
-    cloud = args.cloud if args.cloud else "AWS"
+    cloud = args.cloud.lower() if args.cloud else "aws"
     mount = None
     if (args.mount == None):
         mount = "output"
@@ -62,7 +63,8 @@ def run(args):
         "setup": setup_command,
         "run": run_command,
         "workDir": workdir,
-        "mount": mount
+        "mount": mount,
+        "cloud": cloud
     }, headers={
         "Authorization": f"Bearer {credentials['accessToken']}"
     })
@@ -81,16 +83,31 @@ def run(args):
     logger.debug(f"Job created: {created_job}")
     logger.info(f"Successfully created job with id {job_id}")
 
+    if (cloud.lower() == "aws"):
+        storage_type = StoreType.S3
+        instance_type = 't2.medium'
+        region = 'us-west-2'
+        cloud = AWS()
+    elif (cloud.lower() == "azure"):
+        storage_type = StoreType.AZURE
+        instance_type = 'Standard_D2s_v3'
+        region = 'eastus'
+        cloud = Azure()
+    else:
+        logger.error("Sorry. The cloud provider you specified is not yet supported. Please try again with AWS or Azure.")
+        return
+
     try:
         storage = Storage(name=bucket_name, mode=StorageMode.MOUNT)
-        storage.add_store(StoreType.S3)  # Transfers data from local to S3
+        # storage.add_store(storage_type)  # Transfers data from local to S3
+        add_store_with_retries(storage, storage_type)
         task = Task(setup=setup_command, run=run_command, workdir=workdir)
         if mount:
             task.set_storage_mounts({
-            f'~/adviser_workdir/{mount}': Storage(source=f"s3://{bucket_name}/")
+            f'~/adviser_workdir/{mount}': storage
             })
         task.set_resources(
-            Resources(cloud=AWS(), instance_type='t2.medium', region='us-west-2'))
+            Resources(cloud=cloud, instance_type=instance_type, region=region))
         logger.info(f"Job {job_id} starts running")
         launch(task, cluster_name=cluster_name, down=True)
 
