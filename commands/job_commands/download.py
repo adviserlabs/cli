@@ -5,9 +5,12 @@ import os
 from dotenv import load_dotenv
 from utils.load_credentials import load_credentials
 from utils.validate_password import validate_password
+from utils import azure_storage
 import boto3
 from utils.logger import LoggerSingleton
 from utils.is_valid_directory import is_valid_directory
+from azure.identity import DefaultAzureCredential, AzureCliCredential
+from azure.storage.blob import BlobServiceClient
 
 
 def download(args):
@@ -21,9 +24,7 @@ def download(args):
     if not is_valid_directory("", destination_dir):
         # Create a new directory in current directory named destination_dir
         os.makedirs(destination_dir, exist_ok=True)
-
-    # initiate s3 resource
-    s3 = boto3.resource('s3')
+    
     BACKEND_URL = os.environ.get('BACKEND_URL', 'https://api.adviser.sh')
 
     # Verify if the job_id is valid
@@ -40,14 +41,22 @@ def download(args):
     if (job == None):
         logger.error(f"Job with ID {args.job_id} not found")
         return
+    
+    if (job['cloud'].lower() == "aws"):
+        s3 = boto3.resource('s3')
+        # select bucket
+        my_bucket = s3.Bucket(f"adviser-job-bucket-{args.job_id}")
 
-    # select bucket
-    my_bucket = s3.Bucket(f"adviser-job-bucket-{args.job_id}")
+        # download file into current directory
+        for s3_object in my_bucket.objects.all():
+            # Need to split s3_object.key into path and file name, else it will give error file not found.
+            path, filename = os.path.split(s3_object.key)
+            local_file_path = os.path.join(destination_dir, filename)
+            my_bucket.download_file(s3_object.key, local_file_path)
+        logger.info(f"Downloaded output files to {destination_dir}")
 
-    # download file into current directory
-    for s3_object in my_bucket.objects.all():
-        # Need to split s3_object.key into path and file name, else it will give error file not found.
-        path, filename = os.path.split(s3_object.key)
-        local_file_path = os.path.join(destination_dir, filename)
-        my_bucket.download_file(s3_object.key, local_file_path)
-    logger.info(f"Downloaded output files to {destination_dir}")
+    elif (job['cloud'].lower() == "azure"):
+        token_credential = DefaultAzureCredential()
+        account_url = f"https://{job['azure_storage_account']}.blob.core.windows.net"
+        blob_service_client = BlobServiceClient(account_url=account_url, credential=token_credential)
+        azure_storage.download_all_blobs(blob_service_client, f"adviser-job-bucket-{args.job_id}", destination_dir)

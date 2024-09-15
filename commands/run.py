@@ -2,13 +2,16 @@ import requests
 import os
 import sys
 import argparse
+from utils.add_store_with_retries import add_store_with_retries
 from utils.load_credentials import load_credentials
 from utils.validate_credentials import validate_credentials
 from utils.save_credentials import save_credentials
 from utils.is_valid_directory import is_valid_directory
 from utils.logger import LoggerSingleton
-from private_skypilot.sky import Task, Resources, AWS, launch, Storage, StoreType, StorageMode, down
+from private_skypilot.sky import Task, Resources, AWS, Azure, launch, Storage, StoreType, StorageMode, down
 import boto3
+from azure.identity import AzureCliCredential
+from azure.mgmt.resource import ResourceManagementClient
 
 # The run command begins by calling validate_credentials() to check if the user is 
 # logged in, AWS credentials exist, and are not expired. If these checks pass, 
@@ -28,6 +31,7 @@ def run(args):
     parser.add_argument("--setup",required=False, help="Setup command to run before the main command")
     parser.add_argument("--workdir", required=False, help="Working directory for the task")
     parser.add_argument("--mount", required=False, help="Directory to mount")
+    parser.add_argument("--cloud", required=False, help="Cloud provider")
     args = parser.parse_args(args)
     logger.debug(f"args: {args}")
 
@@ -35,6 +39,7 @@ def run(args):
     logger.debug(f"run_command: {run_command}")
     setup_command = args.setup if args.setup else "pip install -r requirements.txt"
     workdir = args.workdir if args.workdir else "." #TODO: set default to current dir of user
+    cloud_provider = args.cloud.lower() if args.cloud else "aws"
     mount = None
     if (args.mount == None):
         mount = "output"
@@ -60,7 +65,8 @@ def run(args):
         "setup": setup_command,
         "run": run_command,
         "workDir": workdir,
-        "mount": mount
+        "mount": mount,
+        "cloud": cloud_provider
     }, headers={
         "Authorization": f"Bearer {credentials['accessToken']}"
     })
@@ -79,16 +85,43 @@ def run(args):
     logger.debug(f"Job created: {created_job}")
     logger.info(f"Successfully created job with id {job_id}")
 
+    if (cloud_provider.lower() == "aws"):
+        storage_type = StoreType.S3
+        instance_type = 't2.medium'
+        region = 'us-west-2'
+        cloud = AWS()
+    elif (cloud_provider.lower() == "azure"):
+        storage_type = StoreType.AZURE
+        instance_type = 'Standard_D2s_v3'
+        region = 'eastus'
+        cloud = Azure()
+    else:
+        logger.error("Sorry. The cloud provider you specified is not yet supported. Please try again with AWS or Azure.")
+        return
+
     try:
         storage = Storage(name=bucket_name, mode=StorageMode.MOUNT)
-        storage.add_store(StoreType.S3)  # Transfers data from local to S3
+        # storage.add_store(storage_type)  # Transfers data from local to S3
+        add_store_with_retries(storage, storage_type)
+        if (cloud_provider.lower() == "azure"):
+            storage_account_name = storage.stores[StoreType.AZURE].storage_account_name
+            resource_group_name = storage.stores[StoreType.AZURE].resource_group_name
+            response = requests.patch(f"{BACKEND_URL}/api/v1/jobs/{job_id}/azure-storage", json={
+                "azureStorageAccount": storage_account_name,
+                "azureStorageResourceGroup": resource_group_name
+            }, headers={
+                "Authorization": f"Bearer {credentials['accessToken']}"
+            })
+            if (response.status_code != 200):
+                logger.error(f"Failed to update job with Azure storage account")
+                raise Exception("Failed to update job with Azure storage account")
         task = Task(setup=setup_command, run=run_command, workdir=workdir)
         if mount:
             task.set_storage_mounts({
-            f'~/adviser_workdir/{mount}': Storage(source=f"s3://{bucket_name}/")
+            f'~/adviser_workdir/{mount}': storage
             })
         task.set_resources(
-            Resources(cloud=AWS(), instance_type='t2.medium', region='us-west-2'))
+            Resources(cloud=cloud, instance_type=instance_type, region=region))
         logger.info(f"Job {job_id} starts running")
         launch(task, cluster_name=cluster_name, down=True)
 
@@ -120,9 +153,16 @@ def run(args):
         }, headers={
             "Authorization": f"Bearer {credentials['accessToken']}"
         })
-        
-        s3_client = boto3.client('s3')
-        s3_client.delete_bucket(Bucket=bucket_name)
+
+        if (cloud_provider.lower() == "aws"):
+            s3_client = boto3.client('s3')
+            s3_client.delete_bucket(Bucket=bucket_name)
+        elif (cloud_provider.lower() == "azure"):
+            credential = AzureCliCredential()
+            # TODO: Use the subscription id returned from backend
+            subscription_id = os.environ["AZURE_SUBSCRIPTION_ID"]
+            resource_client = ResourceManagementClient(credential, subscription_id)
+            _ = resource_client.resource_groups.begin_delete(created_job['job']['azureStorageResourceGroup'])       
         try:
             down(cluster_name=cluster_name)
         except:

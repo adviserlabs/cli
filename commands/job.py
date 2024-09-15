@@ -2,6 +2,7 @@ from utils.logger import LoggerSingleton
 import argparse
 import sys
 import importlib
+import inspect
 
 from commands.job_commands.download import download
 from commands.job_commands.ls import ls
@@ -21,11 +22,14 @@ def job(args):
         command_function(args.args)
 
     except ModuleNotFoundError as error:
-        logger.debug(error)
+        logger.exception(error)
         logger.error(f"Command '{args.command}' not found.")
         sys.exit(1)
 
     except AttributeError as error:
-        logger.debug(error)
-        logger.error(f"Function '{args.command}' not found in module.")
+        frm = inspect.trace()[-1]
+        mod = inspect.getmodule(frm[0])
+        modname = mod.__name__ if mod else frm[1]
+        logger.exception(f"Found exception in {modname} module")
+        logger.error("Sorry an error occurred. Please contact support")
         sys.exit(1)
