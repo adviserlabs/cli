@@ -19,23 +19,18 @@ After cloning the repository, run the commands below:
 conda create -y -n sky python=3.10
 conda activate sky
 
+pip install -r requirements.txt
+
 cd private_skypilot
 pip install -e ".[aws]"
+pip install -e ".[azure]"
 ```
 
 ## Building the Binary
 
-Run this:
-
-```
-# if it asks for a password, this is you Github access token
-# you generate that from your personal settings, developer section
-pip install pyinstaller
-pyinstaller main.py
-
-# to test the built CLI
-./dist/main/main
-```
+- run `make`
+- On Mac/Linux: `export PATH=<path-to-cli-folder>/dist/adviser:$PATH`
+- Now you can run `adviser -h` to test.
 
 ## AWS cloud account setup
 
@@ -64,7 +59,7 @@ Install dependencies:
 ```
 conda activate sky
 brew install az
-pip install -e ".[azure]" 
+pip install -e ".[azure]"
 az login
 # subscription ID comes from Azure subscriptions page
 az account set -s a32a7eeb-328a-4a8f-ac17-5f5073175305
@@ -73,6 +68,7 @@ az account set -s a32a7eeb-328a-4a8f-ac17-5f5073175305
 ## Supported Instance types with Intel CPU:
 
 ### AWS:
+
 ```
 General Purpose: T2, T3, M4, M5zn, M5n, M5, M6in, M6i, Mac, M7i-flex, M7i
 Compute Optimized: C4, C5n, C5, C6in, C6i, C7i-flex, C7i
@@ -83,6 +79,7 @@ HPC Optimized: Hpc6id
 ```
 
 ### Azure
+
 ```
 General purpose compute (D-series): Dv3, Dv4, Ddv4, Dv5, Ddv5
 Optimized for in-memory applications (E-series): Ev4, Edv4, Ev5, Edv5

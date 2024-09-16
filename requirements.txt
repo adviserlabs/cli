@@ -1,0 +1,8 @@
+azure-storage-blob
+azure-identity
+azure-mgmt-resource
+azure-mgmt-storage
+python-dotenv
+requests
+boto3
+email-validator
