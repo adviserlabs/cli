@@ -60,6 +60,28 @@ def run(args):
 
     BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
 
+    if cloud_provider.lower() == "azure":
+        response = requests.get(f"{BACKEND_URL}/api/v1/get-azure-credential", 
+                                headers={
+                                    "Authorization": f"Bearer {credentials['accessToken']}"
+                                })
+        
+        if (response.status_code != 200):
+            logger.error(f"Failed to get Azure credentials from the backend")
+            if (response.status_code == 401):
+                logger.error("Please log in again")
+            return
+        azure_cred = response.json()
+        
+        client_id = azure_cred['azureClientId']
+        client_secret = azure_cred['azureClientSecret']
+        tenant_id = azure_cred['azureTenantId']
+        azure_sub_id = azure_cred['azureSubscriptionId']
+
+        # Use the secrets in the command
+        os.system(f"az login --service-principal -u {client_id} -p {client_secret} --tenant {tenant_id}")
+        os.system(f"az account set -s {azure_sub_id}")
+
     # Send a POST request to the backend to create a job
     response = requests.post(f"{BACKEND_URL}/api/v1/jobs", json={
         "setup": setup_command,
@@ -106,6 +128,7 @@ def run(args):
         if (cloud_provider.lower() == "azure"):
             storage_account_name = storage.stores[StoreType.AZURE].storage_account_name
             resource_group_name = storage.stores[StoreType.AZURE].resource_group_name
+            created_job['job']['azure_storage_resource_group'] = resource_group_name
             response = requests.patch(f"{BACKEND_URL}/api/v1/jobs/{job_id}/azure-storage", json={
                 "azureStorageAccount": storage_account_name,
                 "azureStorageResourceGroup": resource_group_name
@@ -159,10 +182,8 @@ def run(args):
             s3_client.delete_bucket(Bucket=bucket_name)
         elif (cloud_provider.lower() == "azure"):
             credential = AzureCliCredential()
-            # TODO: Use the subscription id returned from backend
-            subscription_id = os.environ["AZURE_SUBSCRIPTION_ID"]
-            resource_client = ResourceManagementClient(credential, subscription_id)
-            _ = resource_client.resource_groups.begin_delete(created_job['job']['azureStorageResourceGroup'])       
+            resource_client = ResourceManagementClient(credential, azure_sub_id)
+            _ = resource_client.resource_groups.begin_delete(created_job['job']['azure_storage_resource_group'])       
         try:
             down(cluster_name=cluster_name)
         except:
