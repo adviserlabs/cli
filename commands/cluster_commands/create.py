@@ -1,18 +1,30 @@
 from utils.logger import LoggerSingleton
+from utils.validate_credentials import validate_credentials
 import argparse
-from private_skypilot.sky import Task, AWS, Azure, Resources, launch
+from private_skypilot.sky import Task, AWS, Azure, Resources, launch, down
+import os
+import requests
+from utils.load_credentials import load_credentials
 
 def create(args):
     logger = LoggerSingleton.get_logger()
+    if validate_credentials() != True:
+        logger.error("Please log in to run a job")
+        return
     parser = argparse.ArgumentParser(description="Create a cluster on specified cloud", usage="adviser cluster create [-h] [--cloud CLOUD]")
     parser.add_argument("--cloud", required=False, help="Cloud provider to create cluster on")
     parser.add_argument("--setup", required=False, help="Setup command to run after the cluster is created")
     parser.add_argument("--workdir", required=False, help="Working directory to run setup command")
     args = parser.parse_args(args)
 
-    cloud_provider = args.cloud if args.cloud else "aws"
-    setup_command = args.setup if args.setup else "pip install -r requirements.txt"
     workdir = args.workdir if args.workdir else "."
+    cloud_provider = args.cloud if args.cloud else "aws"
+    setup_command = args.setup
+    if (setup_command is None and os.path.exists(os.path.join(workdir, "requirements.txt"))):
+        setup_command = f"pip install -r requirements.txt"
+    else:
+        logger.error("Please specify a setup command or create a requirements.txt file in the working directory.")
+        return
 
     if (cloud_provider.lower() == "aws"):
         instance_type = 't2.medium'
@@ -25,10 +37,37 @@ def create(args):
     else:
         logger.error("Sorry. The cloud provider you specified is not yet supported. Please try again with AWS or Azure.")
         return
-
-    # Send an API reques to backend that creates a new cluster
     
-    # task = Task(setup=setup_command, workdir=workdir)
-    # task.set_resources(
-    #     Resources(cloud=cloud, instance_type=instance_type, region=region))
-    # launch(task, cluster_name="test", down=True)
+    BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
+    credentials = load_credentials()
+    os.environ['AWS_ACCESS_KEY_ID'] = credentials['AWS_ACCESS_KEY_ID']
+    os.environ['AWS_SECRET_ACCESS_KEY'] = credentials['AWS_SECRET_ACCESS_KEY']
+    os.environ['AWS_SESSION_TOKEN'] = credentials['AWS_SESSION_TOKEN']
+    os.environ['AWS_DEFAULT_REGION'] = region
+    # Send an API reques to backend that creates a new cluster
+    response = requests.post(f"{BACKEND_URL}/api/v1/clusters", json={
+        "cloud": cloud_provider,
+        "instanceType": instance_type,
+        "region": region,
+        "workDir": workdir,
+        "setup": setup_command,
+    }, headers={
+        "Authorization": f"Bearer {credentials['accessToken']}"
+    })
+
+    if (response.status_code != 200):
+        logger.error(f"Failed to create cluster: {response.json()}")
+        return
+    created_cluster = response.json()["cluster"]
+
+    try:
+        task = Task(setup=setup_command, workdir=workdir)
+        task.set_resources(
+            Resources(cloud=cloud, instance_type=instance_type, region=region))
+        launch(task, cluster_name=created_cluster['name'])
+    except Exception as e:
+        logger.error(f"Failed to launch cluster: {e}")
+        down(cluster_name=created_cluster["name"])
+        # requests.patch()
+        return
+    logger.info(f"Cluster {created_cluster['name']} created successfully")
