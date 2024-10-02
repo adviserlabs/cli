@@ -70,7 +70,7 @@ def create(args):
         down(cluster_name=created_cluster["name"])
         # requests.patch()
         return
-    logger.info(f"Cluster {created_cluster['name']} created successfully")
+    logger.info(f"Cluster {created_cluster['name']} with id {created_cluster['id']} created successfully")
 
     # Update cluster status to READY
     response = requests.patch(f"{BACKEND_URL}/api/v1/clusters/{created_cluster['id']}/status", json={
