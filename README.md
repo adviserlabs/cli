@@ -28,9 +28,14 @@ pip install -e ".[azure]"
 
 ## Building the Binary
 
-- run `make`
-- On Mac/Linux: `export PATH=<path-to-cli-folder>/dist/adviser:$PATH`
-- Now you can run `adviser -h` to test.
+```bash
+make
+
+# On Mac/Linux
+export PATH=$(path_to_cli_folder)>/dist/adviser:$PATH
+
+# Now you can run `adviser -h` to test
+```
 
 ## AWS cloud account setup
 
@@ -125,3 +130,13 @@ To pull this repository along with the private_skypilot submodule, run this comm
 git pull --recurse-submodules
 git submodule update --recursive --remote
 ```
+
+## Demo
+```
+# if cluster does not already exist...
+adviser  cluster  create  --cloud=azure
+
+# pay attention to the cluster ID, say it's 5...
+
+# now run a job on it:
+adviser  run  --cluster=5 --cloud=azure  "ls -al"

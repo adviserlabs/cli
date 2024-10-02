@@ -8,7 +8,7 @@ from commands.cluster_commands.create import create
 
 def cluster(args):
     logger = LoggerSingleton.get_logger()
-    logger.debug(f"Running job command with args: {args}")
+    logger.debug(f"Running cluster command with args: {args}")
     parser = argparse.ArgumentParser(description="Commands related to clusters", usage="adviser cluster [-h] command [args ...]")
     parser.add_argument('command', help="Subcommands for cluster. Example: create, down, ls")
     parser.add_argument("args", nargs=argparse.REMAINDER)

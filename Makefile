@@ -8,7 +8,7 @@ clean:
 
 compile: clean
 	cd private_skypilot && python3 setup.py bdist_wheel
-	pyinstaller main.py -n adviser
+	pyinstaller adviser.spec
 	cp -R private_skypilot/build/lib/sky dist/adviser/_internal
 	cp private_skypilot/dist/*.whl dist/adviser/_internal/sky
 	rm -rf private_skypilot/dist

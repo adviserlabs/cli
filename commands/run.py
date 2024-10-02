@@ -8,7 +8,7 @@ from utils.validate_credentials import validate_credentials
 from utils.save_credentials import save_credentials
 from utils.is_valid_directory import is_valid_directory
 from utils.logger import LoggerSingleton
-from private_skypilot.sky import Task, Resources, AWS, Azure, launch, Storage, StoreType, StorageMode, down
+from private_skypilot.sky import Task, Resources, AWS, Azure, exec, launch, Storage, StoreType, StorageMode, down
 import boto3
 from azure.identity import AzureCliCredential
 from azure.mgmt.resource import ResourceManagementClient
@@ -32,14 +32,21 @@ def run(args):
     parser.add_argument("--workdir", required=False, help="Working directory for the task")
     parser.add_argument("--mount", required=False, help="Directory to mount")
     parser.add_argument("--cloud", required=False, help="Cloud provider")
+    parser.add_argument("--cluster", required=False, help="Cluster ID of already-runnning cluster")
     args = parser.parse_args(args)
     logger.debug(f"args: {args}")
 
     run_command = ' '.join(args.run_command) if args.run_command else None
     logger.debug(f"run_command: {run_command}")
-    setup_command = args.setup if args.setup else "pip install -r requirements.txt"
+    setup_command = args.setup
     workdir = args.workdir if args.workdir else "." #TODO: set default to current dir of user
+    if (setup_command is None and os.path.exists(os.path.join(workdir, "requirements.txt"))):
+        setup_command = f"pip install -r requirements.txt"
+    else:
+        logger.error("Please specify a setup command or create a requirements.txt file in the working directory.")
+        return
     cloud_provider = args.cloud.lower() if args.cloud else "aws"
+    cluster_id = args.cluster if args.cluster else None
     mount = None
     if (args.mount == None):
         mount = "output"
@@ -57,9 +64,9 @@ def run(args):
         return
     
     credentials = load_credentials()
-
     BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
 
+    # Azure login
     if cloud_provider.lower() == "azure":
         response = requests.get(f"{BACKEND_URL}/api/v1/get-azure-credential", 
                                 headers={
@@ -82,13 +89,54 @@ def run(args):
         os.system(f"az login --service-principal -u {client_id} -p {client_secret} --tenant {tenant_id}")
         os.system(f"az account set -s {azure_sub_id}")
 
+    if (cluster_id):
+        # Ensure the cluster exists
+        response = requests.get(f"{BACKEND_URL}/api/v1/users/clusters/{cluster_id}", headers={
+            "Authorization": f"Bearer {credentials['accessToken']}"
+        })
+
+        if (response.status_code != 200):
+            logger.error(f"Cluster with id {cluster_id} does not exist")
+            return
+        cluster = response.json()['cluster']
+
+        if (cluster['status'] == "INUSE"):
+            logger.error(f"Cluster with id {cluster_id} is already in use")
+            return
+        
+        # Mark the cluster as INUSE
+        response = requests.patch(f"{BACKEND_URL}/api/v1/clusters/{cluster_id}/status", json={
+            "status": "INUSE"
+        }, headers={
+            "Authorization": f"Bearer {credentials['accessToken']}"
+        })
+
+        if (response.status_code != 200):
+            logger.error(f"Failed to mark cluster with id {cluster_id} as INUSE")
+            return
+
+        # Run the job on the existing cluster
+
+    else:
+        logger.error("Please specify a cluster id")
+        return
+        # Query the backend to see if there's any available cluster
+
+        # if there is available cluster, run the job on the existing cluster 
+            # Mark the cluster as INUSE
+
+        # If there's no available cluster, create a new cluster and run the job
+
+
+
     # Send a POST request to the backend to create a job
     response = requests.post(f"{BACKEND_URL}/api/v1/jobs", json={
         "setup": setup_command,
         "run": run_command,
         "workDir": workdir,
         "mount": mount,
-        "cloud": cloud_provider
+        "cloud": cloud_provider,
+        "clusterId": cluster['id']
     }, headers={
         "Authorization": f"Bearer {credentials['accessToken']}"
     })
@@ -101,7 +149,7 @@ def run(args):
     created_job = response.json()
 
     job_id = created_job['job']['id']
-    cluster_name = f"adviser-job-{job_id}"
+    cluster_name = cluster['name']
     bucket_name = f"adviser-job-bucket-{job_id}"
 
     logger.debug(f"Job created: {created_job}")
@@ -138,7 +186,7 @@ def run(args):
             if (response.status_code != 200):
                 logger.error(f"Failed to update job with Azure storage account")
                 raise Exception("Failed to update job with Azure storage account")
-        task = Task(setup=setup_command, run=run_command, workdir=workdir)
+        task = Task(run=run_command, workdir=workdir)
         if mount:
             task.set_storage_mounts({
             f'~/adviser_workdir/{mount}': storage
@@ -146,7 +194,8 @@ def run(args):
         task.set_resources(
             Resources(cloud=cloud, instance_type=instance_type, region=region))
         logger.info(f"Job {job_id} starts running")
-        launch(task, cluster_name=cluster_name, down=True)
+
+        exec(task, cluster_name=cluster_name)
 
         # Update access token using refresh token
         response = requests.post(f"{BACKEND_URL}/api/v1/refresh-token", json={
@@ -169,8 +218,17 @@ def run(args):
             "Authorization": f"Bearer {new_credentials['accessToken']}"
         })
 
-    except:
-        logger.error("Job failed to run")
+        # Update cluster status
+        response = requests.patch(f"{BACKEND_URL}/api/v1/clusters/{cluster['id']}/status", json={
+            "status": "READY"
+        }, headers={
+            "Authorization": f"Bearer {new_credentials['accessToken']}"
+        })
+
+
+    except Exception as e:
+        logger.error(f"Job failed to run")
+        logger.exception(f"Found exception here")
         requests.patch(f"{BACKEND_URL}/api/v1/jobs/{job_id}/status", json={
             "status": "ERROR"
         }, headers={
@@ -184,7 +242,10 @@ def run(args):
             credential = AzureCliCredential()
             resource_client = ResourceManagementClient(credential, azure_sub_id)
             _ = resource_client.resource_groups.begin_delete(created_job['job']['azure_storage_resource_group'])       
-        try:
-            down(cluster_name=cluster_name)
-        except:
-            logger.error("Cluster is not created")
+
+        # TODO: if we want cluster to auto-cleanup, we do this
+        # but we do not, because we want clusters to exist long-term
+        #try:
+        #    # down(cluster_name=cluster_name)
+        #except:
+        #    logger.error("Cluster is not created")
