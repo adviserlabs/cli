@@ -12,6 +12,7 @@ from commands.login import login
 from commands.test_protected import test_protected
 from commands.run import run
 from commands.job import job
+from commands.cluster import cluster
 
 
 def main():

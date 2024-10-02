@@ -28,9 +28,14 @@ pip install -e ".[azure]"
 
 ## Building the Binary
 
-- run `make`
-- On Mac/Linux: `export PATH=<path-to-cli-folder>/dist/adviser:$PATH`
-- Now you can run `adviser -h` to test.
+```bash
+make
+
+# On Mac/Linux
+export PATH=$(path_to_cli_folder)>/dist/adviser:$PATH
+
+# Now you can run `adviser -h` to test
+```
 
 ## AWS cloud account setup
 
