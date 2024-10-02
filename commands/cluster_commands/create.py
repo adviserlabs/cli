@@ -44,7 +44,8 @@ def create(args):
     os.environ['AWS_SECRET_ACCESS_KEY'] = credentials['AWS_SECRET_ACCESS_KEY']
     os.environ['AWS_SESSION_TOKEN'] = credentials['AWS_SESSION_TOKEN']
     os.environ['AWS_DEFAULT_REGION'] = region
-    # Send an API reques to backend that creates a new cluster
+
+    # Send an API request to backend that creates a new cluster
     response = requests.post(f"{BACKEND_URL}/api/v1/clusters", json={
         "cloud": cloud_provider,
         "instanceType": instance_type,
@@ -66,7 +67,8 @@ def create(args):
             Resources(cloud=cloud, instance_type=instance_type, region=region))
         launch(task, cluster_name=created_cluster['name'])
     except Exception as e:
-        logger.error(f"Failed to launch cluster: {e}")
+        logger.error(f"Failed to launch cluster")
+        logger.exception(f"Exception found here")
         down(cluster_name=created_cluster["name"])
         # requests.patch()
         return
