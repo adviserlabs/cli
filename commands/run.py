@@ -218,6 +218,14 @@ def run(args):
             "Authorization": f"Bearer {new_credentials['accessToken']}"
         })
 
+        # Update cluster status
+        response = requests.patch(f"{BACKEND_URL}/api/v1/clusters/{cluster['id']}/status", json={
+            "status": "READY"
+        }, headers={
+            "Authorization": f"Bearer {new_credentials['accessToken']}"
+        })
+
+
     except Exception as e:
         logger.error(f"Job failed to run")
         logger.exception(f"Found exception here")
