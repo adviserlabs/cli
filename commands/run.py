@@ -32,6 +32,7 @@ def run(args):
     parser.add_argument("--workdir", required=False, help="Working directory for the task")
     parser.add_argument("--mount", required=False, help="Directory to mount")
     parser.add_argument("--cloud", required=False, help="Cloud provider")
+    parser.add_argument("--cluster", required=False, help="Cluster ID of already-runnning cluster")
     args = parser.parse_args(args)
     logger.debug(f"args: {args}")
 
