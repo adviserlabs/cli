@@ -234,7 +234,10 @@ def run(args):
             credential = AzureCliCredential()
             resource_client = ResourceManagementClient(credential, azure_sub_id)
             _ = resource_client.resource_groups.begin_delete(created_job['job']['azure_storage_resource_group'])       
-        try:
-            down(cluster_name=cluster_name)
-        except:
-            logger.error("Cluster is not created")
+
+        # TODO: if we want cluster to auto-cleanup, we do this
+        # but we do not, because we want clusters to exist long-term
+        #try:
+        #    # down(cluster_name=cluster_name)
+        #except:
+        #    logger.error("Cluster is not created")
