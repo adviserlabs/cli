@@ -8,7 +8,7 @@ from utils.validate_credentials import validate_credentials
 from utils.save_credentials import save_credentials
 from utils.is_valid_directory import is_valid_directory
 from utils.logger import LoggerSingleton
-from private_skypilot.sky import Task, Resources, AWS, Azure, launch, Storage, StoreType, StorageMode, down
+from private_skypilot.sky import Task, Resources, AWS, Azure, exec, launch, Storage, StoreType, StorageMode, down
 import boto3
 from azure.identity import AzureCliCredential
 from azure.mgmt.resource import ResourceManagementClient
@@ -39,12 +39,12 @@ def run(args):
     run_command = ' '.join(args.run_command) if args.run_command else None
     logger.debug(f"run_command: {run_command}")
     setup_command = args.setup
+    workdir = args.workdir if args.workdir else "." #TODO: set default to current dir of user
     if (setup_command is None and os.path.exists(os.path.join(workdir, "requirements.txt"))):
         setup_command = f"pip install -r requirements.txt"
     else:
         logger.error("Please specify a setup command or create a requirements.txt file in the working directory.")
         return
-    workdir = args.workdir if args.workdir else "." #TODO: set default to current dir of user
     cloud_provider = args.cloud.lower() if args.cloud else "aws"
     cluster_id = args.cluster if args.cluster else None
     mount = None
@@ -217,8 +217,9 @@ def run(args):
             "Authorization": f"Bearer {new_credentials['accessToken']}"
         })
 
-    except:
-        logger.error("Job failed to run")
+    except Exception as e:
+        logger.error(f"Job failed to run")
+        logger.exception(f"Found exception here")
         requests.patch(f"{BACKEND_URL}/api/v1/jobs/{job_id}/status", json={
             "status": "ERROR"
         }, headers={
