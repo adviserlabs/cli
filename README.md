@@ -130,3 +130,13 @@ To pull this repository along with the private_skypilot submodule, run this comm
 git pull --recurse-submodules
 git submodule update --recursive --remote
 ```
+
+## Demo
+```
+# if cluster does not already exist...
+adviser  cluster  create  --cloud=azure
+
+# pay attention to the cluster ID, say it's 5...
+
+# now run a job on it:
+adviser  run  --cluster=5 --cloud=azure  "ls -al"

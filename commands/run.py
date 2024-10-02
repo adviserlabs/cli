@@ -194,6 +194,7 @@ def run(args):
         task.set_resources(
             Resources(cloud=cloud, instance_type=instance_type, region=region))
         logger.info(f"Job {job_id} starts running")
+
         exec(task, cluster_name=cluster_name)
 
         # Update access token using refresh token
