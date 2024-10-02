@@ -37,9 +37,15 @@ def run(args):
 
     run_command = ' '.join(args.run_command) if args.run_command else None
     logger.debug(f"run_command: {run_command}")
-    setup_command = args.setup if args.setup else "pip install -r requirements.txt"
+    setup_command = args.setup
+    if (setup_command is None and os.path.exists(os.path.join(workdir, "requirements.txt"))):
+        setup_command = f"pip install -r requirements.txt"
+    else:
+        logger.error("Please specify a setup command or create a requirements.txt file in the working directory.")
+        return
     workdir = args.workdir if args.workdir else "." #TODO: set default to current dir of user
     cloud_provider = args.cloud.lower() if args.cloud else "aws"
+    cluster_id = args.cluster if args.cluster else None
     mount = None
     if (args.mount == None):
         mount = "output"
@@ -57,9 +63,9 @@ def run(args):
         return
     
     credentials = load_credentials()
-
     BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
 
+    # Azure login
     if cloud_provider.lower() == "azure":
         response = requests.get(f"{BACKEND_URL}/api/v1/get-azure-credential", 
                                 headers={
@@ -82,13 +88,54 @@ def run(args):
         os.system(f"az login --service-principal -u {client_id} -p {client_secret} --tenant {tenant_id}")
         os.system(f"az account set -s {azure_sub_id}")
 
+    if (cluster_id):
+        # Ensure the cluster exists
+        response = requests.get(f"{BACKEND_URL}/api/v1/users/clusters/{cluster_id}", headers={
+            "Authorization": f"Bearer {credentials['accessToken']}"
+        })
+
+        if (response.status_code != 200):
+            logger.error(f"Cluster with id {cluster_id} does not exist")
+            return
+        cluster = response.json()['cluster']
+
+        if (cluster['status'] == "INUSE"):
+            logger.error(f"Cluster with id {cluster_id} is already in use")
+            return
+        
+        # Mark the cluster as INUSE
+        response = requests.patch(f"{BACKEND_URL}/api/v1/clusters/{cluster_id}/status", json={
+            "status": "INUSE"
+        }, headers={
+            "Authorization": f"Bearer {credentials['accessToken']}"
+        })
+
+        if (response.status_code != 200):
+            logger.error(f"Failed to mark cluster with id {cluster_id} as INUSE")
+            return
+
+        # Run the job on the existing cluster
+
+    else:
+        logger.error("Please specify a cluster id")
+        return
+        # Query the backend to see if there's any available cluster
+
+        # if there is available cluster, run the job on the existing cluster 
+            # Mark the cluster as INUSE
+
+        # If there's no available cluster, create a new cluster and run the job
+
+
+
     # Send a POST request to the backend to create a job
     response = requests.post(f"{BACKEND_URL}/api/v1/jobs", json={
         "setup": setup_command,
         "run": run_command,
         "workDir": workdir,
         "mount": mount,
-        "cloud": cloud_provider
+        "cloud": cloud_provider,
+        "clusterId": cluster['id']
     }, headers={
         "Authorization": f"Bearer {credentials['accessToken']}"
     })
@@ -101,7 +148,7 @@ def run(args):
     created_job = response.json()
 
     job_id = created_job['job']['id']
-    cluster_name = f"adviser-job-{job_id}"
+    cluster_name = cluster['name']
     bucket_name = f"adviser-job-bucket-{job_id}"
 
     logger.debug(f"Job created: {created_job}")
@@ -138,7 +185,7 @@ def run(args):
             if (response.status_code != 200):
                 logger.error(f"Failed to update job with Azure storage account")
                 raise Exception("Failed to update job with Azure storage account")
-        task = Task(setup=setup_command, run=run_command, workdir=workdir)
+        task = Task(run=run_command, workdir=workdir)
         if mount:
             task.set_storage_mounts({
             f'~/adviser_workdir/{mount}': storage
@@ -146,7 +193,7 @@ def run(args):
         task.set_resources(
             Resources(cloud=cloud, instance_type=instance_type, region=region))
         logger.info(f"Job {job_id} starts running")
-        launch(task, cluster_name=cluster_name, down=True)
+        exec(task, cluster_name=cluster_name)
 
         # Update access token using refresh token
         response = requests.post(f"{BACKEND_URL}/api/v1/refresh-token", json={

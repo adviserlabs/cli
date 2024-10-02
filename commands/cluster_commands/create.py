@@ -71,3 +71,14 @@ def create(args):
         # requests.patch()
         return
     logger.info(f"Cluster {created_cluster['name']} created successfully")
+
+    # Update cluster status to READY
+    response = requests.patch(f"{BACKEND_URL}/api/v1/clusters/{created_cluster['id']}/status", json={
+        "status": "READY"
+    }, headers={
+        "Authorization": f"Bearer {credentials['accessToken']}"
+    })
+
+    if (response.status_code != 200):
+        logger.error(f"Failed to update cluster status: {response.json()}")
+        return
