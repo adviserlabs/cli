@@ -6,3 +6,4 @@ python-dotenv
 requests
 boto3
 email-validator
+pyinstaller
