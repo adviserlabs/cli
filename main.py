@@ -1,4 +1,5 @@
 import argparse
+from multiprocessing import freeze_support
 import sys
 import importlib
 from private_skypilot.sky import task
@@ -45,5 +46,6 @@ def test():
     return task.test()
 
 if __name__ == "__main__":
+    freeze_support()
     # test()
     main()
