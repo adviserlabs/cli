@@ -22,7 +22,7 @@ def create(args):
     setup_command = args.setup
     if (setup_command is None and os.path.exists(os.path.join(workdir, "requirements.txt"))):
         setup_command = f"pip install -r requirements.txt"
-    else:
+    elif (setup_command is None):
         logger.error("Please specify a setup command or create a requirements.txt file in the working directory.")
         return
 
