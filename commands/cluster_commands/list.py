@@ -1,0 +1,58 @@
+from utils.logger import LoggerSingleton
+from utils.validate_credentials import validate_credentials
+from private_skypilot.sky.utils import log_utils
+import argparse
+import os
+import requests
+from utils.load_credentials import load_credentials
+
+def list(args):
+    logger = LoggerSingleton.get_logger()
+
+    # Validate user credentials
+    if validate_credentials() != True:
+        logger.error("Please log in to list clusters")
+        return
+    
+    # Parse the arguments if any, though for listing clusters, not many arguments are needed
+    parser = argparse.ArgumentParser(description="List all clusters")
+    parser.parse_args(args)
+
+    # Load credentials
+    credentials = load_credentials()
+    access_token = credentials['accessToken']
+
+    # API endpoint to list clusters
+    BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
+    list_clusters_url = f"{BACKEND_URL}/api/v1/users/clusters"
+
+    # Fetch the clusters from backend
+    try:
+        response = requests.get(
+            list_clusters_url,
+            headers={
+                "Authorization": f"Bearer {access_token}"
+            }
+        )
+
+        if response.status_code == 200:
+            clusters = response.json()
+            if not clusters:
+                logger.info("No clusters found.")
+                return
+            
+            # Create table for clusters
+            field_names = ["ID", "CLUSTER NAME", "STATUS", "CLOUD", "INSTANCE_TYPE"]
+            table = log_utils.create_table(field_names)
+
+            # Populate the table
+            for cluster in clusters:
+                table.add_row([cluster['id'], cluster['name'], cluster['status'], cluster['cloud'], cluster['instance_type']])
+
+            # Print the table
+            print(table)
+        else:
+            logger.error(f"Failed to retrieve clusters: {response.json()}")
+
+    except Exception as e:
+        logger.error(f"An error occurred: {str(e)}")
