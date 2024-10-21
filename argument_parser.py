@@ -3,7 +3,7 @@ from commands.signup import signup
 from commands.login import login
 from commands.test_protected import test_protected
 from commands.run import run
-from commands.download import download
+from commands.invite import invite
 
 def create_parser():
     parser = argparse.ArgumentParser(description="Adviser")
@@ -34,5 +34,11 @@ def create_parser():
     download_parser.add_argument('job_id', type=str, help='Job ID for the download')
     download_parser.add_argument('--destination', type=str, help='Destination directory for downloads')
     download_parser.set_defaults(func=download)
+
+    # Create subparser for the "invite" command
+    invite_parser = subparsers.add_parser('invite')
+    invite_parser.add_argument('--name', type=str, help='Name of the user to invite')
+    invite_parser.add_argument('--email', type=str, help='Email of the user to invite')
+    invite_parser.set_defaults(func=invite)
 
     return parser
