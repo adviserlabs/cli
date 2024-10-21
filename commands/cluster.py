@@ -5,6 +5,7 @@ import importlib
 import inspect
 
 from commands.cluster_commands.create import create
+from commands.cluster_commands.list import list
 
 def cluster(args):
     logger = LoggerSingleton.get_logger()
