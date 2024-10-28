@@ -47,7 +47,8 @@ def list(args):
 
             # Populate the table
             for cluster in clusters:
-                table.add_row([cluster['id'], cluster['name'], cluster['status'], cluster['cloud'], cluster['instance_type']])
+                if cluster['status'] != "DELETED":
+                    table.add_row([cluster['id'], cluster['name'], cluster['status'], cluster['cloud'], cluster['instance_type']])
 
             # Print the table
             print(table)
