@@ -16,7 +16,8 @@ def list(args):
     
     # Parse the arguments if any, though for listing clusters, not many arguments are needed
     parser = argparse.ArgumentParser(description="List all clusters")
-    parser.parse_args(args)
+    parser.add_argument('--include-all', action='store_true', help='Include deleted clusters')
+    parsed_args = parser.parse_args(args)
 
     # Load credentials
     credentials = load_credentials()
@@ -47,7 +48,7 @@ def list(args):
 
             # Populate the table
             for cluster in clusters:
-                if cluster['status'] != "DELETED":
+                if parsed_args or cluster['status'] != "DELETED":
                     table.add_row([cluster['id'], cluster['name'], cluster['status'], cluster['cloud'], cluster['instance_type']])
 
             # Print the table
