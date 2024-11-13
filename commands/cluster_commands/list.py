@@ -48,7 +48,7 @@ def list(args):
 
             # Populate the table
             for cluster in clusters:
-                if parsed_args or cluster['status'] != "DELETED":
+                if parsed_args.include_all or (cluster['status'] != "DELETED" and cluster['status'] != "FAILED"):
                     table.add_row([cluster['id'], cluster['name'], cluster['status'], cluster['cloud'], cluster['instance_type']])
 
             # Print the table
