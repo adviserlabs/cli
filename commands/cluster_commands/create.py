@@ -27,7 +27,7 @@ def create(args):
         return
 
     if (cloud_provider.lower() == "aws"):
-        instance_type = 't3.large' # TODO: change default back to t2.medium and add a flag --instance-type
+        instance_type = 't2.medium' # TODO: add a flag --instance-type
         region = 'us-west-2'
         cloud = AWS()
     elif (cloud_provider.lower() == "azure"):
