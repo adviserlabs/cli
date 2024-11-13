@@ -85,7 +85,7 @@ def create(args):
             logger.error(f"Failed to update cluster status: {response.json()}")
             return
 
-        logger.info(f"Cluster {created_cluster['name']} status updated to DELETED")
+        logger.info(f"Cluster {created_cluster['name']} status updated to FAILED")
         return
     logger.info(f"Cluster {created_cluster['name']} with id {created_cluster['id']} created successfully")
 
