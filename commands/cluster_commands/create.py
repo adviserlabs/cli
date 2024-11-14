@@ -27,7 +27,7 @@ def create(args):
         return
 
     if (cloud_provider.lower() == "aws"):
-        instance_type = 't2.medium'
+        instance_type = 't2.medium' # TODO: add a flag --instance-type
         region = 'us-west-2'
         cloud = AWS()
     elif (cloud_provider.lower() == "azure"):
@@ -70,7 +70,22 @@ def create(args):
         logger.error(f"Failed to launch cluster")
         logger.exception(f"Exception found here")
         down(cluster_name=created_cluster["name"])
-        # requests.patch()
+        
+        # Update the cluster status to 'FAILED' via PATCH request
+        cluster_status_url = f"{BACKEND_URL}/api/v1/clusters/{created_cluster['id']}/status"
+        response = requests.patch(
+            cluster_status_url,
+            json={"status": "FAILED"},
+            headers={
+                "Authorization": f"Bearer {credentials['accessToken']}"
+            }
+        )
+
+        if response.status_code != 200:
+            logger.error(f"Failed to update cluster status: {response.json()}")
+            return
+
+        logger.info(f"Cluster {created_cluster['name']} status updated to FAILED")
         return
     logger.info(f"Cluster {created_cluster['name']} with id {created_cluster['id']} created successfully")
 
