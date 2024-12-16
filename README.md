@@ -32,7 +32,7 @@ pip install -e ".[azure]"
 make
 
 # On Mac/Linux
-export PATH=$(path_to_cli_folder)>/dist/adviser:$PATH
+export PATH=${path_to_cli_folder}/dist/adviser:$PATH
 
 # Now you can run `adviser -h` to test
 ```

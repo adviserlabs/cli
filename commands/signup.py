@@ -22,20 +22,25 @@ def signup(args):
             print(str(e))
 
     while True:
-        password = getpass.getpass("Enter your password: ")
+        print ("Create a password. Use Uppercase, Lowercase, Numbers, and Special Characters")
+        password = getpass.getpass("New Password: ")
         if validate_password(password):
             user_signup_info['password'] = password
-            password = getpass.getpass("Enter your password again: ")
+            password = getpass.getpass("Type the password again: ")
             if user_signup_info['password'] == password:
                 user_signup_info['passwordConfirmation'] = password
                 break
             print("Passwords do not match")
 
+    print ("Your organization is likely the name of your company or team within the company.")
+    print ("If your company/team is already set up, you should instead ask your Adviser admninistrator for an invite.")
     user_signup_info['organization'] = input("Enter your organization: ")
 
     response = requests.post(f"{BACKEND_URL}/api/v1/signup", json=user_signup_info)
 
     if response.status_code == 200:
+        print ("Signup Initiated. Check your email to validate it and complete the signup process.")
         return response.text
     else:
+        print ("Back-end Signup Initiation Failure. Please contact your Adviser technical support team. Reference your email address.")
         return f"Failed to connect to {BACKEND_URL}/api/v1/signup " + str(response.status_code) + " " + str(response.text)

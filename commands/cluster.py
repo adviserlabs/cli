@@ -12,7 +12,7 @@ def cluster(args):
     logger = LoggerSingleton.get_logger()
     logger.debug(f"Running cluster command with args: {args}")
     parser = argparse.ArgumentParser(description="Commands related to clusters", usage="adviser cluster [-h] command [args ...]")
-    parser.add_argument('command', help="Subcommands for cluster. Example: create, down, ls")
+    parser.add_argument('command', help="Commands: create, delete, list")
     parser.add_argument("args", nargs=argparse.REMAINDER)
 
     args = parser.parse_args(args)
