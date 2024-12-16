@@ -11,7 +11,7 @@ def job(args):
     logger = LoggerSingleton.get_logger()
     logger.debug(f"Running job command with args: {args}")
     parser = argparse.ArgumentParser(description="Commands related to jobs", usage="adviser job [-h] command [args ...]")
-    parser.add_argument('command', help="Subcommands for jobs. Example: ls, download")
+    parser.add_argument('command', help="Commands for jobs: ls, download")
     parser.add_argument("args", nargs=argparse.REMAINDER)
 
     args = parser.parse_args(args)
