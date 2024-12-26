@@ -36,7 +36,13 @@ jobs:
   #       run: make
 
   macos:
-    runs-on: macos-latest
+    name: CLI CI Tests (${{ matrix.python-version }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        os: ["macos-latest"]
+        python-version: ["3.10"]
     steps:
       - uses: actions/setup-python@v5
         with:
@@ -45,16 +51,17 @@ jobs:
         with:
           submodules: recursive
           token: ${{ secrets.GH_PAT }}
-      - uses: conda-incubator/setup-miniconda@v2
+      - uses: conda-incubator/setup-miniconda@v3
         with:
-          activate-environment: anaconda-client-env
-          environment-file: etc/example-environment.yml
+          miniconda-version: "latest"
+          activate-environment: sky
+          #environment-file: etc/example-environment.yml
           auto-activate-base: false
+          auto-update-conda: true
+          python-version: ${{ matrix.python-version }}
       - run: |
           conda info
           conda list
-          conda create -y -n sky python=3.10
-          conda activate sky
           pip install -r requirements.txt
           cd private_skypilot
           pip install -e ".[aws]"
