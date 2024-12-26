@@ -12,9 +12,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: configure
-        run: ./configure
-
       - name: Build the CLI
         run: make
 
@@ -23,9 +20,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: configure
-        run: ./configure
-
       - name: Build the CLI
         run: make
 
@@ -33,9 +27,6 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: configure
-        run: ./configure
 
       - name: Build the CLI
         run: make
