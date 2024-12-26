@@ -7,46 +7,18 @@ on:
     branches: [ "main" ]
 
 jobs:
-  # linux:
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - uses: actions/setup-python@v5
-  #       with:
-  #         python-version: '3.10'
-  #     - uses: actions/checkout@v4
-  #       with:
-  #         submodules: recursive
-  #         token: ${{ secrets.GH_PAT }}
-
-  #     - name: Build the CLI
-  #       run: make
-
-  # windows:
-  #   runs-on: windows-latest
-  #   steps:
-  #     - uses: actions/setup-python@v5
-  #       with:
-  #         python-version: '3.10'
-  #     - uses: actions/checkout@v4
-  #       with:
-  #         submodules: recursive
-  #         token: ${{ secrets.GH_PAT }}
-
-  #     - name: Build the CLI
-  #       run: make
-
-  macos:
-    name: CLI CI Tests (${{ matrix.python-version }}, ${{ matrix.os }})
+  build-and-test:
+    name: Build and Test (Python ${{ matrix.python-version }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: true
       matrix:
-        os: ["macos-latest"]
+        os: ["macos-latest", "ubuntu-latest", "windows-latest"]
         python-version: ["3.10"]
     steps:
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.10'
+      # - uses: actions/setup-python@v5
+      #   with:
+      #     python-version: ${{ matrix.python-version }}
       - uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -55,7 +27,6 @@ jobs:
         with:
           miniconda-version: "latest"
           activate-environment: sky
-          #environment-file: etc/example-environment.yml
           auto-activate-base: false
           auto-update-conda: true
           python-version: ${{ matrix.python-version }}
