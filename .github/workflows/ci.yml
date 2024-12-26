@@ -29,6 +29,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
       
       - name: Install Dependencies
+        shell: bash -el {0}
         run: |
           conda info
           conda list
@@ -38,4 +39,5 @@ jobs:
           pip install -e ".[azure]"
 
       - name: Build the CLI
+        shell: bash -el {0}
         run: make
