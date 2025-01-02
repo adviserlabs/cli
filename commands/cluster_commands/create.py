@@ -38,7 +38,7 @@ def create(args):
         logger.error("Sorry. The cloud provider you specified is not yet supported. Please try again with AWS or Azure.")
         return
     
-    BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
+    BACKEND_URL = os.getenv('BACKEND_URL', 'http://adviser-prod-alb-635970149.us-east-2.elb.amazonaws.com')
     credentials = load_credentials()
     os.environ['AWS_ACCESS_KEY_ID'] = credentials['AWS_ACCESS_KEY_ID']
     os.environ['AWS_SECRET_ACCESS_KEY'] = credentials['AWS_SECRET_ACCESS_KEY']

@@ -64,7 +64,7 @@ def run(args):
         return
     
     credentials = load_credentials()
-    BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
+    BACKEND_URL = os.getenv('BACKEND_URL', 'http://adviser-prod-alb-635970149.us-east-2.elb.amazonaws.com')
 
     # Azure login
     if cloud_provider.lower() == "azure":

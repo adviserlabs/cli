@@ -24,7 +24,7 @@ def list(args):
     access_token = credentials['accessToken']
 
     # API endpoint to list clusters
-    BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
+    BACKEND_URL = os.getenv('BACKEND_URL', 'http://adviser-prod-alb-635970149.us-east-2.elb.amazonaws.com')
     list_clusters_url = f"{BACKEND_URL}/api/v1/users/clusters"
 
     # Fetch the clusters from backend

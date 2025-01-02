@@ -12,7 +12,7 @@ def invite(args):
     load_dotenv()
 
     # Get BACKEND_URL from environment or use default
-    BACKEND_URL = os.environ.get('BACKEND_URL', 'https://api.adviser.sh')
+    BACKEND_URL = os.environ.get('BACKEND_URL', 'http://adviser-prod-alb-635970149.us-east-2.elb.amazonaws.com')
 
     # Validate user credentials
     if validate_credentials() != True:

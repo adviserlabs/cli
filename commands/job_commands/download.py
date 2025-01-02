@@ -25,7 +25,7 @@ def download(args):
         # Create a new directory in current directory named destination_dir
         os.makedirs(destination_dir, exist_ok=True)
     
-    BACKEND_URL = os.environ.get('BACKEND_URL', 'https://api.adviser.sh')
+    BACKEND_URL = os.environ.get('BACKEND_URL', 'http://adviser-prod-alb-635970149.us-east-2.elb.amazonaws.com')
 
     # Verify if the job_id is valid
     credentials = load_credentials()
