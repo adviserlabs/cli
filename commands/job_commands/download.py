@@ -29,6 +29,9 @@ def download(args):
 
     # Verify if the job_id is valid
     credentials = load_credentials()
+    os.environ['AWS_ACCESS_KEY_ID'] = credentials['AWS_ACCESS_KEY_ID']
+    os.environ['AWS_SECRET_ACCESS_KEY'] = credentials['AWS_SECRET_ACCESS_KEY']
+    os.environ['AWS_SESSION_TOKEN'] = credentials['AWS_SESSION_TOKEN']
     response = requests.get(f"{BACKEND_URL}/api/v1/users/jobs/{args.job_id}", headers={
         "Authorization": f"Bearer {credentials['accessToken']}"
     })
