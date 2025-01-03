@@ -1,6 +1,7 @@
 import getpass
 import requests
 import os
+import re
 import json
 from dotenv import load_dotenv
 from email_validator import validate_email, EmailNotValidError
@@ -41,7 +42,17 @@ def signup(args):
     print ("\n3. Organization")
     print ("Your organization is likely the name of your company or team within the company.")
     print ("If your company/team is already set up, you should instead ask your Adviser admninistrator for an invite.")
-    user_signup_info['organization'] = input("Enter your organization: ")
+    print ("Organization name must be 16 or fewer characters, only A-Z and 0-9.")
+    org_name_fail = True
+    while org_name_fail:
+        user_signup_info['organization'] = input("Enter your organization: ")
+        org_name_fail = False
+        if (len(organization) > 16):
+            print ("16 or fewer characters, please!")
+            org_name_fail = True
+        if not (re.match("^[a-zA-Z0-9]*$", organization)):
+            print ("Letters and Numbers only, please!")
+            org_name_fail = True
 
     print ("\n4. Finalizing your Signup")
     signup_json = json.dumps(user_signup_info)
