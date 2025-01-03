@@ -1,6 +1,7 @@
 import argparse
 from multiprocessing import freeze_support
 import sys
+import os
 import importlib
 from private_skypilot.sky import task
 from utils.logger import LoggerSingleton
@@ -19,6 +20,11 @@ from commands.cluster import cluster
 def main():
     load_dotenv()
     logger = LoggerSingleton.get_logger()
+
+    # let engineers know how things are going
+    BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
+    logger.debug(f"DEBUG MODE - Backend URL={BACKEND_URL}\n")
+
     parser = argparse.ArgumentParser(description="Adviser CLI", usage="adviser [-h] command [args ...]")
     parser.add_argument('command', help="Commands: job, invite, login, run, signup, cluster")
     parser.add_argument("args", nargs=argparse.REMAINDER)
