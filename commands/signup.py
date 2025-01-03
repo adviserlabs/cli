@@ -1,11 +1,15 @@
 import getpass
 import requests
 import os
+import re
+import json
 from dotenv import load_dotenv
 from email_validator import validate_email, EmailNotValidError
 from utils.validate_password import validate_password
+from utils.logger import LoggerSingleton
 
 def signup(args):
+    logger = LoggerSingleton.get_logger()
     load_dotenv()
     BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
     # BACKEND_URL = "http://localhost:3000"
@@ -38,13 +42,25 @@ def signup(args):
     print ("\n3. Organization")
     print ("Your organization is likely the name of your company or team within the company.")
     print ("If your company/team is already set up, you should instead ask your Adviser admninistrator for an invite.")
-    user_signup_info['organization'] = input("Enter your organization: ")
+    print ("Organization name must be 16 or fewer characters, only A-Z and 0-9.")
+    org_name_fail = True
+    while org_name_fail:
+        user_signup_info['organization'] = input("Enter your organization: ")
+        org_name_fail = False
+        if (len(organization) > 16):
+            print ("16 or fewer characters, please!")
+            org_name_fail = True
+        if not (re.match("^[a-zA-Z0-9]*$", organization)):
+            print ("Letters and Numbers only, please!")
+            org_name_fail = True
 
     print ("\n4. Finalizing your Signup")
-    response = requests.post(f"{BACKEND_URL}/api/v1/signup", json=user_signup_info)
+    signup_json = json.dumps(user_signup_info)
+    response = requests.post(f"{BACKEND_URL}/api/v1/signup", json=signup_json)
     if response.status_code == 200:
-        print ("Signup Initiated. Check your email to validate it and complete the signup process.")
+        logger.info("Signup Initiated. Check your email to validate it and complete the signup process.")
         return response.text
     else:
-        print ("Back-end Signup Initiation Failure. Please contact your Adviser technical support team. Reference your email address.")
+        logger.error("Back-end Signup Initiation Failure. Please contact your Adviser technical support team. Reference your email address.")
+        logger.debug(f"JSON Payload: {signup_json}")
         return f"Failed to connect to {BACKEND_URL}/api/v1/signup " + str(response.status_code) + " " + str(response.text)

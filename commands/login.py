@@ -27,7 +27,12 @@ def login(args):
 
     user_login_info['password'] = getpass.getpass("Enter your password: ")
 
-    response = requests.post(f"{BACKEND_URL}/api/v1/login", json=user_login_info)
+    try:
+        response = requests.post(f"{BACKEND_URL}/api/v1/login", json=user_login_info)
+    except Exception as e:
+        logger.error(f"Failed to Login due to error on login API call!")
+        logger.debug(f"Failure was due to {e}")
+        return
 
     if response.status_code == 200:
         credentials = load_credentials()
