@@ -42,12 +42,12 @@ def signup(args):
     print ("\n3. Organization")
     print ("Your organization is likely the name of your company or team within the company.")
     print ("If your company/team is already set up, you should instead ask your Adviser admninistrator for an invite.")
-    print ("Organization name must be 16 or fewer characters, only A-Z and 0-9.")
+    print ("Organization name must be 24 or fewer characters, only A-Z and 0-9.")
     org_name_fail = True
     while org_name_fail:
         user_signup_info['organization'] = input("Enter your organization: ")
         org_name_fail = False
-        if (len(user_signup_info['organization']) > 16):
+        if (len(user_signup_info['organization']) > 24):
             print ("16 or fewer characters, please!")
             org_name_fail = True
         if not (re.match("^[a-zA-Z0-9]*$", user_signup_info['organization'])):
@@ -55,12 +55,12 @@ def signup(args):
             org_name_fail = True
 
     print ("\n4. Finalizing your Signup")
-    signup_json = json.dumps(user_signup_info)
-    response = requests.post(f"{BACKEND_URL}/api/v1/signup", json=signup_json)
+    #signup_json = json.dumps(user_signup_info)
+    # yes json=[] takes a dict not JSON. If you JSON-encode it, this will actually cause problems
+    response = requests.post(f"{BACKEND_URL}/api/v1/signup", json=user_signup_info)
     if response.status_code == 200:
         logger.info("Signup Initiated. Check your email to validate it and complete the signup process.")
         return response.text
     else:
         logger.error("Back-end Signup Initiation Failure. Please contact your Adviser technical support team. Reference your email address.")
-        logger.debug(f"JSON Payload: {signup_json}")
         return f"Failed to connect to {BACKEND_URL}/api/v1/signup " + str(response.status_code) + " " + str(response.text)
