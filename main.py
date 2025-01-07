@@ -27,7 +27,7 @@ def main():
 
     # TODO: Move to module in the future
     # Define the path to the AWS credentials file
-    credentials_paths = [os.path.expanduser('~/.aws/credentials'), os.path.expanduser('~/.azure/msal_token_cache.json')]
+    credentials_paths = [os.path.expanduser(p) for p in ('~/.aws/credentials', '~/.azure/msal_token_cache.json')]
     for credentials_path in credentials_paths: 
         # Check if the credentials file exists
         if not os.path.exists(credentials_path):
@@ -36,9 +36,9 @@ def main():
             # Create the credentials file and write a default structure
             with open(credentials_path, 'w') as credentials_file:
                 credentials_file.write('\n')
-            logger.debug(f"Created {credentials_path} with default structure.")
+            logger.debug(f"Created {credentials_path} with nothing in it.")
         else:
-            logger.debug(f"{credentials_path} already exists.")
+            logger.debug(f"{credentials_path} already exists, doing nothing.")
 
     parser = argparse.ArgumentParser(description="Adviser CLI", usage="adviser [-h] command [args ...]")
     parser.add_argument('command', help="Commands: job, invite, login, run, signup, cluster")
