@@ -86,6 +86,7 @@ def run(args):
         azure_sub_id = azure_cred['azureSubscriptionId']
 
         # Use the secrets in the command
+        # TODO: Use azure sdk to login
         os.system(f"az login --service-principal -u {client_id} -p {client_secret} --tenant {tenant_id}")
         os.system(f"az account set -s {azure_sub_id}")
 
