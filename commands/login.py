@@ -45,7 +45,7 @@ def login(args):
         save_credentials(response.json()["refreshToken"], "refreshToken")
 
         # the reason I do nothing with this is really I just want to update the DB
-        # with AWS account info 
+        # with AWS account info
         response = requests.get(
             f"{BACKEND_URL}/api/v1/users/clusters",
             headers={
@@ -57,5 +57,3 @@ def login(args):
         return
 
     logger.info("Successfully logged in.")
-
-
