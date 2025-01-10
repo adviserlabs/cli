@@ -43,6 +43,15 @@ def login(args):
             })
         save_credentials(response.json()["accessToken"], "accessToken")
         save_credentials(response.json()["refreshToken"], "refreshToken")
+
+        # the reason I do nothing with this is really I just want to update the DB
+        # with AWS account info
+        response = requests.get(
+            f"{BACKEND_URL}/api/v1/users/clusters",
+            headers={
+                "Authorization": f"Bearer {response.json()['accessToken']}"
+            }
+        )
     else:
         logger.error(f"Failed to login. Please check your email and password or contact support.")
         return
