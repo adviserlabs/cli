@@ -1,4 +1,10 @@
 # -*- mode: python ; coding: utf-8 -*-
+#
+#            !!!!!! WARNING !!!!!!!
+# pyinstaller generated this file, but it does not appear to work.
+# Notice in Makefile we do not reference this file
+#            !!!!!! WARNING !!!!!!!
+
 from PyInstaller.utils.hooks import collect_dynamic_libs
 
 binaries = []
