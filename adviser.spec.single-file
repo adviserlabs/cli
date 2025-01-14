@@ -1,22 +1,19 @@
 # -*- mode: python ; coding: utf-8 -*-
-#
-#            !!!!!! WARNING !!!!!!!
-# pyinstaller generated this file, but it does not appear to work.
-# Notice in Makefile we do not reference this file
-#            !!!!!! WARNING !!!!!!!
+from PyInstaller.utils.hooks import collect_all
 
-from PyInstaller.utils.hooks import collect_dynamic_libs
-
+datas = []
 binaries = []
-binaries += collect_dynamic_libs('private_skypilot/build/lib/sky')
+hiddenimports = []
+tmp_ret = collect_all('private_skypilot/build/lib/sky')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 
 
 a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=binaries,
-    datas=[],
-    hiddenimports=[],
+    datas=datas,
+    hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

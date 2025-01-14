@@ -1,1 +1,1 @@
-adviser.spec.single-file
+adviser.spec.file-and-dir
