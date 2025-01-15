@@ -27,7 +27,11 @@ def main():
 
     # TODO: Move to module in the future
     # Define the path to the AWS credentials file
-    credentials_paths = [os.path.expanduser('~/.aws/credentials'), os.path.expanduser('~/.azure/msal_token_cache.json')]
+    credentials_paths = [os.path.expanduser('~/.aws/credentials'), 
+                        os.path.expanduser('~/.azure/msal_token_cache.json'), 
+                        os.path.expanduser('~/.azure/azureProfile.json'),
+                        os.path.expanduser('~/.azure/clouds.config'),
+                        os.path.expanduser('~/.azure/config')]
     for credentials_path in credentials_paths: 
         # Check if the credentials file exists
         if not os.path.exists(credentials_path):
