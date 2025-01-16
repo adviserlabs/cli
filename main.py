@@ -40,9 +40,9 @@ def main():
             # Create the credentials file and write a default structure
             with open(credentials_path, 'w') as credentials_file:
                 credentials_file.write('\n')
-            logger.debug(f"Created {credentials_path} with default structure.")
+            logger.debug(f"Created {credentials_path} with nothing in it.")
         else:
-            logger.debug(f"{credentials_path} already exists.")
+            logger.debug(f"{credentials_path} already exists, doing nothing.")
 
     parser = argparse.ArgumentParser(description="Adviser CLI", usage="adviser [-h] command [args ...]")
     parser.add_argument('command', help="Commands: job, invite, login, run, signup, cluster")

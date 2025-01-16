@@ -19,13 +19,19 @@ from azure.mgmt.resource import ResourceManagementClient
 # need to manually set these variables; the system manages AWS credentials automatically.
 def run(args):
     logger = LoggerSingleton.get_logger()
+    logger.debug("Time to run!")
+
+    logger.debug("Validating Credentials")
     if validate_credentials() != True:
         logger.error("Please log in to run a job")
         return
+
     credentials = load_credentials()
     os.environ['AWS_ACCESS_KEY_ID'] = credentials['AWS_ACCESS_KEY_ID']
     os.environ['AWS_SECRET_ACCESS_KEY'] = credentials['AWS_SECRET_ACCESS_KEY']
     os.environ['AWS_SESSION_TOKEN'] = credentials['AWS_SESSION_TOKEN']
+
+    logger.debug("Setting up CLI help for Run command")
     parser = argparse.ArgumentParser(description="Run a job", usage="adviser run [-h] run_command [--setup SETUP] [--workdir WORKDIR] [--mount MOUNT]")
     parser.add_argument("run_command", nargs='+', help="Main command to run")
     parser.add_argument("--setup",required=False, help="Setup command to run before the main command")
@@ -63,7 +69,6 @@ def run(args):
         logger.error(f"{mount} is not empty. Please set a valid output directory using the --mount flag.")
         return
     
-    credentials = load_credentials()
     BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
 
     # Azure login
@@ -91,6 +96,12 @@ def run(args):
         os.environ['AZURE_CLIENT_SECRET'] = client_secret
         os.environ['AZURE_SUBSCRIPTION_ID'] = azure_sub_id
 
+        # Create a bucket for job comms for CLI
+        bucket_name = f"adviser-{client_id.lower()}"
+    elif cloud_provider.lower() == "aws":
+        # Create a bucket for job comms for CLI
+        bucket_name = f"adviser-{credentials['AWS_ACCESS_KEY_ID'].lower()}"
+
     if (cluster_id):
         # Ensure the cluster exists
         response = requests.get(f"{BACKEND_URL}/api/v1/users/clusters/{cluster_id}", headers={
@@ -116,20 +127,16 @@ def run(args):
         if (response.status_code != 200):
             logger.error(f"Failed to mark cluster with id {cluster_id} as INUSE")
             return
-
-        # Run the job on the existing cluster
-
     else:
-        logger.error("Please specify a cluster id")
+        logger.error("Please specify a cluster id.")
         return
-        # Query the backend to see if there's any available cluster
 
-        # if there is available cluster, run the job on the existing cluster 
-            # Mark the cluster as INUSE
-
-        # If there's no available cluster, create a new cluster and run the job
-
-
+        # TODO: Query the backend to see if there's any available cluster
+        # if there is available cluster,
+        #   run the job on the existing cluster
+        #   mark the cluster as INUSE
+        # if there's no available cluster,
+        #   create a new cluster and run the job
 
     # Send a POST request to the backend to create a job
     response = requests.post(f"{BACKEND_URL}/api/v1/jobs", json={
@@ -146,13 +153,15 @@ def run(args):
     if (response.status_code != 200):
         logger.error(f"Failed to create job")
         if (response.status_code == 401):
-            logger.error("Please log in to create a job")
+            logger.error("Please log in to create a job.")
         return
     created_job = response.json()
 
     job_id = created_job['job']['id']
     cluster_name = cluster['name']
-    bucket_name = f"adviser-job-bucket-{job_id}"
+    # on AWS bucket must be <63char and all lowercase!
+    # TODO: bucket gets created in us-east-1 on AWS. why? should be us-west-2 (or us-east-2)
+    bucket_name += f".c{cluster['id']}.j{job_id}"
 
     logger.debug(f"Job created: {created_job}")
     logger.info(f"Successfully created job with id {job_id}")

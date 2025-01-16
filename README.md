@@ -57,6 +57,14 @@ To use AWS IAM Identity Center (AWS SSO), see [here](https://skypilot.readthedoc
 **Optional**: To create a new AWS user with minimal permissions for SkyPilot,
 see [AWS User Creation](https://skypilot.readthedocs.io/en/latest/cloud-setup/cloud-permissions/aws.html#cloud-permissions-aws).
 
+## Access child account on AWS from admin account
+
+1. Click top right dropdown and then click "Switch Role"
+   ![step 1](assets/switch-role-step-1.png)
+2. Input the account id of the child account and then `OrganizationAccountAccessRole` for IAM role name
+   ![alt text](assets/switch-role-step-2.png)
+3. Click "Switch Role"
+
 ## Azure
 
 Install dependencies:
@@ -132,6 +140,7 @@ git submodule update --recursive --remote
 ```
 
 ## Demo
+
 ```
 # if cluster does not already exist...
 adviser  cluster  create  --cloud=azure
@@ -140,3 +149,4 @@ adviser  cluster  create  --cloud=azure
 
 # now run a job on it:
 adviser  run  --cluster=5 --cloud=azure  "ls -al"
+```
