@@ -64,8 +64,7 @@ def create(args):
         tenant_id = azure_cred['azureTenantId']
         azure_sub_id = azure_cred['azureSubscriptionId']
 
-        # Use the secrets in the command
-        # TODO: Use azure sdk to login
+        # Export to environment
         os.environ['AZURE_TENANT_ID'] = tenant_id
         os.environ['AZURE_CLIENT_ID'] = client_id
         os.environ['AZURE_CLIENT_SECRET'] = client_secret
