@@ -45,6 +45,31 @@ def create(args):
     os.environ['AWS_SESSION_TOKEN'] = credentials['AWS_SESSION_TOKEN']
     os.environ['AWS_DEFAULT_REGION'] = region
 
+    # Azure login
+    if cloud_provider.lower() == "azure":
+        response = requests.get(f"{BACKEND_URL}/api/v1/get-azure-credential", 
+                                headers={
+                                    "Authorization": f"Bearer {credentials['accessToken']}"
+                                })
+        
+        if (response.status_code != 200):
+            logger.error(f"Failed to get Azure credentials from the backend")
+            if (response.status_code == 401):
+                logger.error("Please log in again")
+            return
+        azure_cred = response.json()
+        
+        client_id = azure_cred['azureClientId']
+        client_secret = azure_cred['azureClientSecret']
+        tenant_id = azure_cred['azureTenantId']
+        azure_sub_id = azure_cred['azureSubscriptionId']
+
+        # Export to environment
+        os.environ['AZURE_TENANT_ID'] = tenant_id
+        os.environ['AZURE_CLIENT_ID'] = client_id
+        os.environ['AZURE_CLIENT_SECRET'] = client_secret
+        os.environ['AZURE_SUBSCRIPTION_ID'] = azure_sub_id
+
     # Send an API request to backend that creates a new cluster
     response = requests.post(f"{BACKEND_URL}/api/v1/clusters", json={
         "cloud": cloud_provider,
