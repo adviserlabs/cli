@@ -1,8 +1,8 @@
 # adviser CLI
 
-A Python CLI packaged into a single binary with Pyoxidizer.
+A Python CLI packaged into a single zipfile using Pyinstaller+Zip.
 
-## Installing / Getting Started
+## Dev Env Getting Started
 
 To clone this repository along with the private-skypilot submodule, run this command:
 
@@ -26,8 +26,7 @@ pip install -e ".[aws]"
 pip install -e ".[azure]"
 ```
 
-## Building the Binary
-
+## Building CLI
 ```bash
 make
 
@@ -37,7 +36,18 @@ export PATH=${path_to_cli_folder}/dist/adviser:$PATH
 # Now you can run `adviser -h` to test
 ```
 
-## AWS cloud account setup
+## Deploying the CLI
+```bash
+zipFileName="Adviser-CLI-$(git rev-parse --short HEAD).zip"
+( cd dist/ && rm $zipFileName ; zip -r $zipFileName adviser/ )
+aws s3 cp dist/$zipFileName s3://adviser-public-bucket/Adviser-CLI-latest.zip
+# optionally, copy up the version with the hash included if you need
+# to let a customer use some particular commit version
+```
+
+Now update the website to point to the Zipfile you just copied to the S3 bucket.
+
+## AWS Cloud Account setup
 
 To get the **AWS access** key required by `aws configure`, please go to the
 [AWS IAM Management Console](https://us-east-1.console.aws.amazon.com/iam/home?region=us-east-1#/security_credentials)

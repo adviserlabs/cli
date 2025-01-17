@@ -44,15 +44,19 @@ def run(args):
 
     run_command = ' '.join(args.run_command) if args.run_command else None
     logger.debug(f"run_command: {run_command}")
+
     setup_command = args.setup
     workdir = args.workdir if args.workdir else "." #TODO: set default to current dir of user
     if (setup_command is None and os.path.exists(os.path.join(workdir, "requirements.txt"))):
         setup_command = f"pip install -r requirements.txt"
     else:
-        logger.error("Please specify a setup command or create a requirements.txt file in the working directory.")
-        return
+        # this should work on Windows, Linux, Mac
+        setup_command = f"echo SetupNone"
+
     cloud_provider = args.cloud.lower() if args.cloud else "aws"
     cluster_id = args.cluster if args.cluster else None
+    logger.debug(f"setup_command={setup_command}, cloud_provider={cloud_provider}, cluster_id={cluster_id}")
+
     mount = None
     if (args.mount == None):
         mount = "output"

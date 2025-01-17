@@ -52,8 +52,14 @@ def login(args):
                 "Authorization": f"Bearer {response.json()['accessToken']}"
             }
         )
+    elif response.status_code == 403:
+        logger.error(f"Failed to login. Invalid Credentials supplied. Check email and password, or contact support.")
+        return
+    elif response.status_code == 500:
+        logger.error(f"Failed to login, but due to Adviser back-end server failure. Please try again in a few minutes, or contact support.")
+        return
     else:
-        logger.error(f"Failed to login. Please check your email and password or contact support.")
+        logger.error(f"Failed to login, due to unknown server failure. Please try again in a few minutes, or contact support.")
         return
 
     logger.info("Successfully logged in.")
