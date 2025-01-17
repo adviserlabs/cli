@@ -40,7 +40,9 @@ export PATH=${path_to_cli_folder}/dist/adviser:$PATH
 ```bash
 zipFileName="Adviser-CLI-$(git rev-parse --short HEAD).zip"
 ( cd dist/ && rm $zipFileName ; zip -r $zipFileName adviser/ )
-aws s3 cp dist/$zipFileName s3://adviser-public-bucket/
+aws s3 cp dist/$zipFileName s3://adviser-public-bucket/Adviser-CLI-latest.zip
+# optionally, copy up the version with the hash included if you need
+# to let a customer use some particular commit version
 ```
 
 Now update the website to point to the Zipfile you just copied to the S3 bucket.
