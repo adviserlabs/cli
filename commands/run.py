@@ -49,7 +49,8 @@ def run(args):
     if (setup_command is None and os.path.exists(os.path.join(workdir, "requirements.txt"))):
         setup_command = f"pip install -r requirements.txt"
     else:
-        logger.error("Please specify a setup command or create a requirements.txt file in the working directory.")
+        # this should work on Windows, Linux, Mac
+        setup_command = f"echo SetupNone"
         return
     cloud_provider = args.cloud.lower() if args.cloud else "aws"
     cluster_id = args.cluster if args.cluster else None

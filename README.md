@@ -39,7 +39,7 @@ export PATH=${path_to_cli_folder}/dist/adviser:$PATH
 ## Deploying the CLI
 ```bash
 zipFileName="Adviser-CLI-$(git rev-parse --short HEAD).zip"
-( cd dist/ && rm $zipFileName && zip -r $zipFileName adviser/ )
+( cd dist/ && rm $zipFileName ; zip -r $zipFileName adviser/ )
 aws s3 cp dist/$zipFileName s3://adviser-public-bucket/
 ```
 
