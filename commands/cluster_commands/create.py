@@ -23,19 +23,20 @@ def create(args):
     if (setup_command is None and os.path.exists(os.path.join(workdir, "requirements.txt"))):
         setup_command = f"pip install -r requirements.txt"
     elif (setup_command is None):
-        logger.error("Please specify a setup command or create a requirements.txt file in the working directory.")
-        return
+        logger.info("No setup command or requirements.txt file found. Creating cluster with no special libraries or prerequisites installed.")
+        # this should work on Windows, Linux, Mac
+        setup_command = f"echo SetupNone"
 
     if (cloud_provider.lower() == "aws"):
-        instance_type = 't2.medium' # TODO: add a flag --instance-type
-        region = 'us-west-2'
+        instance_type = 't2.medium'   # TODO: add a flag --instance-type
+        region = 'us-west-2'          # TODO: add a flag --region
         cloud = AWS()
     elif (cloud_provider.lower() == "azure"):
         instance_type = 'Standard_D2s_v3'
         region = 'eastus'
         cloud = Azure()
     else:
-        logger.error("Sorry. The cloud provider you specified is not yet supported. Please try again with AWS or Azure.")
+        logger.error("Sorry. The cloud provider you specified is not yet supported.")
         return
     
     BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
