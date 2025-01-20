@@ -1,7 +1,9 @@
+import json
 import requests
 import os
 import sys
 import argparse
+from commands.cluster_commands import create
 from utils.add_store_with_retries import add_store_with_retries
 from utils.load_credentials import load_credentials
 from utils.validate_credentials import validate_credentials
@@ -132,15 +134,31 @@ def run(args):
             logger.error(f"Failed to mark cluster with id {cluster_id} as INUSE")
             return
     else:
-        logger.error("Please specify a cluster id.")
-        return
+        logger.info("No cluster ID given, checking for existing, or creating new.")
+        # Query the backend to see if there's any available cluster
+        response = requests.get(f"{BACKEND_URL}/api/v1/users/clusters", headers={
+            "Authorization": f"Bearer {credentials['accessToken']}"
+        })
+        logger.debug(f"Existing clusters={response.json()}")
 
-        # TODO: Query the backend to see if there's any available cluster
-        # if there is available cluster,
-        #   run the job on the existing cluster
-        #   mark the cluster as INUSE
-        # if there's no available cluster,
-        #   create a new cluster and run the job
+        if response.status_code != 200:
+            error_message = response.json().get('message', 'Unknown error')
+            logger.error(f"Failed to retrieve a list of clusters due to {error_message} Either pass an ID manually, or try again momentarily.")
+            return
+
+        if response.json() == []:
+            logger.info("There are no clusters, building a new one! This may take a couple minutes.")
+            logger.info("You can also set up a permanent cluster and give its ID to save building up and tearing down clusters.")
+            create.create(args=['--cloud', 'aws'])
+        elif "READY" in response.json():
+            logger.info("There are existing clusters, and one is ready/available. We are going to use it.")
+            logger.debug("Marking cluster id=ID_HERE as INUSE.")
+        else:
+            logger.info("There are existing clusters, but none ready/available. You must manually create a new cluster if you want more.")
+            logger.info("Run Adviser CLI with 'cluster create'")
+
+        # until finished...
+        return
 
     # Send a POST request to the backend to create a job
     response = requests.post(f"{BACKEND_URL}/api/v1/jobs", json={
