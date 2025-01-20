@@ -154,7 +154,7 @@ def run(args):
                     cluster_id = d['id']
         else:
             logger.info("There are existing clusters, but none ready/available. You must manually create a new cluster if you want more.")
-            logger.info("Run Adviser CLI with 'cluster create' to make a cluster for running jobs.")
+            logger.info("See the documentation for `adviser cluster create` to make a cluster for running jobs.")
             return
 
         logger.debug(f"Using cluster_id={cluster_id} since that one is READY.")
