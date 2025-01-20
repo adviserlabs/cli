@@ -132,7 +132,7 @@ def run(args):
 
         if response.status_code != 200:
             error_message = response.json().get('message', 'Unknown error')
-            logger.error(f"Failed to retrieve a list of clusters due to {error_message} Either pass an ID manually, or try again momentarily.")
+            logger.error(f"Failed to retrieve a list of clusters due to {error_message}. Either pass an ID manually, or try again momentarily.")
             return
 
         if response.json() == []:
