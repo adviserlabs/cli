@@ -1,7 +1,9 @@
+import json
 import requests
 import os
 import sys
 import argparse
+from commands.cluster_commands import create
 from utils.add_store_with_retries import add_store_with_retries
 from utils.load_credentials import load_credentials
 from utils.validate_credentials import validate_credentials
@@ -39,6 +41,7 @@ def run(args):
     parser.add_argument("--mount", required=False, help="Directory to mount")
     parser.add_argument("--cloud", required=False, help="Cloud provider")
     parser.add_argument("--cluster", required=False, help="Cluster ID of already-runnning cluster")
+    parser.add_argument("-f", "--force-create", required=False, action="store_true", help="If existing clusters are all already in-use, create a new cluster")
     args = parser.parse_args(args)
     logger.debug(f"args: {args}")
 
@@ -120,27 +123,61 @@ def run(args):
         if (cluster['status'] == "INUSE"):
             logger.error(f"Cluster with id {cluster_id} is already in use")
             return
-        
-        # Mark the cluster as INUSE
-        response = requests.patch(f"{BACKEND_URL}/api/v1/clusters/{cluster_id}/status", json={
-            "status": "INUSE"
-        }, headers={
+    else:
+        logger.info("No cluster ID given, checking for existing, or creating new.")
+        # Query the backend to see if there's any available cluster
+        response = requests.get(f"{BACKEND_URL}/api/v1/users/clusters", headers={
             "Authorization": f"Bearer {credentials['accessToken']}"
         })
+        #logger.debug(f"Existing clusters={response.json()}")
 
-        if (response.status_code != 200):
-            logger.error(f"Failed to mark cluster with id {cluster_id} as INUSE")
+        if response.status_code != 200:
+            error_message = response.json().get('message', 'Unknown error')
+            logger.error(f"Failed to retrieve a list of clusters due to {error_message}. Either pass an ID manually, or try again momentarily.")
             return
-    else:
-        logger.error("Please specify a cluster id.")
-        return
 
-        # TODO: Query the backend to see if there's any available cluster
-        # if there is available cluster,
-        #   run the job on the existing cluster
-        #   mark the cluster as INUSE
-        # if there's no available cluster,
-        #   create a new cluster and run the job
+        if response.json() == []:
+            logger.info("There are no clusters, building a new one! This may take a couple minutes.")
+            logger.info("You can also set up a permanent cluster and give its ID to save building up and tearing down clusters.")
+            create.create(args=['--cloud', 'aws'])
+            # re-pull list of available clusters from backend
+            response = requests.get(f"{BACKEND_URL}/api/v1/users/clusters", headers={
+                "Authorization": f"Bearer {credentials['accessToken']}"
+            })
+
+        has_ready_status = False
+        while (has_ready_status == False):
+            has_ready_status = any(d.get('status') == 'READY' for d in response.json())
+            if has_ready_status:
+                logger.info("There are existing clusters, and one is ready/available. We are going to use it.")
+                for d in response.json():
+                    if d['status'] == 'READY':
+                        cluster = d
+                        cluster_id = d['id']
+            else:
+                logger.info("There are existing clusters, but none ready/available.")
+                if args.force_create:
+                    logger.info("Creating a new cluster anyway because --force-create was passed.")
+                    create.create(args=['--cloud', 'aws'])
+                    # re-pull list of available clusters from backend
+                    response = requests.get(f"{BACKEND_URL}/api/v1/users/clusters", headers={
+                        "Authorization": f"Bearer {credentials['accessToken']}"
+                    })
+                else:
+                    logger.info("Re-run with --force-create to create a new cluster when all existing clusters are IN-USE.")
+                    return
+
+        logger.debug(f"Using cluster_id={cluster_id} since that one is READY.")
+
+    # Mark the cluster as INUSE
+    response = requests.patch(f"{BACKEND_URL}/api/v1/clusters/{cluster_id}/status", json={
+        "status": "INUSE"
+    }, headers={
+        "Authorization": f"Bearer {credentials['accessToken']}"
+    })
+    if (response.status_code != 200):
+        logger.error(f"Failed to mark cluster with id {cluster_id} as INUSE")
+        return
 
     # Send a POST request to the backend to create a job
     response = requests.post(f"{BACKEND_URL}/api/v1/jobs", json={
