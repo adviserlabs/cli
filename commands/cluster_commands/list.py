@@ -38,6 +38,8 @@ def list(args):
 
         if response.status_code == 200:
             clusters = response.json()
+            #logger.debug(f"Got clusters={clusters}")
+
             if not clusters:
                 logger.info("No clusters found.")
                 return
@@ -51,8 +53,10 @@ def list(args):
                 if parsed_args.include_all or (cluster['status'] != "DELETED" and cluster['status'] != "FAILED"):
                     table.add_row([cluster['id'], cluster['name'], cluster['status'], cluster['cloud'], cluster['instance_type']])
 
-            # Print the table
-            print(table)
+            if table.get_string() == "":
+                logger.info("All clusters are deleted, failed, or otherwise not available. To see them, pass --include-all argument.")
+            else:
+                print(table)
         else:
             logger.error(f"Failed to retrieve clusters: {response.json()}")
 
