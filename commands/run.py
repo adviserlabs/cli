@@ -285,6 +285,8 @@ def run(args):
                 delete.delete(args=['--id', cluster['id']])
             except:
                 logger.error("Cluster could not be cleaned/deleted.")
+        else:
+            logger.info(f"Cluster {cluster_name} has been left running, since no --clean flag was passed. You can manually delete it with 'adviser cluster delete'")
 
     except Exception as e:
         logger.error(f"Job failed to run")
