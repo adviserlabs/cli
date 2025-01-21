@@ -41,6 +41,7 @@ def run(args):
     parser.add_argument("--mount", required=False, help="Directory to mount")
     parser.add_argument("--cloud", required=False, help="Cloud provider")
     parser.add_argument("--cluster", required=False, help="Cluster ID of already-runnning cluster")
+    parser.add_argument("-f", "--force-create", required=False, action="store_true", help="If existing clusters are all already in-use, create a new cluster")
     args = parser.parse_args(args)
     logger.debug(f"args: {args}")
 
@@ -128,7 +129,7 @@ def run(args):
         response = requests.get(f"{BACKEND_URL}/api/v1/users/clusters", headers={
             "Authorization": f"Bearer {credentials['accessToken']}"
         })
-        logger.debug(f"Existing clusters={response.json()}")
+        #logger.debug(f"Existing clusters={response.json()}")
 
         if response.status_code != 200:
             error_message = response.json().get('message', 'Unknown error')
@@ -139,23 +140,32 @@ def run(args):
             logger.info("There are no clusters, building a new one! This may take a couple minutes.")
             logger.info("You can also set up a permanent cluster and give its ID to save building up and tearing down clusters.")
             create.create(args=['--cloud', 'aws'])
-
             # re-pull list of available clusters from backend
             response = requests.get(f"{BACKEND_URL}/api/v1/users/clusters", headers={
                 "Authorization": f"Bearer {credentials['accessToken']}"
             })
 
-        has_ready_status = any(d.get('status') == 'READY' for d in response.json())
-        if has_ready_status:
-            logger.info("There are existing clusters, and one is ready/available. We are going to use it.")
-            for d in response.json():
-                if d['status'] == 'READY':
-                    cluster = d
-                    cluster_id = d['id']
-        else:
-            logger.info("There are existing clusters, but none ready/available. You must manually create a new cluster if you want more.")
-            logger.info("Run Adviser CLI with 'cluster create' to make a cluster for running jobs.")
-            return
+        has_ready_status = False
+        while (has_ready_status == False):
+            has_ready_status = any(d.get('status') == 'READY' for d in response.json())
+            if has_ready_status:
+                logger.info("There are existing clusters, and one is ready/available. We are going to use it.")
+                for d in response.json():
+                    if d['status'] == 'READY':
+                        cluster = d
+                        cluster_id = d['id']
+            else:
+                logger.info("There are existing clusters, but none ready/available.")
+                if args.force_create:
+                    logger.info("Creating a new cluster anyway because --force-create was passed.")
+                    create.create(args=['--cloud', 'aws'])
+                    # re-pull list of available clusters from backend
+                    response = requests.get(f"{BACKEND_URL}/api/v1/users/clusters", headers={
+                        "Authorization": f"Bearer {credentials['accessToken']}"
+                    })
+                else:
+                    logger.info("Re-run with --force-create to create a new cluster when all existing clusters are IN-USE.")
+                    return
 
         logger.debug(f"Using cluster_id={cluster_id} since that one is READY.")
 
