@@ -3,7 +3,7 @@ import requests
 import os
 import sys
 import argparse
-from commands.cluster_commands import create
+from commands.cluster_commands import create, delete
 from utils.add_store_with_retries import add_store_with_retries
 from utils.load_credentials import load_credentials
 from utils.validate_credentials import validate_credentials
@@ -41,6 +41,7 @@ def run(args):
     parser.add_argument("--mount", required=False, help="Directory to mount")
     parser.add_argument("--cloud", required=False, help="Cloud provider")
     parser.add_argument("--cluster", required=False, help="Cluster ID of already-runnning cluster")
+    parser.add_argument("-c", "--clean", required=False, action="store_true", help="Clean up (shut down) whichever cluster we use when job finishes")
     parser.add_argument("-f", "--force-create", required=False, action="store_true", help="If existing clusters are all already in-use, create a new cluster")
     args = parser.parse_args(args)
     logger.debug(f"args: {args}")
@@ -277,6 +278,15 @@ def run(args):
             "Authorization": f"Bearer {new_credentials['accessToken']}"
         })
 
+        # cluster auto-cleanup
+        if args.clean:
+            logger.info(f"Job completed successfully, and --clean argument passed. Shutting down the cluster {cluster_name}.")
+            try:
+                delete.delete(args=['--id', cluster['id']])
+            except:
+                logger.error("Cluster could not be cleaned/deleted.")
+        else:
+            logger.info(f"Cluster {cluster_name} has been left running, since no --clean flag was passed. You can manually delete it with 'adviser cluster delete'")
 
     except Exception as e:
         logger.error(f"Job failed to run")
@@ -294,10 +304,3 @@ def run(args):
             credential = AzureCliCredential()
             resource_client = ResourceManagementClient(credential, azure_sub_id)
             _ = resource_client.resource_groups.begin_delete(created_job['job']['azure_storage_resource_group'])       
-
-        # TODO: if we want cluster to auto-cleanup, we do this
-        # but we do not, because we want clusters to exist long-term
-        #try:
-        #    # down(cluster_name=cluster_name)
-        #except:
-        #    logger.error("Cluster is not created")

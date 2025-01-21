@@ -86,8 +86,13 @@ def delete(args):
         down(cluster_name=cluster_name)
         logger.info(f"Cluster {cluster_name} with ID {cluster_id} has been shut down successfully")
     except Exception as e:
-        logger.error(f"Failed to shut down cluster {cluster_name}: {str(e)}")
-        return
+        if 'does not exist' not in str(e):
+            logger.error(f"Failed to shut down cluster {cluster_name}: {str(e)}")
+            return
+
+        # we will continue if "doest not exist" is there, because it means Skypilot does not
+        # know about the cluster, so it's OK to delete it from the database
+        logger.debug(f"Continuing to DELETE from database due to cluster not existing in backend")
 
     # Update the cluster status to 'DELETED' via PATCH request
     cluster_status_url = f"{BACKEND_URL}/api/v1/clusters/{cluster_id}/status"
