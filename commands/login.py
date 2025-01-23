@@ -3,6 +3,7 @@ import requests
 import os
 from dotenv import load_dotenv
 from email_validator import validate_email, EmailNotValidError
+from utils.validate_credentials import validate_credentials
 from utils.load_credentials import load_credentials
 from utils.save_credentials import save_credentials
 from utils.logger import LoggerSingleton
@@ -43,6 +44,10 @@ def login(args):
             })
         save_credentials(response.json()["accessToken"], "accessToken")
         save_credentials(response.json()["refreshToken"], "refreshToken")
+
+        if validate_credentials() != True:
+            logger.error(f"Identity provider login succeeded, but Adviser backend infra failed. Contact support for help.")
+            return 
 
         # the reason I do nothing with this is really I just want to update the DB
         # with AWS account info
