@@ -9,17 +9,19 @@ from private_skypilot.sky import down
 def delete(args):
     logger = LoggerSingleton.get_logger()
 
-    # Validate user credentials
-    if validate_credentials() != True:
-        logger.error("Please log in to delete clusters")
-        return
-
     # Parse the arguments to get the cluster ID
-    parser = argparse.ArgumentParser(description="Delete a cluster by ID")
+    no_cmd_help = (
+        "adviser cluster delete --id <CLUSTER_ID>\n"
+    )
+    parser = argparse.ArgumentParser(description="Delete a cluster by ID", usage=no_cmd_help)
     parser.add_argument("--id", required=True, help="ID of the cluster to delete")
     parsed_args = parser.parse_args(args)
     cluster_id = parsed_args.id
 
+    # Validate user credentials
+    if validate_credentials() != True:
+        logger.error("Please log in to delete clusters")
+        return
     # Load credentials
     credentials = load_credentials()
     access_token = credentials['accessToken']

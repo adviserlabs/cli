@@ -11,10 +11,19 @@ from commands.cluster_commands.delete import delete
 def cluster(args):
     logger = LoggerSingleton.get_logger()
     logger.debug(f"Running cluster command with args: {args}")
-    parser = argparse.ArgumentParser(description="Commands related to clusters", usage="adviser cluster [-h] command [args ...]")
-    parser.add_argument('command', help="Commands: create, delete, list")
-    parser.add_argument("args", nargs=argparse.REMAINDER)
 
+    no_cmd_help = (
+        "adviser cluster [-h] command [args ...]\n"
+        "Commands include:\n"
+        "    create - create a cluster by ID\n"
+        "    delete - delete a cluster by ID\n"
+        "    list   - list clusters, optionally including deleted/used ones\n"
+        "To get help on any of those, run:\n"
+        "    adviser cluster <command> --help\n"
+    )
+    parser = argparse.ArgumentParser(description="Commands related to clusters", usage=no_cmd_help)
+    parser.add_argument('command', help="Commands: create, delete, list")
+    parser.add_argument("args", nargs=argparse.REMAINDER, help="typically --id <CLUSTER_ID>")
     args = parser.parse_args(args)
 
     try:
