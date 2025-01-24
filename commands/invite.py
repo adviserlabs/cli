@@ -11,6 +11,12 @@ def invite(args):
     logger = LoggerSingleton.get_logger()
     load_dotenv()
 
+    # Parse command-line arguments
+    parser = argparse.ArgumentParser(description="Invite a user to the organization.")
+    parser.add_argument("--name", required=False, help="Name of the user to invite.")
+    parser.add_argument("--email", required=False, help="Email of the user to invite.")
+    parsed_args = parser.parse_args(args)
+
     # Get BACKEND_URL from environment or use default
     BACKEND_URL = os.environ.get('BACKEND_URL', 'https://api.adviser.sh')
 
@@ -18,16 +24,9 @@ def invite(args):
     if validate_credentials() != True:
         logger.error("Please log in to invite users")
         return
-
     # Load user credentials to get access token
     credentials = load_credentials()
     access_token = credentials.get('accessToken')
-
-    # Parse command-line arguments
-    parser = argparse.ArgumentParser(description="Invite a user to the organization")
-    parser.add_argument("--name", required=False, help="Name of the user to invite")
-    parser.add_argument("--email", required=False, help="Email of the user to invite")
-    parsed_args = parser.parse_args(args)
 
     # Get name and email from arguments or prompt the user
     if parsed_args.name:
