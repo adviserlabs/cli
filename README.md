@@ -165,5 +165,9 @@ adviser  run  --cluster=5 --cloud=azure  "ls -al"
 ```bash
 export PYTHONPATH=`pwd`
 sphinx-build  -M  html  docs/   docs/
+# view them locally
+open docs/html/index.html
+# or send them somewhere?
+scp docs/html/index.html public_server:public_location/
 ```
 
