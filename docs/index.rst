@@ -6,10 +6,9 @@
 Adviser Labs CLI documentation
 ==============================
 
-Add your content using ``reStructuredText`` syntax. See the
-`reStructuredText <https://www.sphinx-doc.org/en/master/usage/restructuredtext/index.html>`_
-documentation for details.
-
+The Adviser Labs CLI is your portal into the Adviser platform via commandline interface.
+If you usually run your simulations, jobs, etc via the commandline, then this provides a
+simple and natural extension to how you work.
 
 .. toctree::
    :maxdepth: 2
