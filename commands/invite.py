@@ -11,10 +11,6 @@ def invite(args):
     logger = LoggerSingleton.get_logger()
     load_dotenv()
 
-    # Parse command-line arguments
-    parser = argparse.ArgumentParser(description="Invite a user to the organization.")
-    parser.add_argument("--name", required=False, help="Name of the user to invite.")
-    parser.add_argument("--email", required=False, help="Email of the user to invite.")
     parsed_args = parser.parse_args(args)
 
     # Get BACKEND_URL from environment or use default
@@ -73,3 +69,9 @@ def invite(args):
             logger.error(f"Error: {response.json()}")
     except Exception as e:
         logger.error(f"An error occurred while sending the invitation: {str(e)}")
+
+
+# Parse command-line arguments
+parser = argparse.ArgumentParser(description="Invite a user to the organization.")
+parser.add_argument("--name", required=False, help="Name of the user to invite.")
+parser.add_argument("--email", required=False, help="Email of the user to invite.")

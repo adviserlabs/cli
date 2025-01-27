@@ -10,11 +10,6 @@ def delete(args):
     logger = LoggerSingleton.get_logger()
 
     # Parse the arguments to get the cluster ID
-    no_cmd_help = (
-        "adviser cluster delete --id <CLUSTER_ID>\n"
-    )
-    parser = argparse.ArgumentParser(description="Delete a cluster by ID", usage=no_cmd_help)
-    parser.add_argument("--id", required=True, help="ID of the cluster to delete")
     parsed_args = parser.parse_args(args)
     cluster_id = parsed_args.id
 
@@ -115,3 +110,11 @@ def delete(args):
     except Exception as e:
         logger.error(f"An error occurred while updating cluster status: {str(e)}")
         return
+
+
+no_cmd_help = (
+    "adviser cluster delete --id <CLUSTER_ID>\n"
+)
+parser = argparse.ArgumentParser(description="Delete a cluster by ID", usage=no_cmd_help)
+parser.add_argument("--id", required=True, help="ID of the cluster to delete")
+

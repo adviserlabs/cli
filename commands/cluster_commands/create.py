@@ -9,13 +9,6 @@ from utils.load_credentials import load_credentials
 def create(args):
     logger = LoggerSingleton.get_logger()
     # Parse the arguments to get the cluster ID
-    no_cmd_help = (
-        "adviser cluster create [args...]\n"
-    )
-    parser = argparse.ArgumentParser(description="Create a cluster on specified cloud", usage=no_cmd_help)
-    parser.add_argument("--cloud", required=False, help="Cloud provider to create cluster on")
-    parser.add_argument("--setup", required=False, help="Setup command to run after the cluster is created")
-    parser.add_argument("--workdir", required=False, help="Working directory to run setup command")
     args = parser.parse_args(args)
 
     if validate_credentials() != True:
@@ -130,3 +123,12 @@ def create(args):
     if (response.status_code != 200):
         logger.error(f"Failed to update cluster status: {response.json()}")
         return
+
+
+no_cmd_help = (
+    "adviser cluster create [args...]\n"
+)
+parser = argparse.ArgumentParser(description="Create a cluster on specified cloud", usage=no_cmd_help)
+parser.add_argument("--cloud", required=False, help="Cloud provider to create cluster on")
+parser.add_argument("--setup", required=False, help="Setup command to run after the cluster is created")
+parser.add_argument("--workdir", required=False, help="Working directory to run setup command")

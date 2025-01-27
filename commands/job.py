@@ -10,10 +10,6 @@ from commands.job_commands.ls import ls
 def job(args):
     logger = LoggerSingleton.get_logger()
     logger.debug(f"Running job command with args: {args}")
-    parser = argparse.ArgumentParser(description="Commands related to jobs", usage="adviser job [-h] command [args ...]")
-    parser.add_argument('command', help="Commands for jobs: ls, download")
-    parser.add_argument("args", nargs=argparse.REMAINDER)
-
     args = parser.parse_args(args)
 
     try:
@@ -33,3 +29,7 @@ def job(args):
         logger.exception(f"Found exception in {modname} module")
         logger.error("Sorry an error occurred. Please contact support")
         sys.exit(1)
+
+parser = argparse.ArgumentParser(description="Commands related to jobs", usage="adviser job [-h] command [args ...]")
+parser.add_argument('command', help="Commands for jobs: ls, download")
+parser.add_argument("args", nargs=argparse.REMAINDER)

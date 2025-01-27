@@ -160,3 +160,10 @@ adviser  cluster  create  --cloud=azure
 # now run a job on it:
 adviser  run  --cluster=5 --cloud=azure  "ls -al"
 ```
+
+## Generating the Documenation
+```bash
+export PYTHONPATH=`pwd`
+sphinx-build  -M  html  docs/   docs/
+```
+

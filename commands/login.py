@@ -1,3 +1,4 @@
+import argparse
 import getpass
 import requests
 import os
@@ -68,3 +69,6 @@ def login(args):
         return
 
     logger.info("Successfully logged in.")
+
+
+parser = argparse.ArgumentParser(description="Login to the Adviser platform.")

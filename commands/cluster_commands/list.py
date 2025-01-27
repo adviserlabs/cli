@@ -10,11 +10,6 @@ def list(args):
     logger = LoggerSingleton.get_logger()
 
     # Parse the arguments if any, though for listing clusters, not many arguments are needed
-    no_cmd_help = (
-        "adviser cluster list [--include-all]\n"
-    )
-    parser = argparse.ArgumentParser(description="List clusters", usage=no_cmd_help)
-    parser.add_argument('--include-all', action='store_true', help='Include deleted or unavailable clusters')
     parsed_args = parser.parse_args(args)
 
     # Validate user credentials
@@ -64,3 +59,10 @@ def list(args):
 
     except Exception as e:
         logger.error(f"An error occurred: {str(e)}")
+
+
+no_cmd_help = (
+    "adviser cluster list [--include-all]\n"
+)
+parser = argparse.ArgumentParser(description="List clusters", usage=no_cmd_help)
+parser.add_argument('--include-all', action='store_true', help='Include deleted or unavailable clusters')
