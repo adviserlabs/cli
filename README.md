@@ -168,6 +168,6 @@ sphinx-build  -M  html  docs/   docs/
 # view them locally
 open docs/html/index.html
 # or send them somewhere?
-scp docs/html/index.html public_server:public_location/
+rsync      -e "ssh -i ~/.adviser/Adviser-Website.pem"     -atuv  docs/html/  ubuntu@3.131.97.209:/usr/local/lsws/Example/html/clidocs/
 ```
 
