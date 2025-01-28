@@ -6,3 +6,8 @@ commands/__pycache__/
 utils/__pycache__/
 __pycache__/
 main.spec
+docs/_build/
+docs/_static/
+docs/_templates/
+docs/doctrees/
+docs/html/

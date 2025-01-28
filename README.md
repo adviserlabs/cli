@@ -160,3 +160,14 @@ adviser  cluster  create  --cloud=azure
 # now run a job on it:
 adviser  run  --cluster=5 --cloud=azure  "ls -al"
 ```
+
+## Generating the Documenation
+```bash
+export PYTHONPATH=`pwd`
+sphinx-build  -M  html  docs/   docs/
+# view them locally
+open docs/html/index.html
+# or send them somewhere?
+rsync      -e "ssh -i ~/.adviser/Adviser-Website.pem"     -atuv  docs/html/  ubuntu@3.131.97.209:/usr/local/lsws/Example/html/clidocs/
+```
+

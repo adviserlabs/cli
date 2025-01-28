@@ -1,3 +1,4 @@
+import argparse
 import getpass
 import requests
 import os
@@ -64,3 +65,5 @@ def signup(args):
     else:
         logger.error("Back-end Signup Initiation Failure. Please contact your Adviser technical support team. Reference your email address.")
         return f"Failed to connect to {BACKEND_URL}/api/v1/signup " + str(response.status_code) + " " + str(response.text)
+
+parser = argparse.ArgumentParser(description="Signup to the Adviser platform.")

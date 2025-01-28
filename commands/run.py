@@ -10,7 +10,7 @@ from utils.validate_credentials import validate_credentials
 from utils.save_credentials import save_credentials
 from utils.is_valid_directory import is_valid_directory
 from utils.logger import LoggerSingleton
-from private_skypilot.sky import Task, Resources, AWS, Azure, exec, launch, Storage, StoreType, StorageMode, down
+from private_skypilot.sky import Task, Resources, AWS, Azure, exec, Storage, StoreType, StorageMode
 import boto3
 from azure.identity import AzureCliCredential
 from azure.mgmt.resource import ResourceManagementClient
@@ -34,15 +34,6 @@ def run(args):
     os.environ['AWS_SESSION_TOKEN'] = credentials['AWS_SESSION_TOKEN']
 
     logger.debug("Setting up CLI help for Run command")
-    parser = argparse.ArgumentParser(description="Run a job", usage="adviser run [-h] run_command [--setup SETUP] [--workdir WORKDIR] [--mount MOUNT]")
-    parser.add_argument("run_command", nargs='+', help="Main command to run")
-    parser.add_argument("--setup",required=False, help="Setup command to run before the main command")
-    parser.add_argument("--workdir", required=False, help="Working directory for the task")
-    parser.add_argument("--mount", required=False, help="Directory to mount")
-    parser.add_argument("--cloud", required=False, help="Cloud provider")
-    parser.add_argument("--cluster", required=False, help="Cluster ID of already-runnning cluster")
-    parser.add_argument("-c", "--clean", required=False, action="store_true", help="Clean up (shut down) whichever cluster we use when job finishes")
-    parser.add_argument("-f", "--force-create", required=False, action="store_true", help="If existing clusters are all already in-use, create a new cluster")
     args = parser.parse_args(args)
     logger.debug(f"args: {args}")
 
@@ -304,3 +295,15 @@ def run(args):
             credential = AzureCliCredential()
             resource_client = ResourceManagementClient(credential, azure_sub_id)
             _ = resource_client.resource_groups.begin_delete(created_job['job']['azure_storage_resource_group'])       
+
+
+parser = argparse.ArgumentParser(description="Run a job", usage="adviser run [-h] run_command [--setup SETUP] [--workdir WORKDIR] [--mount MOUNT]")
+parser.add_argument("run_command", nargs='+', help="Command to run on the cluster.")
+parser.add_argument("--setup",required=False, help="Setup command to run on the cluster before the run_command.")
+parser.add_argument("--workdir", required=False, help="Working directory for the task.")
+parser.add_argument("--mount", required=False, help="Directory to mount for output of your job.")
+parser.add_argument("--cloud", required=False, help="Cloud provider (AWS, GCP, Azure).")
+parser.add_argument("--cluster", required=False, help="Cluster ID of already-runnning cluster.")
+parser.add_argument("-c", "--clean", required=False, action="store_true", help="Clean up (shut down) whichever cluster we use when job finishes.")
+parser.add_argument("-f", "--force-create", required=False, action="store_true", help="If existing clusters are all already in-use, create a new cluster.")
+

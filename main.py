@@ -44,12 +44,6 @@ def main():
         else:
             logger.debug(f"{credentials_path} already exists, doing nothing.")
 
-    parser = argparse.ArgumentParser(description="Adviser CLI", usage="adviser [-h] command [args ...]")
-    parser.add_argument('command', help="Commands: job, invite, login, run, signup, cluster")
-    parser.add_argument("args", nargs=argparse.REMAINDER)
-  
-    args = parser.parse_args()
-
     try:
         command_module = importlib.import_module(f"commands.{args.command}")
         command_function = getattr(command_module, args.command)
@@ -70,7 +64,24 @@ def test():
     print(task.test())
     return task.test()
 
+no_cmd_help = ( 
+    "adviser [-h] command [args ...]\n"
+    "Commands include:\n"
+    "    cluster  - create, list, or remove clusters\n"
+    "    job      - list or remove jobs\n"
+    "    run      - create a job\n"
+    "    invite   - invite users into your Organization\n"
+    "    login    - login to the Adviser platform\n"
+    "    signup   - create an account on the Adviser platform\n"
+    "To get help on any of those, run:\n"
+    "    adviser <command> --help\n"
+)
+parser = argparse.ArgumentParser(description="Adviser CLI", usage=no_cmd_help)
+parser.add_argument('command', help="Commands: job, invite, login, run, signup, cluster")
+parser.add_argument("args", nargs=argparse.REMAINDER)
+
 if __name__ == "__main__":
+    args = parser.parse_args()
     freeze_support()
     # test()
     main()
