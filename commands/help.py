@@ -20,7 +20,7 @@ from commands.cluster import cluster
 def help(args):
     # TODO: something like this
     #main(args=['--help'])
-    args = parser.parse_args(args)
+    parser.print_help()
 
 
 no_cmd_help = ( 
@@ -37,6 +37,5 @@ no_cmd_help = (
 )
 parser = argparse.ArgumentParser(description="Adviser CLI", usage=no_cmd_help)
 parser.add_argument('command', help="Commands: job, invite, login, run, signup, cluster")
-parser.add_argument("--help_switch",required=True, help="Get help on any subcommand with the --help switch.")
 parser.add_argument("args", nargs=argparse.REMAINDER)
 
