@@ -25,12 +25,17 @@ def create(args):
         # this should work on Windows, Linux, Mac
         setup_command = f"echo SetupNone"
 
+    instance_type = args.instance
+    logger.debug(f"Instance type passed in: {instance_type}")
+
     if (cloud_provider.lower() == "aws"):
-        instance_type = 't2.medium'   # TODO: add a flag --instance-type
+        if instance_type == None:
+            instance_type = 't2.medium'
         region = 'us-west-2'          # TODO: add a flag --region
         cloud = AWS()
     elif (cloud_provider.lower() == "azure"):
-        instance_type = 'Standard_D2s_v3'
+        if instance_type == None:
+            instance_type = 'Standard_D2s_v3'
         region = 'eastus'
         cloud = Azure()
     else:
@@ -130,5 +135,6 @@ no_cmd_help = (
 )
 parser = argparse.ArgumentParser(description="Create a cluster on specified cloud", usage=no_cmd_help)
 parser.add_argument("--cloud", required=False, help="Cloud provider to create cluster on")
+parser.add_argument("--instance", required=False, help="Instance type to use. Default AWS: t2.medium. Default Azure: Standard_D2s_v3.")
 parser.add_argument("--setup", required=False, help="Setup command to run after the cluster is created")
 parser.add_argument("--workdir", required=False, help="Working directory to run setup command")

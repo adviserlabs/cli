@@ -199,14 +199,22 @@ def run(args):
     logger.debug(f"Job created: {created_job}")
     logger.info(f"Successfully created job with id {job_id}")
 
+    instance_type = args.instance
+    logger.debug(f"Instance type passed in: {instance_type}")
+
+    # TODO: this should not be used to either select an existing cluster
+    # that matches these criteria, or create a new one if none exist. right
+    # now this just naively creates the cluster.
     if (cloud_provider.lower() == "aws"):
         storage_type = StoreType.S3
-        instance_type = 't2.medium'
+        if instance_type == None:
+            instance_type = 't2.medium'
         region = 'us-west-2'
         cloud = AWS()
     elif (cloud_provider.lower() == "azure"):
         storage_type = StoreType.AZURE
-        instance_type = 'Standard_D2s_v3'
+        if instance_type == None:
+            instance_type = 'Standard_D2s_v3'
         region = 'eastus'
         cloud = Azure()
     else:
@@ -303,6 +311,7 @@ parser.add_argument("--setup",required=False, help="Setup command to run on the 
 parser.add_argument("--workdir", required=False, help="Working directory for the task.")
 parser.add_argument("--mount", required=False, help="Directory to mount for output of your job.")
 parser.add_argument("--cloud", required=False, help="Cloud provider (AWS, GCP, Azure).")
+parser.add_argument("--instance", required=False, help="Instance type to use if creating a cluster. Default AWS: t2.medium. Default Azure: Standard_D2s_v3.")
 parser.add_argument("--cluster", required=False, help="Cluster ID of already-runnning cluster.")
 parser.add_argument("-c", "--clean", required=False, action="store_true", help="Clean up (shut down) whichever cluster we use when job finishes.")
 parser.add_argument("-f", "--force-create", required=False, action="store_true", help="If existing clusters are all already in-use, create a new cluster.")
