@@ -202,9 +202,8 @@ def run(args):
     instance_type = args.instance
     logger.debug(f"Instance type passed in: {instance_type}")
 
-    # TODO: this should not be used to either select an existing cluster
-    # that matches these criteria, or create a new one if none exist. right
-    # now this just naively creates the cluster.
+    # TODO: either select an existing cluster that matches these criteria, or
+    # create a new one if none exist
     if (cloud_provider.lower() == "aws"):
         storage_type = StoreType.S3
         if instance_type == None:
