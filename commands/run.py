@@ -15,9 +15,9 @@ import boto3
 from azure.identity import AzureCliCredential
 from azure.mgmt.resource import ResourceManagementClient
 
-# The run command begins by calling validate_credentials() to check if the user is 
-# logged in, AWS credentials exist, and are not expired. If these checks pass, 
-# validated credentials are loaded into the environment variables. Users do not 
+# The run command begins by calling validate_credentials() to check if the user is
+# logged in, AWS credentials exist, and are not expired. If these checks pass,
+# validated credentials are loaded into the environment variables. Users do not
 # need to manually set these variables; the system manages AWS credentials automatically.
 def run(args):
     logger = LoggerSingleton.get_logger()
@@ -63,27 +63,27 @@ def run(args):
     if not is_valid_directory(workdir, mount):
         # Create a new directory in workdir named mount
         os.makedirs(f"{workdir}/{mount}", exist_ok=True)
-    
+
     if os.listdir(f"{workdir}/{mount}"):
         logger.error(f"{mount} is not empty. Please set a valid output directory using the --mount flag.")
         return
-    
+
     BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
 
     # Azure login
     if cloud_provider.lower() == "azure":
-        response = requests.get(f"{BACKEND_URL}/api/v1/get-azure-credential", 
+        response = requests.get(f"{BACKEND_URL}/api/v1/get-azure-credential",
                                 headers={
                                     "Authorization": f"Bearer {credentials['accessToken']}"
                                 })
-        
+
         if (response.status_code != 200):
             logger.error(f"Failed to get Azure credentials from the backend")
             if (response.status_code == 401):
                 logger.error("Please log in again")
             return
         azure_cred = response.json()
-        
+
         client_id = azure_cred['azureClientId']
         client_secret = azure_cred['azureClientSecret']
         tenant_id = azure_cred['azureTenantId']
@@ -199,14 +199,21 @@ def run(args):
     logger.debug(f"Job created: {created_job}")
     logger.info(f"Successfully created job with id {job_id}")
 
+    instance_type = args.instance_type
+    logger.debug(f"Instance type passed in: {instance_type}")
+
+    # TODO: either select an existing cluster that matches these criteria, or
+    # create a new one if none exist
     if (cloud_provider.lower() == "aws"):
         storage_type = StoreType.S3
-        instance_type = 't2.medium'
+        if instance_type == None:
+            instance_type = 't2.medium'
         region = 'us-west-2'
         cloud = AWS()
     elif (cloud_provider.lower() == "azure"):
         storage_type = StoreType.AZURE
-        instance_type = 'Standard_D2s_v3'
+        if instance_type == None:
+            instance_type = 'Standard_D2s_v3'
         region = 'eastus'
         cloud = Azure()
     else:
@@ -230,7 +237,7 @@ def run(args):
             if (response.status_code != 200):
                 logger.error(f"Failed to update job with Azure storage account")
                 raise Exception("Failed to update job with Azure storage account")
-        task = Task(run=run_command, workdir=workdir)
+        task = Task(setup_command=setup_command, run=run_command, workdir=workdir)
         if mount:
             task.set_storage_mounts({
             f'~/adviser_workdir/{mount}': storage
@@ -249,7 +256,7 @@ def run(args):
         if (response.status_code != 200):
             logger.error("Failed to refresh token")
             raise Exception("Failed to refresh token")
-        
+
         new_credentials = response.json()
         logger.debug(f"New credentials: {new_credentials}")
         save_credentials(new_credentials['accessToken'], "accessToken")
@@ -294,7 +301,7 @@ def run(args):
         elif (cloud_provider.lower() == "azure"):
             credential = AzureCliCredential()
             resource_client = ResourceManagementClient(credential, azure_sub_id)
-            _ = resource_client.resource_groups.begin_delete(created_job['job']['azure_storage_resource_group'])       
+            _ = resource_client.resource_groups.begin_delete(created_job['job']['azure_storage_resource_group'])
 
 
 parser = argparse.ArgumentParser(description="Run a job", usage="adviser run [-h] run_command [--setup SETUP] [--workdir WORKDIR] [--mount MOUNT]")
@@ -303,6 +310,7 @@ parser.add_argument("--setup",required=False, help="Setup command to run on the 
 parser.add_argument("--workdir", required=False, help="Working directory for the task.")
 parser.add_argument("--mount", required=False, help="Directory to mount for output of your job.")
 parser.add_argument("--cloud", required=False, help="Cloud provider (AWS, GCP, Azure).")
+parser.add_argument("--instance_type", required=False, help="Instance type to use if creating a cluster. Default AWS: t2.medium. Default Azure: Standard_D2s_v3.")
 parser.add_argument("--cluster", required=False, help="Cluster ID of already-runnning cluster.")
 parser.add_argument("-c", "--clean", required=False, action="store_true", help="Clean up (shut down) whichever cluster we use when job finishes.")
 parser.add_argument("-f", "--force-create", required=False, action="store_true", help="If existing clusters are all already in-use, create a new cluster.")
