@@ -41,138 +41,138 @@ def run(args):
     logger.debug(f"run_command: {run_command}")
 
     setup_command = args.setup
-    workdir = args.workdir if args.workdir else "." #TODO: set default to current dir of user
-    if (setup_command is None and os.path.exists(os.path.join(workdir, "requirements.txt"))):
+    workdir = args.workdir if args.workdir else "." #todo: set default to current dir of user
+    if (setup_command is none and os.path.exists(os.path.join(workdir, "requirements.txt"))):
         setup_command = f"pip install -r requirements.txt"
     else:
-        # this should work on Windows, Linux, Mac
-        setup_command = f"echo SetupNone"
+        # this should work on windows, linux, mac
+        setup_command = f"echo setupnone"
 
     cloud_provider = args.cloud.lower() if args.cloud else "aws"
-    cluster_id = args.cluster if args.cluster else None
+    cluster_id = args.cluster if args.cluster else none
     logger.debug(f"setup_command={setup_command}, cloud_provider={cloud_provider}, cluster_id={cluster_id}")
 
-    mount = None
-    if (args.mount == None):
+    mount = none
+    if (args.mount == none):
         mount = "output"
-        logger.info("Mount directory not specified. Defaulting to 'output'. Please make sure the job output is saved in this directory.")
+        logger.info("mount directory not specified. defaulting to 'output'. please make sure the job output is saved in this directory.")
     else:
         mount = args.mount
 
-    # Check if mount directory exists in the workdir and it is empty
+    # check if mount directory exists in the workdir and it is empty
     if not is_valid_directory(workdir, mount):
-        # Create a new directory in workdir named mount
-        os.makedirs(f"{workdir}/{mount}", exist_ok=True)
+        # create a new directory in workdir named mount
+        os.makedirs(f"{workdir}/{mount}", exist_ok=true)
     
     if os.listdir(f"{workdir}/{mount}"):
-        logger.error(f"{mount} is not empty. Please set a valid output directory using the --mount flag.")
+        logger.error(f"{mount} is not empty. please set a valid output directory using the --mount flag.")
         return
     
-    BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
+    backend_url = os.getenv('backend_url', 'https://api.adviser.sh')
 
-    # Azure login
+    # azure login
     if cloud_provider.lower() == "azure":
-        response = requests.get(f"{BACKEND_URL}/api/v1/get-azure-credential", 
+        response = requests.get(f"{backend_url}/api/v1/get-azure-credential", 
                                 headers={
-                                    "Authorization": f"Bearer {credentials['accessToken']}"
+                                    "authorization": f"bearer {credentials['accesstoken']}"
                                 })
         
         if (response.status_code != 200):
-            logger.error(f"Failed to get Azure credentials from the backend")
+            logger.error(f"failed to get azure credentials from the backend")
             if (response.status_code == 401):
-                logger.error("Please log in again")
+                logger.error("please log in again")
             return
         azure_cred = response.json()
         
-        client_id = azure_cred['azureClientId']
-        client_secret = azure_cred['azureClientSecret']
-        tenant_id = azure_cred['azureTenantId']
-        azure_sub_id = azure_cred['azureSubscriptionId']
+        client_id = azure_cred['azureclientid']
+        client_secret = azure_cred['azureclientsecret']
+        tenant_id = azure_cred['azuretenantid']
+        azure_sub_id = azure_cred['azuresubscriptionid']
 
-        # Export to environment
-        os.environ['AZURE_TENANT_ID'] = tenant_id
-        os.environ['AZURE_CLIENT_ID'] = client_id
-        os.environ['AZURE_CLIENT_SECRET'] = client_secret
-        os.environ['AZURE_SUBSCRIPTION_ID'] = azure_sub_id
+        # export to environment
+        os.environ['azure_tenant_id'] = tenant_id
+        os.environ['azure_client_id'] = client_id
+        os.environ['azure_client_secret'] = client_secret
+        os.environ['azure_subscription_id'] = azure_sub_id
 
-        # Create a bucket for job comms for CLI
+        # create a bucket for job comms for cli
         bucket_name = f"adviser-{client_id.lower()}"
     elif cloud_provider.lower() == "aws":
-        # Create a bucket for job comms for CLI
-        bucket_name = f"adviser-{credentials['AWS_ACCESS_KEY_ID'].lower()}"
+        # create a bucket for job comms for cli
+        bucket_name = f"adviser-{credentials['aws_access_key_id'].lower()}"
 
     if (cluster_id):
-        # Ensure the cluster exists
-        response = requests.get(f"{BACKEND_URL}/api/v1/users/clusters/{cluster_id}", headers={
-            "Authorization": f"Bearer {credentials['accessToken']}"
+        # ensure the cluster exists
+        response = requests.get(f"{backend_url}/api/v1/users/clusters/{cluster_id}", headers={
+            "authorization": f"bearer {credentials['accesstoken']}"
         })
 
         if (response.status_code != 200):
-            logger.error(f"Cluster with id {cluster_id} does not exist")
+            logger.error(f"cluster with id {cluster_id} does not exist")
             return
         cluster = response.json()['cluster']
 
-        if (cluster['status'] == "INUSE"):
-            logger.error(f"Cluster with id {cluster_id} is already in use")
+        if (cluster['status'] == "inuse"):
+            logger.error(f"cluster with id {cluster_id} is already in use")
             return
     else:
-        logger.info("No cluster ID given, checking for existing, or creating new.")
-        # Query the backend to see if there's any available cluster
-        response = requests.get(f"{BACKEND_URL}/api/v1/users/clusters", headers={
-            "Authorization": f"Bearer {credentials['accessToken']}"
+        logger.info("no cluster id given, checking for existing, or creating new.")
+        # query the backend to see if there's any available cluster
+        response = requests.get(f"{backend_url}/api/v1/users/clusters", headers={
+            "authorization": f"bearer {credentials['accesstoken']}"
         })
-        #logger.debug(f"Existing clusters={response.json()}")
+        #logger.debug(f"existing clusters={response.json()}")
 
         if response.status_code != 200:
-            error_message = response.json().get('message', 'Unknown error')
-            logger.error(f"Failed to retrieve a list of clusters due to {error_message}. Either pass an ID manually, or try again momentarily.")
+            error_message = response.json().get('message', 'unknown error')
+            logger.error(f"failed to retrieve a list of clusters due to {error_message}. either pass an id manually, or try again momentarily.")
             return
 
         if response.json() == []:
-            logger.info("There are no clusters, building a new one! This may take a couple minutes.")
-            logger.info("You can also set up a permanent cluster and give its ID to save building up and tearing down clusters.")
+            logger.info("there are no clusters, building a new one! this may take a couple minutes.")
+            logger.info("you can also set up a permanent cluster and give its id to save building up and tearing down clusters.")
             create.create(args=['--cloud', 'aws'])
             # re-pull list of available clusters from backend
-            response = requests.get(f"{BACKEND_URL}/api/v1/users/clusters", headers={
-                "Authorization": f"Bearer {credentials['accessToken']}"
+            response = requests.get(f"{backend_url}/api/v1/users/clusters", headers={
+                "authorization": f"bearer {credentials['accesstoken']}"
             })
 
-        has_ready_status = False
-        while (has_ready_status == False):
-            has_ready_status = any(d.get('status') == 'READY' for d in response.json())
+        has_ready_status = false
+        while (has_ready_status == false):
+            has_ready_status = any(d.get('status') == 'ready' for d in response.json())
             if has_ready_status:
-                logger.info("There are existing clusters, and one is ready/available. We are going to use it.")
+                logger.info("there are existing clusters, and one is ready/available. we are going to use it.")
                 for d in response.json():
-                    if d['status'] == 'READY':
+                    if d['status'] == 'ready':
                         cluster = d
                         cluster_id = d['id']
             else:
-                logger.info("There are existing clusters, but none ready/available.")
+                logger.info("there are existing clusters, but none ready/available.")
                 if args.force_create:
-                    logger.info("Creating a new cluster anyway because --force-create was passed.")
+                    logger.info("creating a new cluster anyway because --force-create was passed.")
                     create.create(args=['--cloud', 'aws'])
                     # re-pull list of available clusters from backend
-                    response = requests.get(f"{BACKEND_URL}/api/v1/users/clusters", headers={
-                        "Authorization": f"Bearer {credentials['accessToken']}"
+                    response = requests.get(f"{backend_url}/api/v1/users/clusters", headers={
+                        "authorization": f"bearer {credentials['accesstoken']}"
                     })
                 else:
-                    logger.info("Re-run with --force-create to create a new cluster when all existing clusters are IN-USE.")
+                    logger.info("re-run with --force-create to create a new cluster when all existing clusters are in-use.")
                     return
 
-        logger.debug(f"Using cluster_id={cluster_id} since that one is READY.")
+        logger.debug(f"using cluster_id={cluster_id} since that one is ready.")
 
-    # Mark the cluster as INUSE
-    response = requests.patch(f"{BACKEND_URL}/api/v1/clusters/{cluster_id}/status", json={
-        "status": "INUSE"
+    # mark the cluster as inuse
+    response = requests.patch(f"{backend_url}/api/v1/clusters/{cluster_id}/status", json={
+        "status": "inuse"
     }, headers={
-        "Authorization": f"Bearer {credentials['accessToken']}"
+        "authorization": f"bearer {credentials['accesstoken']}"
     })
     if (response.status_code != 200):
-        logger.error(f"Failed to mark cluster with id {cluster_id} as INUSE")
+        logger.error(f"failed to mark cluster with id {cluster_id} as inuse")
         return
 
-    # Send a POST request to the backend to create a job
-    response = requests.post(f"{BACKEND_URL}/api/v1/jobs", json={
+    # send a post request to the backend to create a job
+    response = requests.post(f"{backend_url}/api/v1/jobs", json={
         "setup": setup_command,
         "run": run_command,
         "workDir": workdir,
@@ -237,7 +237,7 @@ def run(args):
             if (response.status_code != 200):
                 logger.error(f"Failed to update job with Azure storage account")
                 raise Exception("Failed to update job with Azure storage account")
-        task = Task(run=run_command, workdir=workdir)
+        task = Task(setup_command=setup_command, run=run_command, workdir=workdir)
         if mount:
             task.set_storage_mounts({
             f'~/adviser_workdir/{mount}': storage
