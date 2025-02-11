@@ -7,8 +7,10 @@ a = Analysis(
     pathex=[],
     binaries=[],
     datas=[],
-    hiddenimports=[],
-    hookspath=[],
+    hiddenimports=[
+        'tzdata'
+    ],
+    hookspath=['pyinstaller/hooks'],
     hooksconfig={},
     runtime_hooks=[],
     excludes=[],
