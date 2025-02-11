@@ -81,7 +81,6 @@ parser.add_argument('command', help="Commands: job, invite, login, run, signup, 
 parser.add_argument("args", nargs=argparse.REMAINDER)
 
 if __name__ == "__main__":
+    freeze_support() # This MUST be called before any other function
     args = parser.parse_args()
-    freeze_support()
-    # test()
     main()
