@@ -51,7 +51,7 @@ def signup(args):
         if (len(user_signup_info['organization']) > 32):
             print ("32 or fewer characters, please!")
             org_name_fail = True
-        if not (re.match(r"^[a-zA-Z0-9\ \-\,\.\"\(\)\!\:]*$", user_signup_info['organization'])):
+        if not (re.match(r"^[a-zA-Z0-9\ \-\,\.\"\'\(\)\!\:]*$", user_signup_info['organization'])):
             print ("Letters, Numbers, Dashes, Quotes, Dots, and Commas only, please!")
             org_name_fail = True
 
