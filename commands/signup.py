@@ -43,7 +43,7 @@ def signup(args):
     print ("\n3. Organization")
     print ("Your organization is likely the name of your company or team within the company.")
     print ("If your company/team is already set up, you should instead ask your Adviser admninistrator for an invite.")
-    print ("Organization name must be 24 or fewer characters, only A-Z and 0-9.")
+    print ("Organization name must be 32 or fewer characters, letters, numbers, and a few punctuation marks.")
     org_name_fail = True
     while org_name_fail:
         user_signup_info['organization'] = input("Enter your organization: ")
@@ -51,7 +51,7 @@ def signup(args):
         if (len(user_signup_info['organization']) > 32):
             print ("32 or fewer characters, please!")
             org_name_fail = True
-        if not (re.match(r"^[a-zA-Z0-9\ \-\,\.\"]*$", user_signup_info['organization'])):
+        if not (re.match(r"^[a-zA-Z0-9\ \-\,\.\"\(\)\!\:]*$", user_signup_info['organization'])):
             print ("Letters, Numbers, Dashes, Quotes, Dots, and Commas only, please!")
             org_name_fail = True
 
