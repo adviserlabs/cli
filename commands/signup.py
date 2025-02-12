@@ -48,11 +48,11 @@ def signup(args):
     while org_name_fail:
         user_signup_info['organization'] = input("Enter your organization: ")
         org_name_fail = False
-        if (len(user_signup_info['organization']) > 24):
-            print ("16 or fewer characters, please!")
+        if (len(user_signup_info['organization']) > 32):
+            print ("32 or fewer characters, please!")
             org_name_fail = True
-        if not (re.match("^[a-zA-Z0-9]*$", user_signup_info['organization'])):
-            print ("Letters and Numbers only, please!")
+        if not (re.match(r"^[a-zA-Z0-9\ \-\,\.\"]*$", user_signup_info['organization'])):
+            print ("Letters, Numbers, Dashes, Quotes, Dots, and Commas only, please!")
             org_name_fail = True
 
     print ("\n4. Finalizing your Signup")
