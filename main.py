@@ -15,6 +15,7 @@ from commands.test_protected import test_protected
 from commands.run import run
 from commands.job import job
 from commands.cluster import cluster
+from commands.billing import billing
 
 
 def main():
