@@ -1,11 +1,13 @@
 import argparse
 import re
+from wsgiref import headers
 import requests
 import os
 from utils.logger import LoggerSingleton
 from utils.load_credentials import load_credentials
 from utils.validate_credentials import validate_credentials
 from datetime import datetime
+from private_skypilot.sky.utils import log_utils
 
 
 def create(args):
@@ -18,9 +20,35 @@ def create(args):
         logger.error("Please log in to run a job")
         return
     
-    payment_method_info = {}
-    
+    BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
+    credentials = load_credentials()
 
+    response = requests.get(f"{BACKEND_URL}/api/v1/payment/org", headers={
+        "Authorization": f"Bearer {credentials['accessToken']}"
+    })
+
+    if (response.status_code != 200):
+        logger.error(f"Failed to get payment methods: {response.json()}")
+        return
+    payment_methods = response.json()
+
+    if len(payment_methods) > 0:
+        logger.info("You already have payment methods set up.")
+        logger.info("Here are your existing payment methods:")
+
+        # Create table for clusters
+        field_names = ["NAME", "EMAIL", "LAST FOUR NUMBER OF CARD", "EXP MONTH", "EXP YEAR"]
+        table = log_utils.create_table(field_names)
+
+        # Populate the table
+        for payment_method in payment_methods:
+            table.add_row([payment_method['name'], payment_method['email'], payment_method['last4'], payment_method['expMonth'], payment_method['expYear']])
+        print(table)
+        add_new_payment_method = input("Do you want to add a new payment method? (y/n) ")
+        if add_new_payment_method.lower() != 'y':
+            return
+    
+    payment_method_info = {}
     def is_valid_card_number(card_number):
         return re.fullmatch(r"\d{13,19}", card_number) is not None
 
@@ -71,11 +99,8 @@ def create(args):
 
 
     logger.debug(f"Payment method info: {payment_method_info}")
-
-    BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
-    credentials = load_credentials()
     # Send an API request to backend that creates a new cluster
-    response = requests.post(f"{BACKEND_URL}/api/v1/user/payment", json={
+    response = requests.post(f"{BACKEND_URL}/api/v1/payment/org", json={
         "cardNumber": payment_method_info['card_number'],
         "expMonth": payment_method_info['exp_month'],
         "expYear": payment_method_info['exp_year'],
