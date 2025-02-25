@@ -5,6 +5,7 @@ from private_skypilot.sky import Task, AWS, Azure, Resources, launch, down
 import os
 import requests
 from utils.load_credentials import load_credentials
+from utils.validate_payment_methods import validate_payment_methods
 
 def create(args):
     logger = LoggerSingleton.get_logger()
@@ -48,26 +49,8 @@ def create(args):
     os.environ['AWS_SECRET_ACCESS_KEY'] = credentials['AWS_SECRET_ACCESS_KEY']
     os.environ['AWS_SESSION_TOKEN'] = credentials['AWS_SESSION_TOKEN']
     os.environ['AWS_DEFAULT_REGION'] = region
-
-    # Get payment methods
-    response = requests.get(f"{BACKEND_URL}/api/v1/payment/org", headers={
-        "Authorization": f"Bearer {credentials['accessToken']}"
-    })
-    if (response.status_code != 200):
-        logger.error(f"Failed to get payment methods: {response}")
-        return
-    payment_methods = response.json()
-
-    # Get clusters
-    response = requests.get(f"{BACKEND_URL}/api/v1/clusters/org", headers={
-        "Authorization": f"Bearer {credentials['accessToken']}"
-    })
-    if (response.status_code != 200):
-        logger.error(f"Failed to get clusters: {response}")
-        return
-    clusters = response.json()
-    if (len(clusters) >= 3 and len(payment_methods) == 0):
-        logger.error("You have reached the maximum number of clusters allowed for free trial. Please set up a payment method using command `adviser billing create` before running a job.")
+    if (validate_payment_methods(credentials) != True):
+        logger.error("You have reached the maximum cluster minutes allowed for free trial. Please set up a payment method using command `adviser billing create` before running a job.")
         return
 
     # Azure login
