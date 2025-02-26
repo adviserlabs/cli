@@ -18,7 +18,7 @@ def validate_payment_methods(credentials):
         logger.error(f"Failed to get payment methods: {response.json()['error']}")
         return False
     payment_methods = response.json()
-    logger.info(f"Payment methods: {payment_methods}")
+    logger.debug(f"Payment methods: {payment_methods}")
 
     # Get clusters
     response = requests.get(f"{BACKEND_URL}/api/v1/clusters/org", headers={
@@ -29,7 +29,7 @@ def validate_payment_methods(credentials):
         return False
     clusters = response.json()
     totalClusterMinutes = 0
-    logger.info(clusters)
+    logger.debug(f"Clusters: {clusters}")
     for cluster in clusters:
         startTime = cluster['created_at']
         endTime = cluster['deleted_at']
