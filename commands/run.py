@@ -14,6 +14,7 @@ from private_skypilot.sky import Task, Resources, AWS, Azure, exec, Storage, Sto
 import boto3
 from azure.identity import AzureCliCredential
 from azure.mgmt.resource import ResourceManagementClient
+from utils.validate_payment_methods import validate_payment_methods
 
 # The run command begins by calling validate_credentials() to check if the user is
 # logged in, AWS credentials exist, and are not expired. If these checks pass,
@@ -69,6 +70,10 @@ def run(args):
         return
 
     BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
+
+    if (validate_payment_methods(credentials) != True):
+        logger.error("You have reached the maximum cluster minutes allowed for free trial. Please set up a payment method using command `adviser billing create` before running a job.")
+        return
 
     # Azure login
     if cloud_provider.lower() == "azure":
