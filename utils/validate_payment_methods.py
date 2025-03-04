@@ -43,7 +43,7 @@ def validate_payment_methods(credentials):
         timeDiff = endTime - startTime
         totalClusterMinutes += timeDiff.total_seconds() / 60
     logger.info(f"You have used {math.floor(totalClusterMinutes)} minutes of cluster time.")
-    if (len(payment_methods) == 0 and totalClusterMinutes >= 120):
+    if (len(payment_methods) == 0 and totalClusterMinutes >= 300):
         logger.error("You have reached the maximum number of clusters allowed for free trial. Please set up a payment method using command `adviser billing create` before running a job.")
         return False
     return True

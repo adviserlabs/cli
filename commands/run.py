@@ -120,6 +120,12 @@ def run(args):
         if (cluster['status'] == "INUSE"):
             logger.error(f"Cluster with id {cluster_id} is already in use")
             return
+        elif(cluster['status'] == "DELETED"):
+            logger.error(f"Cluster with id {cluster_id} has been deleted")
+            return
+        elif(cluster['status'] == "PENDING"):
+            logger.error(f"Cluster with id {cluster_id} is still pending. Please wait for it to be ready.")
+            return
     else:
         logger.info("No cluster ID given, checking for existing, or creating new.")
         # Query the backend to see if there's any available cluster
@@ -242,7 +248,7 @@ def run(args):
             if (response.status_code != 200):
                 logger.error(f"Failed to update job with Azure storage account")
                 raise Exception("Failed to update job with Azure storage account")
-        task = Task(setup_command=setup_command, run=run_command, workdir=workdir)
+        task = Task(setup=setup_command, run=run_command, workdir=workdir)
         if mount:
             task.set_storage_mounts({
             f'~/adviser_workdir/{mount}': storage
@@ -296,6 +302,11 @@ def run(args):
         logger.exception(f"Found exception here")
         requests.patch(f"{BACKEND_URL}/api/v1/jobs/{job_id}/status", json={
             "status": "ERROR"
+        }, headers={
+            "Authorization": f"Bearer {credentials['accessToken']}"
+        })
+        response = requests.patch(f"{BACKEND_URL}/api/v1/clusters/{cluster['id']}/status", json={
+            "status": "READY"
         }, headers={
             "Authorization": f"Bearer {credentials['accessToken']}"
         })

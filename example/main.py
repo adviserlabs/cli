@@ -4,7 +4,7 @@ import os
 content = 'Hello adviser'
 
 # Define the directory and filename
-directory = 'src'
+directory = 'output'
 filename = 'output.txt'
 
 # Create the directory if it doesn't exist
