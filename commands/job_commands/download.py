@@ -4,6 +4,7 @@ import requests
 import os
 from dotenv import load_dotenv
 from utils.load_credentials import load_credentials
+from utils.validate_credentials import validate_credentials
 from utils.validate_password import validate_password
 from utils import azure_storage
 import boto3
@@ -43,10 +44,17 @@ def download(args):
         return
     
     if (job['cloud'].lower() == "aws"):
-        s3 = boto3.resource('s3')
         # select bucket
-        my_bucket = s3.Bucket(f"adviser-job-bucket-{args.job_id}")
+        bucket_name = f"adviser-{credentials['AWS_ACCESS_KEY_ID'].lower()}.c{job["cluster_id"]}.j{job["id"]}"
 
+        validate_credentials()
+        credentials = load_credentials()
+        os.environ['AWS_ACCESS_KEY_ID'] = credentials['AWS_ACCESS_KEY_ID']
+        os.environ['AWS_SECRET_ACCESS_KEY'] = credentials['AWS_SECRET_ACCESS_KEY']
+        os.environ['AWS_SESSION_TOKEN'] = credentials['AWS_SESSION_TOKEN']
+        
+        s3 = boto3.resource('s3')
+        my_bucket = s3.Bucket(bucket_name)
         # download file into current directory
         for s3_object in my_bucket.objects.all():
             # Need to split s3_object.key into path and file name, else it will give error file not found.
