@@ -64,6 +64,7 @@ def signup(args):
         return response.text
     else:
         logger.error("Back-end Signup Initiation Failure. Please contact your Adviser technical support team. Reference your email address.")
+        logger.debug(f"Failure on {BACKEND_URL}/api/v1/signup " + str(response.status_code) + " " + str(response.text))
         return f"Failed to connect to {BACKEND_URL}/api/v1/signup " + str(response.status_code) + " " + str(response.text)
 
 parser = argparse.ArgumentParser(description="Signup to the Adviser platform.")
