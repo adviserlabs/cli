@@ -45,7 +45,7 @@ def download(args):
     
     if (job['cloud'].lower() == "aws"):
         # select bucket
-        bucket_name = f"adviser-{credentials['AWS_ACCESS_KEY_ID'].lower()}-c{job["cluster_id"]}-j{job["id"]}"
+        bucket_name = f"adviser-{credentials['AWS_ACCESS_KEY_ID'].lower()}-c{job['cluster_id']}-j{job['id']}"
 
         validate_credentials()
         credentials = load_credentials()
