@@ -45,7 +45,7 @@ def download(args):
     
     if (job['cloud'].lower() == "aws"):
         # select bucket
-        bucket_name = f"adviser-{credentials['AWS_ACCESS_KEY_ID'].lower()}.c{job["cluster_id"]}.j{job["id"]}"
+        bucket_name = f"adviser-{credentials['AWS_ACCESS_KEY_ID'].lower()}-c{job["cluster_id"]}-j{job["id"]}"
 
         validate_credentials()
         credentials = load_credentials()
@@ -64,7 +64,31 @@ def download(args):
         logger.info(f"Downloaded output files to {destination_dir}")
 
     elif (job['cloud'].lower() == "azure"):
+        response = requests.get(f"{BACKEND_URL}/api/v1/get-azure-credential",
+                        headers={
+                            "Authorization": f"Bearer {credentials['accessToken']}"
+                        })
+
+        if (response.status_code != 200):
+            logger.error(f"Failed to get Azure credentials from the backend")
+            if (response.status_code == 401):
+                logger.error("Please log in again")
+            return
+        azure_cred = response.json()
+
+        client_id = azure_cred['azureClientId']
+        client_secret = azure_cred['azureClientSecret']
+        tenant_id = azure_cred['azureTenantId']
+        azure_sub_id = azure_cred['azureSubscriptionId']
+
+        bucket_name = f"adviser-{client_id.lower()}-c{job['cluster_id']}-j{job['id']}"
+
+        # Export to environment
+        os.environ['AZURE_TENANT_ID'] = tenant_id
+        os.environ['AZURE_CLIENT_ID'] = client_id
+        os.environ['AZURE_CLIENT_SECRET'] = client_secret
+        os.environ['AZURE_SUBSCRIPTION_ID'] = azure_sub_id
         token_credential = DefaultAzureCredential()
         account_url = f"https://{job['azure_storage_account']}.blob.core.windows.net"
         blob_service_client = BlobServiceClient(account_url=account_url, credential=token_credential)
-        azure_storage.download_all_blobs(blob_service_client, f"adviser-job-bucket-{args.job_id}", destination_dir)
+        azure_storage.download_all_blobs(blob_service_client, bucket_name, destination_dir)

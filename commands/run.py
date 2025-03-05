@@ -205,7 +205,7 @@ def run(args):
     cluster_name = cluster['name']
     # on AWS bucket must be <63char and all lowercase!
     # TODO: bucket gets created in us-east-1 on AWS. why? should be us-west-2 (or us-east-2)
-    bucket_name += f".c{cluster['id']}.j{job_id}"
+    bucket_name += f"-c{cluster['id']}-j{job_id}"
 
     logger.debug(f"Job created: {created_job}")
     logger.info(f"Successfully created job with id {job_id}")

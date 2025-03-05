@@ -104,11 +104,11 @@ def create(args):
         logger.exception(f"Exception found here")
         down(cluster_name=created_cluster["name"])
         
-        # Update the cluster status to 'FAILED' via PATCH request
+        # Update the cluster status to 'DELETED' via PATCH request
         cluster_status_url = f"{BACKEND_URL}/api/v1/clusters/{created_cluster['id']}/status"
         response = requests.patch(
             cluster_status_url,
-            json={"status": "FAILED"},
+            json={"status": "DELETED"},
             headers={
                 "Authorization": f"Bearer {credentials['accessToken']}"
             }
