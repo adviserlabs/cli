@@ -31,6 +31,8 @@ def validate_payment_methods(credentials):
     totalClusterMinutes = 0
     logger.debug(f"Clusters: {clusters}")
     for cluster in clusters:
+        if cluster["status"] == "DELETED" or cluster["status"] == "PENDING":
+            continue
         startTime = cluster['created_at']
         endTime = cluster['deleted_at']
         if endTime is None:
