@@ -71,9 +71,11 @@ def delete(args):
         tenant_id = azure_cred['azureTenantId']
         azure_sub_id = azure_cred['azureSubscriptionId']
 
-        # Use the secrets in the command
-        os.system(f"az login --service-principal -u {client_id} -p {client_secret} --tenant {tenant_id}")
-        os.system(f"az account set -s {azure_sub_id}")
+        # Export to environment
+        os.environ['AZURE_TENANT_ID'] = tenant_id
+        os.environ['AZURE_CLIENT_ID'] = client_id
+        os.environ['AZURE_CLIENT_SECRET'] = client_secret
+        os.environ['AZURE_SUBSCRIPTION_ID'] = azure_sub_id
     else:
         logger.error(f"Unsupported cloud provider: {cloud_provider}")
         return
