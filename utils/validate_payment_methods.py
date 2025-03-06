@@ -6,11 +6,27 @@ from datetime import datetime, timezone
 import math
 from dotenv import load_dotenv
 
+# TODO: Refactor this to do the logic in the backend
 def validate_payment_methods(credentials):
     load_dotenv()
     BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
     logger = LoggerSingleton.get_logger()
-        # Get payment methods
+
+    # Get user profile
+    response = requests.get(f"{BACKEND_URL}/api/v1/user/profile", headers={
+        "Authorization": f"Bearer {credentials['accessToken']}"
+    })
+
+    if (response.status_code != 200):
+        logger.error(f"Failed to get user profile: {response.json()}")
+        return
+    user = response.json()
+    logger.debug(f"User profile: {user}")
+
+    if (user["email"].endswith("@adviser.sh")):
+        return True
+
+    # Get payment methods
     response = requests.get(f"{BACKEND_URL}/api/v1/payment/org", headers={
         "Authorization": f"Bearer {credentials['accessToken']}"
     })
@@ -31,8 +47,6 @@ def validate_payment_methods(credentials):
     totalClusterMinutes = 0
     logger.debug(f"Clusters: {clusters}")
     for cluster in clusters:
-        if cluster["status"] == "DELETED" or cluster["status"] == "PENDING":
-            continue
         startTime = cluster['created_at']
         endTime = cluster['deleted_at']
         if endTime is None:
