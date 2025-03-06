@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import math
 from dotenv import load_dotenv
 
+# TODO: Refactor this to do the logic in the backend
 def validate_payment_methods(credentials):
     load_dotenv()
     BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
