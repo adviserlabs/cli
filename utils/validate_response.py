@@ -2,7 +2,7 @@ from utils.logger import LoggerSingleton
 
 def validate_response(response):
     logger = LoggerSingleton.get_logger()
-    if (response.status_code == 200):
+    if (response.status_code >= 200 and response.status_code < 300):
         return True
     
     if (response.status_code == 402):
