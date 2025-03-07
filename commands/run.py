@@ -156,7 +156,7 @@ def run(args):
                 logger.info("There are existing clusters, but none ready/available.")
                 if args.force_create:
                     logger.info("Creating a new cluster anyway because --force-create was passed.")
-                    create.create(args=['--cloud', 'aws'])
+                    create.create(args=['--cloud', cloud_provider.lower()])
                     # re-pull list of available clusters from backend
                     response = requests.get(f"{BACKEND_URL}/api/v1/users/clusters", headers={
                         "Authorization": f"Bearer {credentials['accessToken']}"
