@@ -14,7 +14,7 @@ from private_skypilot.sky import Task, Resources, AWS, Azure, exec, Storage, Sto
 import boto3
 from azure.identity import AzureCliCredential
 from azure.mgmt.resource import ResourceManagementClient
-from utils.validate_payment_methods import validate_payment_methods
+from utils.validate_response import validate_response
 
 # The run command begins by calling validate_credentials() to check if the user is
 # logged in, AWS credentials exist, and are not expired. If these checks pass,
@@ -71,21 +71,13 @@ def run(args):
 
     BACKEND_URL = os.getenv('BACKEND_URL', 'https://api.adviser.sh')
 
-    if (validate_payment_methods(credentials) != True):
-        logger.error("You have reached the maximum cluster minutes allowed for free trial. Please set up a payment method using command `adviser billing create` before running a job.")
-        return
-
     # Azure login
     if cloud_provider.lower() == "azure":
         response = requests.get(f"{BACKEND_URL}/api/v1/get-azure-credential",
                                 headers={
                                     "Authorization": f"Bearer {credentials['accessToken']}"
                                 })
-
-        if (response.status_code != 200):
-            logger.error(f"Failed to get Azure credentials from the backend")
-            if (response.status_code == 401):
-                logger.error("Please log in again")
+        if not validate_response(response):
             return
         azure_cred = response.json()
 
@@ -111,6 +103,9 @@ def run(args):
         response = requests.get(f"{BACKEND_URL}/api/v1/users/clusters/{cluster_id}", headers={
             "Authorization": f"Bearer {credentials['accessToken']}"
         })
+
+        if not validate_response(response):
+            return
 
         if (response.status_code != 200):
             logger.error(f"Cluster with id {cluster_id} does not exist")
@@ -161,7 +156,7 @@ def run(args):
                 logger.info("There are existing clusters, but none ready/available.")
                 if args.force_create:
                     logger.info("Creating a new cluster anyway because --force-create was passed.")
-                    create.create(args=['--cloud', 'aws'])
+                    create.create(args=['--cloud', cloud_provider.lower()])
                     # re-pull list of available clusters from backend
                     response = requests.get(f"{BACKEND_URL}/api/v1/users/clusters", headers={
                         "Authorization": f"Bearer {credentials['accessToken']}"
