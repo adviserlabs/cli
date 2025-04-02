@@ -39,7 +39,8 @@ export PATH=${path_to_cli_folder}/dist/adviser:$PATH
 # Alternatively, build Docker container
 make containercli
 # Run the containerized CLI
-docker run -it adviser-cli:latest
+cd ${dir_where_your_project_is}    # DO THIS! Run the dockerfile from the workdir of your simulation/project
+docker run --hostname=vandyhack -v .:/app/homedir -it adviser-cli:latest
 ```
 
 ## Deploying the CLI
