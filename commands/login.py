@@ -52,12 +52,17 @@ def login(args):
 
         # the reason I do nothing with this is really I just want to update the DB
         # with AWS account info
+        logger.debug("Updating DB with AWS account info")
         response = requests.get(
             f"{BACKEND_URL}/api/v1/users/clusters",
             headers={
                 "Authorization": f"Bearer {response.json()['accessToken']}"
             }
         )
+    elif response.status_code == 404:
+        logger.debug(f"Tried login with {user_login_info}")
+        logger.error(f"Failed to login. Invalid Credentials supplied. Perhaps you need to sign up first?")
+        return
     elif response.status_code == 403:
         logger.error(f"Failed to login. Invalid Credentials supplied. Check email and password, or contact support.")
         return
@@ -65,7 +70,7 @@ def login(args):
         logger.error(f"Failed to login, but due to Adviser back-end server failure. Please try again in a few minutes, or contact support.")
         return
     else:
-        logger.error(f"Failed to login, due to unknown server failure. Please try again in a few minutes, or contact support.")
+        logger.error(f"Failed to login, due to unknown server failure {response.status_code}. Please try again in a few minutes, or contact support.")
         return
 
     logger.info("Successfully logged in.")
