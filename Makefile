@@ -26,6 +26,7 @@ containercli:
 	mkdir -p $(BUILD_DIR)
 	cd private_skypilot && python3 setup.py bdist_wheel
 	echo "FROM ubuntu:latest" > $(BUILD_DIR)/Dockerfile
+	echo "VOLUME /root/.sky" >> $(BUILD_DIR)/Dockerfile
 	echo "RUN apt update" >> $(BUILD_DIR)/Dockerfile
 	echo "RUN apt upgrade -y" >> $(BUILD_DIR)/Dockerfile
 	echo "RUN DEBIAN_FRONTEND=noninteractive  apt install -y ssh gcc musl-dev rsync" >> $(BUILD_DIR)/Dockerfile
@@ -41,6 +42,7 @@ containercli:
 	echo "RUN . venv/bin/activate && pip install --no-cache-dir -r requirements.txt" >> $(BUILD_DIR)/Dockerfile
 	echo "RUN . venv/bin/activate && cd private_skypilot && pip install -e \".[aws]\"" >> $(BUILD_DIR)/Dockerfile
 	echo "RUN echo 'alias adviser=\". /app/venv/bin/activate && python /app/main.py\"' >> ~/.bashrc" >> $(BUILD_DIR)/Dockerfile
+	echo "RUN echo 'cd /app/homedir' >> ~/.bashrc" >> $(BUILD_DIR)/Dockerfile
 	echo "RUN . venv/bin/activate && python ./main.py || true" >> $(BUILD_DIR)/Dockerfile
 	echo "ENTRYPOINT [\"/usr/bin/bash\"]" >> $(BUILD_DIR)/Dockerfile
 	cp -R private_skypilot $(BUILD_DIR)/

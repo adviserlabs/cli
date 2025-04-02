@@ -43,6 +43,13 @@ cd ${dir_where_your_project_is}    # DO THIS! Run the dockerfile from the workdi
 docker run --hostname=vandyhack -v .:/app/homedir -it adviser-cli:latest
 ```
 
+## Deploying the Containerised CLI
+```bash
+aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin  public.ecr.aws/h0v7t0b7/vandyhack
+docker tag adviser-cli:latest  public.ecr.aws/h0v7t0b7/vandyhack/adviser-cli:latest
+docker push  public.ecr.aws/h0v7t0b7/vandyhack/adviser-cli:latest
+```
+
 ## Deploying the CLI
 ```bash
 zipFileName="Adviser-CLI-$(git rev-parse --short HEAD).zip"
