@@ -28,12 +28,18 @@ pip install -e ".[azure]"
 
 ## Building CLI
 ```bash
+# Build standard CLI
 make
 
 # On Mac/Linux
 export PATH=${path_to_cli_folder}/dist/adviser:$PATH
 
 # Now you can run `adviser -h` to test
+
+# Alternatively, build Docker container
+make containercli
+# Run the containerized CLI
+docker run -it adviser-cli:latest
 ```
 
 ## Deploying the CLI
