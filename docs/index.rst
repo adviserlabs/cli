@@ -10,6 +10,14 @@ The Adviser Labs CLI is your portal into the Adviser platform via commandline in
 If you usually run your simulations, jobs, etc via the commandline, then this provides a
 simple and natural extension to how you work.
 
+Installation Options
+-------------------
+
+The CLI can be installed in multiple ways:
+
+1. **Standard Installation**: Build and install using ``make`` command
+2. **Container Installation**: Use ``make containercli`` to create a minimal Alpine Linux container with the CLI
+
 .. toctree::
    :maxdepth: 2
    :caption: Contents:
