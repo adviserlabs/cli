@@ -33,12 +33,14 @@ def create(args):
     if (cloud_provider.lower() == "aws"):
         if instance_type == None:
             instance_type = 't2.medium'
-        region = 'us-west-2'          # TODO: add a flag --region
+        # Use provided region or default to us-west-2
+        region = args.region if args.region else 'us-west-2'
         cloud = AWS()
     elif (cloud_provider.lower() == "azure"):
         if instance_type == None:
             instance_type = 'Standard_D2s_v3'
-        region = 'eastus'
+        # Use provided region or default to eastus
+        region = args.region if args.region else 'eastus'
         cloud = Azure()
     else:
         logger.error("Sorry. The cloud provider you specified is not yet supported.")
@@ -171,6 +173,7 @@ no_cmd_help = (
 parser = argparse.ArgumentParser(description="Create a cluster on specified cloud", usage=no_cmd_help)
 parser.add_argument("--cloud", required=False, help="Cloud provider to create cluster on")
 parser.add_argument("--instance_type", required=False, help="Instance type to use. Default AWS: t2.medium. Default Azure: Standard_D2s_v3.")
+parser.add_argument("--region", required=False, help="Region to create the cluster in. Common regions: AWS: us-west-2, Azure: eastus, GCP: us-central1")
 parser.add_argument("--setup", required=False, help="Setup command to run after the cluster is created")
 parser.add_argument("--workdir", required=False, help="Working directory to run setup command")
 parser.add_argument("--image_id", required=False, help="Specific image ID (e.g., AMI ID for AWS or a name in GCP)")
