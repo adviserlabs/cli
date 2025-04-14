@@ -6,8 +6,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/timeless/adviser-cli/golang/cmd"
-	"github.com/timeless/adviser-cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/cmd"
+	"github.com/adviserlabs/cli/golang/utils/logger"
 )
 
 func main() {

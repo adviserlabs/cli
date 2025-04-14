@@ -1,4 +1,4 @@
-module github.com/timeless/adviser-cli/golang
+module github.com/adviserlabs/cli/golang
 
 go 1.21
 

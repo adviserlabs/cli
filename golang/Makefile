@@ -4,7 +4,7 @@
 BINARY_NAME=adviser
 BUILD_DIR=build
 SRC_DIR=.
-PACKAGE_PATH=github.com/timeless/adviser-cli/golang
+PACKAGE_PATH=github.com/adviserlabs/cli/golang
 
 # Set the default goal when make is run without arguments
 .DEFAULT_GOAL := help

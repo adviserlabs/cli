@@ -32,7 +32,9 @@ The CLI supports the following commands:
 Prerequisites:
 
 ```bash
-go get github.com/timeless/adviser-cli/golang
+go get github.com/adviserlabs/cli/golang
+
+go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
 ```
 
 Use the provided Makefile to build the CLI:
