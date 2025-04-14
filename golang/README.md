@@ -29,6 +29,12 @@ The CLI supports the following commands:
 
 ## Building
 
+Prerequisites:
+
+```bash
+go get github.com/timeless/adviser-cli/golang
+```
+
 Use the provided Makefile to build the CLI:
 
 ```bash
