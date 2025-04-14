@@ -16,7 +16,7 @@ func NewBillingCmd() *cobra.Command {
 		Short: "Commands related to billing",
 		Long:  "Commands for managing payment methods and billing information",
 		Run: func(cmd *cobra.Command, args []string) {
-			cmd.Help()
+			_ = cmd.Help()
 		},
 	}
 

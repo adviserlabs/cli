@@ -1,12 +1,28 @@
 package cmd
 
 import (
+	"bufio"
+	"bytes"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"strings"
 
+	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 
+	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/validation"
 )
+
+type LoginResponse struct {
+	AccessToken  string `json:"accessToken"`
+	RefreshToken string `json:"refreshToken"`
+}
 
 func NewLoginCmd() *cobra.Command {
 	log := logger.GetLogger()
@@ -17,13 +33,141 @@ func NewLoginCmd() *cobra.Command {
 		Long:  "Log in to the Adviser platform with your credentials",
 		Run: func(cmd *cobra.Command, args []string) {
 			log.Debug("Running login command")
-			fmt.Println("[TODO] This command would log in a user")
-			// TODO: This would implement the functionality from commands/login.py
-			// - Prompt for email and password
-			// - Send login request to the backend API
-			// - Store the access token and refresh token
-			// - Validate the credentials
-			// - Update DB with AWS account info
+			
+			// Load environment variables
+			_ = godotenv.Load()
+			backendURL := os.Getenv("BACKEND_URL")
+			if backendURL == "" {
+				backendURL = "https://api.adviser.sh"
+			}
+
+			// Get email with validation
+			userLoginInfo := make(map[string]string)
+			reader := bufio.NewReader(os.Stdin)
+			
+			for {
+				fmt.Print("Enter your email: ")
+				email, _ := reader.ReadString('\n')
+				email = strings.TrimSpace(email)
+				
+				emailInfo, err := validation.ValidateEmail(email)
+				if err != nil {
+					fmt.Println(err.Error())
+					continue
+				}
+				
+				userLoginInfo["email"] = emailInfo.Normalized
+				break
+			}
+
+			// Get password (hidden input)
+			fmt.Print("Enter your password: ")
+			passwordBytes, err := term.ReadPassword(int(os.Stdin.Fd()))
+			if err != nil {
+				log.Error(fmt.Sprintf("Error reading password: %v", err))
+				return
+			}
+			fmt.Println() // Add newline after password input
+			
+			userLoginInfo["password"] = string(passwordBytes)
+
+			// Prepare request body
+			jsonData, err := json.Marshal(userLoginInfo)
+			if err != nil {
+				log.Error(fmt.Sprintf("Error marshalling login data: %v", err))
+				return
+			}
+
+			// Send login request
+			resp, err := http.Post(
+				fmt.Sprintf("%s/api/v1/login", backendURL),
+				"application/json",
+				bytes.NewBuffer(jsonData),
+			)
+			if err != nil {
+				log.Error("Failed to Login due to error on login API call!")
+				log.Debug(fmt.Sprintf("Failure was due to %v", err))
+				return
+			}
+			defer resp.Body.Close()
+
+			// Handle response
+			if resp.StatusCode == http.StatusOK {
+				// Parse response
+				var loginResp LoginResponse
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					log.Error(fmt.Sprintf("Error reading response: %v", err))
+					return
+				}
+				
+				if err := json.Unmarshal(body, &loginResp); err != nil {
+					log.Error(fmt.Sprintf("Error parsing response: %v", err))
+					return
+				}
+
+				// Revoke previous refresh token if it exists
+				existingCreds, err := credentials.LoadCredentials()
+				if err == nil && existingCreds != nil {
+					if refreshToken, exists := existingCreds["refreshToken"]; exists {
+						revokeData := map[string]string{"refreshToken": refreshToken}
+						revokeJSON, _ := json.Marshal(revokeData)
+						
+						http.Post(
+							fmt.Sprintf("%s/api/v1/revoke-refresh-token", backendURL),
+							"application/json",
+							bytes.NewBuffer(revokeJSON),
+						)
+					}
+				}
+
+				// Save new tokens
+				if err := credentials.SaveCredentials(loginResp.AccessToken, "accessToken"); err != nil {
+					log.Error(fmt.Sprintf("Error saving access token: %v", err))
+					return
+				}
+				
+				if err := credentials.SaveCredentials(loginResp.RefreshToken, "refreshToken"); err != nil {
+					log.Error(fmt.Sprintf("Error saving refresh token: %v", err))
+					return
+				}
+
+				// Validate credentials
+				valid, errMsg := credentials.ValidateCredentials()
+				if !valid {
+					log.Error("Identity provider login succeeded, but Adviser backend infra failed. Contact support for help.")
+					log.Debug(fmt.Sprintf("Validation error: %s", errMsg))
+					return
+				}
+
+				// Update DB with AWS account info
+				log.Debug("Updating DB with AWS account info")
+				client := &http.Client{}
+				req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/users/clusters", backendURL), nil)
+				if err != nil {
+					log.Error(fmt.Sprintf("Error creating request: %v", err))
+					return
+				}
+				
+				req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", loginResp.AccessToken))
+				
+				_, err = client.Do(req)
+				if err != nil {
+					log.Error(fmt.Sprintf("Error updating DB with AWS account info: %v", err))
+					return
+				}
+				
+				log.Info("Successfully logged in.")
+			} else if resp.StatusCode == http.StatusNotFound {
+				log.Debug(fmt.Sprintf("Tried login with %v", userLoginInfo))
+				log.Error("Failed to login. Invalid Credentials supplied. Perhaps you need to sign up first?")
+			} else if resp.StatusCode == http.StatusForbidden {
+				log.Error("Failed to login. Invalid Credentials supplied. Check email and password, or contact support.")
+			} else if resp.StatusCode == http.StatusInternalServerError {
+				log.Error("Failed to login, but due to Adviser back-end server failure. Please try again in a few minutes, or contact support.")
+			} else {
+				log.Error(fmt.Sprintf("Failed to login, due to unknown server failure %d. Please try again in a few minutes, or contact support.", resp.StatusCode))
+			}
 		},
 	}
 

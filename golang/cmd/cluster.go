@@ -16,7 +16,7 @@ func NewClusterCmd() *cobra.Command {
 		Short: "Commands related to clusters",
 		Long:  "Commands for creating, listing, and deleting clusters",
 		Run: func(cmd *cobra.Command, args []string) {
-			cmd.Help()
+			_ = cmd.Help()
 		},
 	}
 

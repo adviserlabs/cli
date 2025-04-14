@@ -16,7 +16,7 @@ func NewJobCmd() *cobra.Command {
 		Short: "Commands related to jobs",
 		Long:  "Commands for listing and downloading jobs",
 		Run: func(cmd *cobra.Command, args []string) {
-			cmd.Help()
+			_ = cmd.Help()
 		},
 	}
 

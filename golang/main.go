@@ -20,7 +20,7 @@ func main() {
 		Long:  "Command line interface for the Adviser platform",
 		Run: func(cmd *cobra.Command, args []string) {
 			// If no subcommand is specified, print help
-			cmd.Help()
+			_ = cmd.Help()
 		},
 	}
 
