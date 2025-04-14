@@ -54,7 +54,7 @@ func NewJobCmd() *cobra.Command {
 	// Add flags
 	downloadCmd.Flags().String("id", "", "Job ID to download")
 	downloadCmd.Flags().String("output", "", "Output directory for downloaded files")
-	downloadCmd.MarkFlagRequired("id")
+	_ = downloadCmd.MarkFlagRequired("id")
 
 	// Add all subcommands to the job command
 	jobCmd.AddCommand(lsCmd)

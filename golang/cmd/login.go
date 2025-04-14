@@ -113,11 +113,19 @@ func NewLoginCmd() *cobra.Command {
 						revokeData := map[string]string{"refreshToken": refreshToken}
 						revokeJSON, _ := json.Marshal(revokeData)
 						
-						http.Post(
+						response, err := http.Post(
 							fmt.Sprintf("%s/api/v1/revoke-refresh-token", backendURL),
 							"application/json",
 							bytes.NewBuffer(revokeJSON),
 						)
+
+						if err != nil {
+							log.Error("Error revoking refresh token!")
+						}
+
+						if response != nil {
+							log.Debug("Revocation of token was successful.")
+						}
 					}
 				}
 

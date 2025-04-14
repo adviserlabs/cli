@@ -67,7 +67,7 @@ func NewClusterCmd() *cobra.Command {
 
 	// Add flags
 	deleteCmd.Flags().String("id", "", "Cluster ID to delete")
-	deleteCmd.MarkFlagRequired("id")
+	_ = deleteCmd.MarkFlagRequired("id")
 
 	// Add all subcommands to the cluster command
 	clusterCmd.AddCommand(createCmd)

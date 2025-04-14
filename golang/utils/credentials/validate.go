@@ -29,7 +29,9 @@ func ValidateCredentials() (bool, string) {
 
 	// Check if user is logged in
 	log.Debug("Checking if user logged in")
-	if credentials == nil || len(credentials) == 0 {
+
+	// len(nil) is also 0
+	if len(credentials) == 0 {
 		return false, "user is not logged in"
 	}
 
@@ -46,7 +48,13 @@ func ValidateCredentials() (bool, string) {
 			log.Error(fmt.Sprintf("Error getting access key: %v", err))
 			return false, fmt.Sprintf("error getting access key: %v", err)
 		}
-		log.Debug(fmt.Sprintf("Response was %s", response))
+
+		// TODO: actually not sure what response is supposed to do
+		if !response {
+			log.Debug("Respnose was False")
+		} else {
+			log.Debug("Respnose was True")
+		}
 		
 		credentials, err = LoadCredentials()
 		if err != nil {
