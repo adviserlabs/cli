@@ -196,7 +196,7 @@ func NewClusterCmd() *cobra.Command {
 
 			// Display the table if there are rows
 			if !hasRows {
-				log.Info("All clusters are deleted, failed, or otherwise not available. To see them, pass --include-all argument.")
+				log.Info("All clusters are deleted, failed, or otherwise not available. To see them, pass --include-all.")
 			} else {
 				table.Render()
 			}
