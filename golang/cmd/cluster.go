@@ -55,7 +55,7 @@ func NewClusterCmd() *cobra.Command {
 			if backendURL == "" {
 				backendURL = "https://acp.adviser.sh"
 			}
-				fmt.Println("[TODO] This command would create a new cluster")
+			fmt.Printf("[TODO] This command would create a new cluster using %s", backendURL)
 			// TODO: This would implement the functionality from commands/cluster_commands/create.py
 			// - Validate user credentials
 			// - Create a new cluster on the specified cloud provider
@@ -92,7 +92,7 @@ func NewClusterCmd() *cobra.Command {
 			if backendURL == "" {
 				backendURL = "https://acp.adviser.sh"
 			}
-			fmt.Println("[TODO] This command would delete a cluster")
+			fmt.Printf("[TODO] This command would delete a cluster using %s", backendURL)
 			// TODO: This would implement the functionality from commands/cluster_commands/delete.py
 			// - Validate user credentials
 			// - Delete the cluster through the cloud provider API
