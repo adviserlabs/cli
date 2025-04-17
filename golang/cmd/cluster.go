@@ -20,7 +20,8 @@ func NewClusterCmd() *cobra.Command {
 		},
 	}
 
-	// Create subcommand
+	// Create subcommand - This will use the Adviser CloudProxy (ACP) server
+	// Use API_SERVER=acp.adviser.sh
 	createCmd := &cobra.Command{
 		Use:   "create",
 		Short: "Create a cluster",
@@ -35,7 +36,8 @@ func NewClusterCmd() *cobra.Command {
 		},
 	}
 
-	// List subcommand
+	// List subcommand - This will use the Adviser Legacy Backend server
+	// Use API_SERVER=api.adviser.sh
 	listCmd := &cobra.Command{
 		Use:   "list",
 		Short: "List clusters",
@@ -50,7 +52,8 @@ func NewClusterCmd() *cobra.Command {
 		},
 	}
 
-	// Delete subcommand
+	// Delete subcommand - This will use the Adviser CloudProxy (ACP) server
+	// Use API_SERVER=acp.adviser.sh
 	deleteCmd := &cobra.Command{
 		Use:   "delete",
 		Short: "Delete a cluster",
