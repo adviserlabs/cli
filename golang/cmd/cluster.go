@@ -26,19 +26,77 @@ func NewClusterCmd() *cobra.Command {
 		},
 	}
 
-	// Create subcommand - This will use the Adviser CloudProxy (ACP) server
-	// Use API_SERVER=acp.adviser.sh
+	// Create subcommand - This will use the Adviser CloudProxy (ACP) server at ACP_URL=acp.adviser.sh
 	createCmd := &cobra.Command{
 		Use:   "create",
 		Short: "Create a cluster",
 		Long:  "Create a new cluster by ID",
 		Run: func(cmd *cobra.Command, args []string) {
 			log.Debug("Running cluster create command")
-			fmt.Println("[TODO] This command would create a new cluster")
+
+			// Validate user credentials
+			isValid, errMsg := credentials.ValidateCredentials()
+			if !isValid {
+				log.Error("Please log in to create clusters: " + errMsg)
+				return
+			}
+
+			// Load credentials
+			creds, err := credentials.LoadCredentials()
+			if err != nil {
+				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
+				return
+			}
+			accessToken := creds["accessToken"]
+			log.Debug(accessToken)
+
+			// API endpoint to create clusters
+			backendURL := os.Getenv("ACP_URL")
+			if backendURL == "" {
+				backendURL = "https://acp.adviser.sh"
+			}
+				fmt.Println("[TODO] This command would create a new cluster")
 			// TODO: This would implement the functionality from commands/cluster_commands/create.py
 			// - Validate user credentials
 			// - Create a new cluster on the specified cloud provider
 			// - Register the cluster with the backend API
+		},
+	}
+
+	// Delete subcommand - This will use the Adviser CloudProxy (ACP) server at ACP_URL=acp.adviser.sh
+	deleteCmd := &cobra.Command{
+		Use:   "delete",
+		Short: "Delete a cluster",
+		Long:  "Delete a cluster by ID",
+		Run: func(cmd *cobra.Command, args []string) {
+			log.Debug("Running cluster delete command")
+
+			// Validate user credentials
+			isValid, errMsg := credentials.ValidateCredentials()
+			if !isValid {
+				log.Error("Please log in to delete clusters: " + errMsg)
+				return
+			}
+
+			// Load credentials
+			creds, err := credentials.LoadCredentials()
+			if err != nil {
+				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
+				return
+			}
+			accessToken := creds["accessToken"]
+			log.Debug(accessToken)
+
+			// API endpoint to delete clusters
+			backendURL := os.Getenv("ACP_URL")
+			if backendURL == "" {
+				backendURL = "https://acp.adviser.sh"
+			}
+			fmt.Println("[TODO] This command would delete a cluster")
+			// TODO: This would implement the functionality from commands/cluster_commands/delete.py
+			// - Validate user credentials
+			// - Delete the cluster through the cloud provider API
+			// - Update the cluster status in the backend API
 		},
 	}
 
@@ -147,22 +205,6 @@ func NewClusterCmd() *cobra.Command {
 
 	// Add flags
 	listCmd.Flags().Bool("include-all", false, "Include deleted or unavailable clusters")
-
-	// Delete subcommand - This will use the Adviser CloudProxy (ACP) server
-	// Use API_SERVER=acp.adviser.sh
-	deleteCmd := &cobra.Command{
-		Use:   "delete",
-		Short: "Delete a cluster",
-		Long:  "Delete a cluster by ID",
-		Run: func(cmd *cobra.Command, args []string) {
-			log.Debug("Running cluster delete command")
-			fmt.Println("[TODO] This command would delete a cluster")
-			// TODO: This would implement the functionality from commands/cluster_commands/delete.py
-			// - Validate user credentials
-			// - Delete the cluster through the cloud provider API
-			// - Update the cluster status in the backend API
-		},
-	}
 
 	// Add flags
 	deleteCmd.Flags().String("id", "", "Cluster ID to delete")
