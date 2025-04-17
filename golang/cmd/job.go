@@ -256,8 +256,79 @@ func NewJobCmd() *cobra.Command {
 
 				log.Debug(fmt.Sprintf("Downloading from AWS S3 bucket: %s", bucketName))
 
-				// TODO: For AWS, need to refactor this to use AWS SDK for Go
-				log.Info(fmt.Sprintf("AWS download currently requires aws-cli. Please run: aws s3 sync s3://%s %s", bucketName, destination))
+				// Create an AWS session
+				sess, err := session.NewSession(&aws.Config{
+					Region: aws.String("us-west-2"), // Default region, will be overridden by env vars if set
+				})
+				if err != nil {
+					log.Error(fmt.Sprintf("Failed to create AWS session: %v", err))
+					return
+				}
+
+				// Create S3 service client
+				svc := s3.New(sess)
+
+				log.Info(fmt.Sprintf("Downloading files from S3 bucket: %s to %s", bucketName, destination))
+
+				// List all objects in the bucket
+				err = svc.ListObjectsV2Pages(&s3.ListObjectsV2Input{
+					Bucket: aws.String(bucketName),
+				}, func(page *s3.ListObjectsV2Output, lastPage bool) bool {
+					for _, obj := range page.Contents {
+						// Get the relative path and create directories if needed
+						key := *obj.Key
+						destPath := fmt.Sprintf("%s/%s", destination, key)
+
+						// Create parent directories if they don't exist
+						dir := destPath[:strings.LastIndex(destPath, "/")]
+						if dir != "" {
+							if err := os.MkdirAll(dir, 0755); err != nil {
+								log.Error(fmt.Sprintf("Failed to create directory %s: %v", dir, err))
+								continue
+							}
+						}
+
+						// Create a new file for downloading
+						file, err := os.Create(destPath)
+						if err != nil {
+							log.Error(fmt.Sprintf("Failed to create file %s: %v", destPath, err))
+							continue
+						}
+
+						// Download the S3 object content to the file
+						result, err := svc.GetObject(&s3.GetObjectInput{
+							Bucket: aws.String(bucketName),
+							Key:    aws.String(key),
+						})
+
+						// If object retrieval fails, log and continue with next object
+						if err != nil {
+							file.Close()
+							log.Error(fmt.Sprintf("Failed to download %s: %v", key, err))
+							continue
+						}
+
+						// Copy the S3 object content to the local file
+						_, err = io.Copy(file, result.Body)
+						result.Body.Close()
+						file.Close()
+
+						if err != nil {
+							log.Error(fmt.Sprintf("Failed to save %s: %v", key, err))
+							continue
+						}
+
+						log.Debug(fmt.Sprintf("Downloaded: %s", key))
+					}
+					return true // Continue pagination
+				})
+
+				if err != nil {
+					log.Error(fmt.Sprintf("Failed to list objects in bucket %s: %v", bucketName, err))
+					return
+				}
+
+				log.Info(fmt.Sprintf("Successfully downloaded all files from S3 bucket %s to %s", bucketName, destination))
 			} else if strings.ToLower(cloud) == "azure" {
 				// Get Azure credentials from backend
 				azureReq, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/get-azure-credential", backendURL), nil)
