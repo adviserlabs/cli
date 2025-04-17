@@ -67,7 +67,13 @@ The binary will be built in the `build/` directory. To run it:
 
 ## Development
 
-You can set debug mode by editing .env:
+You can set debug mode by editing .env. This is also where you can specify the legacy API
+and ACP API URLs.
 
 ```bash
+LOG_LEVEL=DEBUG
+#BACKEND_URL=http://localhost:3000
+#ACP_URL=http://localhost:3030
+BACKEND_URL=https://api.adviser.sh
+ACP_URL=https://acp.adviser.sh
 ```
