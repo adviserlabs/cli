@@ -6,6 +6,11 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
+
+	"github.com/aws/aws-sdk-go/aws"
+    "github.com/aws/aws-sdk-go/aws/session"
+    "github.com/aws/aws-sdk-go/service/s3"
 
 	"github.com/olekukonko/tablewriter"
 	"github.com/spf13/cobra"
@@ -133,25 +138,190 @@ func NewJobCmd() *cobra.Command {
 
 	// download subcommand
 	downloadCmd := &cobra.Command{
-		Use:   "download",
+		Use:   "download [job_id]",
 		Short: "Download job results",
 		Long:  "Download results from a completed job",
+		Args:  cobra.ExactArgs(1),
 		Run: func(cmd *cobra.Command, args []string) {
 			log.Debug("Running job download command")
-			fmt.Println("[TODO] This command would download job results")
-			// TODO: This would implement the functionality from commands/job_commands/download.py
-			// - Validate user credentials
-			// - Check if the job exists and is completed
-			// - Download the job results from the cloud storage
-			// - Save the results to the local filesystem
+
+			jobID := args[0]
+			destination, _ := cmd.Flags().GetString("destination")
+			if destination == "" {
+				destination = "output"
+			}
+
+			// Create destination directory if it doesn't exist
+			if _, err := os.Stat(destination); os.IsNotExist(err) {
+				err = os.MkdirAll(destination, 0755)
+				if err != nil {
+					log.Error(fmt.Sprintf("Failed to create destination directory: %v", err))
+					return
+				}
+			}
+
+			// Get backend URL from environment or use default
+			backendURL := os.Getenv("BACKEND_URL")
+			if backendURL == "" {
+				backendURL = "https://api.adviser.sh"
+			}
+
+			// Load credentials
+			creds, err := credentials.LoadCredentials()
+			if err != nil {
+				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
+				return
+			}
+			if creds == nil || creds["accessToken"] == "" {
+				log.Error("Please log in to download job files")
+				return
+			}
+
+			// Verify if job_id is valid
+			req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/users/jobs/%s", backendURL, jobID), nil)
+			if err != nil {
+				log.Error(fmt.Sprintf("Failed to create request: %v", err))
+				return
+			}
+
+			req.Header.Add("Authorization", "Bearer "+creds["accessToken"])
+
+			client := &http.Client{}
+			resp, err := client.Do(req)
+			if err != nil {
+				log.Error(fmt.Sprintf("Failed to get job details: %v", err))
+				return
+			}
+			defer resp.Body.Close()
+
+			if resp.StatusCode != http.StatusOK {
+				log.Error("Failed to download output files")
+				if resp.StatusCode == http.StatusUnauthorized {
+					log.Error("Please log in to download output files")
+				}
+				return
+			}
+
+			// Read and parse job details
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				log.Error(fmt.Sprintf("Failed to read response: %v", err))
+				return
+			}
+
+			var job map[string]interface{}
+			err = json.Unmarshal(body, &job)
+			if err != nil {
+				log.Error(fmt.Sprintf("Failed to parse job details: %v", err))
+				return
+			}
+
+			if job == nil {
+				log.Error(fmt.Sprintf("Job with ID %s not found", jobID))
+				return
+			}
+
+			// Check which cloud provider was used
+			cloud, ok := job["cloud"].(string)
+			if !ok {
+				log.Error("Could not determine cloud provider for job")
+				return
+			}
+
+			// Handle AWS cloud
+			if strings.ToLower(cloud) == "aws" {
+				// Validate credentials to ensure AWS keys are available
+				valid, errMsg := credentials.ValidateCredentials()
+				if !valid {
+					log.Error(fmt.Sprintf("Failed to validate credentials: %s", errMsg))
+					return
+				}
+
+				// Reload credentials after validation (which might have refreshed them)
+				creds, err = credentials.LoadCredentials()
+				if err != nil {
+					log.Error(fmt.Sprintf("Failed to load updated credentials: %v", err))
+					return
+				}
+
+				// Set AWS environment variables
+				os.Setenv("AWS_ACCESS_KEY_ID", creds["AWS_ACCESS_KEY_ID"])
+				os.Setenv("AWS_SECRET_ACCESS_KEY", creds["AWS_SECRET_ACCESS_KEY"])
+				os.Setenv("AWS_SESSION_TOKEN", creds["AWS_SESSION_TOKEN"])
+
+				// Download files from S3
+				clusterID := fmt.Sprintf("%v", job["cluster_id"])
+				jobIDStr := fmt.Sprintf("%v", job["id"])
+				bucketName := fmt.Sprintf("adviser-%s-c%s-j%s", strings.ToLower(creds["AWS_ACCESS_KEY_ID"]), clusterID, jobIDStr)
+
+				log.Debug(fmt.Sprintf("Downloading from AWS S3 bucket: %s", bucketName))
+
+				// TODO: For AWS, need to refactor this to use AWS SDK for Go
+				log.Info(fmt.Sprintf("AWS download currently requires aws-cli. Please run: aws s3 sync s3://%s %s", bucketName, destination))
+			} else if strings.ToLower(cloud) == "azure" {
+				// Get Azure credentials from backend
+				azureReq, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/get-azure-credential", backendURL), nil)
+				if err != nil {
+					log.Error(fmt.Sprintf("Failed to create Azure credentials request: %v", err))
+					return
+				}
+
+				azureReq.Header.Add("Authorization", "Bearer "+creds["accessToken"])
+
+				azureResp, err := client.Do(azureReq)
+				if err != nil {
+					log.Error(fmt.Sprintf("Failed to get Azure credentials: %v", err))
+					return
+				}
+				defer azureResp.Body.Close()
+
+				if azureResp.StatusCode != http.StatusOK {
+					log.Error("Failed to get Azure credentials from the backend")
+					if azureResp.StatusCode == http.StatusUnauthorized {
+						log.Error("Please log in again")
+					}
+					return
+				}
+
+				azureBody, err := io.ReadAll(azureResp.Body)
+				if err != nil {
+					log.Error(fmt.Sprintf("Failed to read Azure credentials response: %v", err))
+					return
+				}
+
+				var azureCred map[string]interface{}
+				err = json.Unmarshal(azureBody, &azureCred)
+				if err != nil {
+					log.Error(fmt.Sprintf("Failed to parse Azure credentials: %v", err))
+					return
+				}
+
+				// Set Azure environment variables
+				os.Setenv("AZURE_TENANT_ID", fmt.Sprintf("%v", azureCred["azureTenantId"]))
+				os.Setenv("AZURE_CLIENT_ID", fmt.Sprintf("%v", azureCred["azureClientId"]))
+				os.Setenv("AZURE_CLIENT_SECRET", fmt.Sprintf("%v", azureCred["azureClientSecret"]))
+				os.Setenv("AZURE_SUBSCRIPTION_ID", fmt.Sprintf("%v", azureCred["azureSubscriptionId"]))
+
+				// TODO: For Azure, need to refactor this to use Azure SDK for Go
+				clientID := fmt.Sprintf("%v", azureCred["azureClientId"])
+				clusterID := fmt.Sprintf("%v", job["cluster_id"])
+				jobIDStr := fmt.Sprintf("%v", job["id"])
+				containerName := fmt.Sprintf("adviser-%s-c%s-j%s", strings.ToLower(clientID), clusterID, jobIDStr)
+				storageAccount := fmt.Sprintf("%v", job["azure_storage_account"])
+
+				log.Debug(fmt.Sprintf("Downloading from Azure blob storage: %s/%s", storageAccount, containerName))
+				log.Info(fmt.Sprintf("Azure download currently requires az-cli. Please run: az storage blob download-batch --account-name %s --source %s --destination %s",
+					storageAccount, containerName, destination))
+			} else {
+				log.Error(fmt.Sprintf("Unsupported cloud provider: %s", cloud))
+				return
+			}
 		},
 	}
 
 	// Add flags
 	listCmd.Flags().Bool("include-all", false, "Include completed or failed jobs")
-	downloadCmd.Flags().String("id", "", "Job ID to download")
-	downloadCmd.Flags().String("output", "", "Output directory for downloaded files")
-	_ = downloadCmd.MarkFlagRequired("id")
+	downloadCmd.Flags().String("destination", "", "Destination directory to save downloaded files")
 
 	// Add all subcommands to the job command
 	jobCmd.AddCommand(listCmd)
