@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	"github.com/aws/aws-sdk-go/aws"
-    "github.com/aws/aws-sdk-go/aws/session"
-    "github.com/aws/aws-sdk-go/service/s3"
+	"github.com/aws/aws-sdk-go/aws/session"
+	"github.com/aws/aws-sdk-go/service/s3"
 
 	"github.com/olekukonko/tablewriter"
 	"github.com/spf13/cobra"
@@ -20,7 +20,7 @@ import (
 )
 
 type Job struct {
-	ID        int `json:"id"`
+	ID        int    `json:"id"`
 	Status    string `json:"status"`
 	CreatedAt string `json:"created_at"`
 }

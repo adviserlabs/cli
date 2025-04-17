@@ -19,7 +19,7 @@ func ValidateEmail(email string) (*EmailInfo, error) {
 	}
 
 	email = strings.TrimSpace(email)
-	
+
 	// Basic regex for email validation
 	emailRegex := regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)
 	if !emailRegex.MatchString(email) {
@@ -28,6 +28,6 @@ func ValidateEmail(email string) (*EmailInfo, error) {
 
 	// Simple normalization (lowercase)
 	normalizedEmail := strings.ToLower(email)
-	
+
 	return &EmailInfo{Normalized: normalizedEmail}, nil
 }

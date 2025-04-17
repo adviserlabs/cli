@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"bufio"
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -9,8 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"bytes"
-	"encoding/json"
 
 	"github.com/olekukonko/tablewriter"
 	"github.com/spf13/cobra"
@@ -20,11 +20,11 @@ import (
 )
 
 type PaymentMethod struct {
-	Name      string `json:"name"`
-	Email     string `json:"email"`
-	Last4     string `json:"last4"`
-	ExpMonth  string `json:"expMonth"`
-	ExpYear   string `json:"expYear"`
+	Name     string `json:"name"`
+	Email    string `json:"email"`
+	Last4    string `json:"last4"`
+	ExpMonth string `json:"expMonth"`
+	ExpYear  string `json:"expYear"`
 }
 
 type PaymentMethodRequest struct {

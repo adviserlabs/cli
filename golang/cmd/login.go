@@ -33,7 +33,7 @@ func NewLoginCmd() *cobra.Command {
 		Long:  "Log in to the Adviser platform with your credentials",
 		Run: func(cmd *cobra.Command, args []string) {
 			log.Debug("Running login command")
-			
+
 			// Load environment variables
 			_ = godotenv.Load()
 			backendURL := os.Getenv("BACKEND_URL")
@@ -44,18 +44,18 @@ func NewLoginCmd() *cobra.Command {
 			// Get email with validation
 			userLoginInfo := make(map[string]string)
 			reader := bufio.NewReader(os.Stdin)
-			
+
 			for {
 				fmt.Print("Enter your email: ")
 				email, _ := reader.ReadString('\n')
 				email = strings.TrimSpace(email)
-				
+
 				emailInfo, err := validation.ValidateEmail(email)
 				if err != nil {
 					fmt.Println(err.Error())
 					continue
 				}
-				
+
 				userLoginInfo["email"] = emailInfo.Normalized
 				break
 			}
@@ -68,7 +68,7 @@ func NewLoginCmd() *cobra.Command {
 				return
 			}
 			fmt.Println() // Add newline after password input
-			
+
 			userLoginInfo["password"] = string(passwordBytes)
 
 			// Prepare request body
@@ -100,7 +100,7 @@ func NewLoginCmd() *cobra.Command {
 					log.Error(fmt.Sprintf("Error reading response: %v", err))
 					return
 				}
-				
+
 				if err := json.Unmarshal(body, &loginResp); err != nil {
 					log.Error(fmt.Sprintf("Error parsing response: %v", err))
 					return
@@ -112,7 +112,7 @@ func NewLoginCmd() *cobra.Command {
 					if refreshToken, exists := existingCreds["refreshToken"]; exists {
 						revokeData := map[string]string{"refreshToken": refreshToken}
 						revokeJSON, _ := json.Marshal(revokeData)
-						
+
 						response, err := http.Post(
 							fmt.Sprintf("%s/api/v1/revoke-refresh-token", backendURL),
 							"application/json",
@@ -134,7 +134,7 @@ func NewLoginCmd() *cobra.Command {
 					log.Error(fmt.Sprintf("Error saving access token: %v", err))
 					return
 				}
-				
+
 				if err := credentials.SaveCredentials(loginResp.RefreshToken, "refreshToken"); err != nil {
 					log.Error(fmt.Sprintf("Error saving refresh token: %v", err))
 					return
@@ -156,15 +156,15 @@ func NewLoginCmd() *cobra.Command {
 					log.Error(fmt.Sprintf("Error creating request: %v", err))
 					return
 				}
-				
+
 				req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", loginResp.AccessToken))
-				
+
 				_, err = client.Do(req)
 				if err != nil {
 					log.Error(fmt.Sprintf("Error updating DB with AWS account info: %v", err))
 					return
 				}
-				
+
 				log.Info("Successfully logged in.")
 			} else if resp.StatusCode == http.StatusNotFound {
 				log.Debug(fmt.Sprintf("Tried login with %v", userLoginInfo))
