@@ -67,9 +67,7 @@ The binary will be built in the `build/` directory. To run it:
 
 ## Development
 
-This is a stub implementation with placeholder functions. Each command has a
-TODO comment summarizing what it should do, and will print a debug message to
-the console during runtime.
+You can set debug mode by editing .env:
 
-To implement a command, fill in the code in the corresponding file in the `cmd/` directory.
-
+```bash
+```

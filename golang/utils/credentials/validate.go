@@ -49,11 +49,11 @@ func ValidateCredentials() (bool, string) {
 			return false, fmt.Sprintf("error getting access key: %v", err)
 		}
 
-		// TODO: actually not sure what response is supposed to do
+		// actually not sure what response is supposed to do
 		if !response {
-			log.Debug("Respnose was False")
+			log.Debug("Respnose was False during validation")
 		} else {
-			log.Debug("Respnose was True")
+			log.Debug("Respnose was True during validation")
 		}
 		
 		credentials, err = LoadCredentials()

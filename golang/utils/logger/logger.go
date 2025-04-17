@@ -38,7 +38,7 @@ func (l *SimpleLogger) init() {
 	// Set up the loggers
 	l.debugLogger = log.New(os.Stdout, "DEBUG: ", log.Ldate|log.Ltime)
 	l.infoLogger = log.New(os.Stdout, "INFO: ", log.Ldate|log.Ltime)
-	l.errorLogger = log.New(os.Stderr, "ERROR: ", log.Ldate|log.Ltime)
+	l.errorLogger = log.New(os.Stderr, "EEROR: ", log.Ldate|log.Ltime)
 
 	// Check if debug mode is enabled
 	l.isDebug = os.Getenv("LOG_LEVEL") == "DEBUG"
