@@ -28,7 +28,7 @@ func NewSignupCmd() *cobra.Command {
 		Long:  "Create a new user account on the Adviser platform",
 		Run: func(cmd *cobra.Command, args []string) {
 			log.Debug("Running signup command")
-			
+
 			// Load environment variables
 			_ = godotenv.Load()
 			backendURL := os.Getenv("BACKEND_URL")
@@ -50,13 +50,13 @@ func NewSignupCmd() *cobra.Command {
 				fmt.Print("Enter your email: ")
 				email, _ := reader.ReadString('\n')
 				email = strings.TrimSpace(email)
-				
+
 				emailInfo, err := validation.ValidateEmail(email)
 				if err != nil {
 					fmt.Println(err.Error())
 					continue
 				}
-				
+
 				userSignupInfo["email"] = emailInfo.Normalized
 				break
 			}
@@ -64,7 +64,7 @@ func NewSignupCmd() *cobra.Command {
 			// 2. Password
 			fmt.Println("\n2. Password")
 			fmt.Println("Create a password. Use Uppercase, Lowercase, Numbers, and Special Characters")
-			
+
 			for {
 				fmt.Print("New Password: ")
 				passwordBytes, err := term.ReadPassword(int(os.Stdin.Fd()))
@@ -73,14 +73,14 @@ func NewSignupCmd() *cobra.Command {
 					return
 				}
 				fmt.Println() // Add newline after password input
-				
+
 				password := string(passwordBytes)
 				if !validation.ValidatePassword(password) {
 					continue
 				}
-				
+
 				userSignupInfo["password"] = password
-				
+
 				fmt.Print("Type the password again: ")
 				confirmPasswordBytes, err := term.ReadPassword(int(os.Stdin.Fd()))
 				if err != nil {
@@ -88,13 +88,13 @@ func NewSignupCmd() *cobra.Command {
 					return
 				}
 				fmt.Println() // Add newline after password input
-				
+
 				confirmPassword := string(confirmPasswordBytes)
 				if userSignupInfo["password"] != confirmPassword {
 					fmt.Println("Passwords do not match")
 					continue
 				}
-				
+
 				userSignupInfo["passwordConfirmation"] = confirmPassword
 				break
 			}
@@ -104,23 +104,23 @@ func NewSignupCmd() *cobra.Command {
 			fmt.Println("Your organization is likely the name of your company or team within the company.")
 			fmt.Println("If your company/team is already set up, you should instead ask your Adviser admninistrator for an invite.")
 			fmt.Println("Organization name must be 32 or fewer characters, letters, numbers, and a few punctuation marks.")
-			
+
 			orgNameRegex := regexp.MustCompile(`^[a-zA-Z0-9\ \-\,\.\"\'\(\)\!\:]*$`)
 			orgNameFail := true
-			
+
 			for orgNameFail {
 				fmt.Print("Enter your organization: ")
 				org, _ := reader.ReadString('\n')
 				org = strings.TrimSpace(org)
 				userSignupInfo["organization"] = org
-				
+
 				orgNameFail = false
-				
+
 				if len(userSignupInfo["organization"]) > 32 {
 					fmt.Println("32 or fewer characters, please!")
 					orgNameFail = true
 				}
-				
+
 				if !orgNameRegex.MatchString(userSignupInfo["organization"]) {
 					fmt.Println("Letters, Numbers, Dashes, Quotes, Dots, and Commas only, please!")
 					orgNameFail = true
@@ -129,7 +129,7 @@ func NewSignupCmd() *cobra.Command {
 
 			// 4. Finalizing signup
 			fmt.Println("\n4. Finalizing your Signup")
-			
+
 			// Prepare request body
 			jsonData, err := json.Marshal(userSignupInfo)
 			if err != nil {
@@ -151,7 +151,7 @@ func NewSignupCmd() *cobra.Command {
 			defer resp.Body.Close()
 
 			body, _ := io.ReadAll(resp.Body)
-			
+
 			if resp.StatusCode == http.StatusOK {
 				log.Info("Signup Initiated. Check your email to validate it and complete the signup process.")
 			} else {

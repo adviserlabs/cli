@@ -49,13 +49,13 @@ func ValidateCredentials() (bool, string) {
 			return false, fmt.Sprintf("error getting access key: %v", err)
 		}
 
-		// TODO: actually not sure what response is supposed to do
+		// actually not sure what response is supposed to do
 		if !response {
-			log.Debug("Respnose was False")
+			log.Debug("Respnose was False during validation")
 		} else {
-			log.Debug("Respnose was True")
+			log.Debug("Respnose was True during validation")
 		}
-		
+
 		credentials, err = LoadCredentials()
 		if err != nil {
 			log.Error(fmt.Sprintf("Error loading updated credentials: %v", err))
@@ -119,8 +119,8 @@ func getAccessKey(credentials map[string]string) (bool, error) {
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
 		log.Debug(fmt.Sprintf("Access key retrieval API call FAILED! Dying. Status: %d, Body: %s", resp.StatusCode, string(body)))
-		return false, fmt.Errorf("failed to connect to %s/api/v1/access-key: status=%d, response=%s", 
-			backendURL, resp.StatusCode, string(body))
+		return false, fmt.Errorf("failed to connect to %s/api/v1/access-key: status=%d",
+			backendURL, resp.StatusCode)
 	}
 
 	log.Debug("Access key retrieval API call successful, getting info")

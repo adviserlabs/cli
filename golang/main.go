@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
 
 	"github.com/adviserlabs/cli/golang/cmd"
@@ -11,6 +12,13 @@ import (
 )
 
 func main() {
+	// use .env file for extra environment loading - is needed
+	// before logger is set up, so cannot log error if failure
+	err := godotenv.Load()
+	if err != nil {
+		fmt.Printf("WARNING: Could not load Environment from .env file, Getenv() calls may fail to pull in full configuration.\n")
+	}
+
 	log := logger.GetLogger()
 
 	// Set up the root command

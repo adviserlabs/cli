@@ -28,8 +28,6 @@ help:
 build: linux win mac
 	@echo "Building..."
 	@mkdir -p $(BUILD_DIR)
-	@echo "Building local native."
-	go build -o $(BUILD_DIR)/$(BINARY_NAME) $(SRC_DIR)
 
 .PHONY: linux
 linux:
