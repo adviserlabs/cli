@@ -1,16 +1,23 @@
 package cmd
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 
 	"github.com/olekukonko/tablewriter"
 	"github.com/spf13/cobra"
 
 	"github.com/adviserlabs/cli/golang/utils/credentials"
+	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 )
 
@@ -51,15 +58,194 @@ func NewClusterCmd() *cobra.Command {
 			log.Debug(accessToken)
 
 			// API endpoint to create clusters
-			backendURL := os.Getenv("ACP_URL")
-			if backendURL == "" {
-				backendURL = "https://acp.adviser.sh"
+			acpURL := os.Getenv("ACP_URL")
+			if acpURL == "" {
+				acpURL = "https://acp.adviser.sh"
 			}
-			fmt.Printf("[TODO] This command would create a new cluster using %s", backendURL)
-			// TODO: This would implement the functionality from commands/cluster_commands/create.py
-			// - Validate user credentials
-			// - Create a new cluster on the specified cloud provider
-			// - Register the cluster with the backend API
+
+			backendURL := os.Getenv("BACKEND_URL")
+			if backendURL == "" {
+				backendURL = "https://api.adviser.sh"
+			}
+
+			fields := []utils.Field{
+				{
+					Key:    "cloud",
+					Prompt: "Enter the cloud provider:",
+					Validator: func(input string) bool {
+						input = strings.ToLower(input)
+						return input == "aws" || input == "azure" || input == "gcp"
+					},
+					Default:     "aws",
+					ErrorPrompt: "Please choose between aws, azure, and gcp.",
+				},
+				{
+					Key:     "region",
+					Prompt:  "Enter the region: ",
+					Default: "us-west-2",
+				},
+				{
+					Key:     "instanceType",
+					Prompt:  "Enter the instance type: ",
+					Default: "t2.medium",
+				},
+				{
+					Key:     "workDir",
+					Prompt:  "Enter the working directory of your project: ",
+					Default: ".",
+				},
+				{
+					Key:     "setup",
+					Prompt:  "Enter the setup command in your cluster: ",
+					Default: "pip install -r requirements.txt",
+				},
+			}
+			clusterCreateInfo := utils.CollectInputFields(fields)
+
+			clusterCreateInfoJSON, err := json.MarshalIndent(clusterCreateInfo, "", "  ")
+			if err != nil {
+				log.Error(fmt.Sprintf("Failed to marshal cluster info to JSON: %v", err))
+				return
+			}
+			log.Debug(string(clusterCreateInfoJSON))
+
+			// Create cluster in backend database
+			req, err := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/clusters", backendURL), bytes.NewBuffer(clusterCreateInfoJSON))
+			if err != nil {
+				log.Error(fmt.Sprintf("Error creating request: %v", err))
+				return
+			}
+			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+			req.Header.Set("Content-Type", "application/json")
+			client := &http.Client{}
+			resp, err := client.Do(req)
+			if err != nil {
+				log.Error(fmt.Sprintf("Error creating cluster record in database: %v", err))
+				return
+			}
+			defer resp.Body.Close()
+
+			// Print out the response
+			// body, _ := io.ReadAll(resp.Body)
+			// log.Debug(string(body))
+
+			// Extract cluster from response
+			var respBody map[string]interface{}
+			if err := json.NewDecoder(resp.Body).Decode(&respBody); err != nil {
+				log.Error(fmt.Sprintf("Error parsing response: %v", err))
+				return
+			}
+			cluster := respBody["cluster"].(map[string]interface{})
+			clusterName := cluster["name"].(string)
+			log.Debug(fmt.Sprintf("Cluster name: %v", clusterName))
+
+			// Create cluster using ACP
+			var acpRequestBody bytes.Buffer
+			writer := multipart.NewWriter(&acpRequestBody)
+			// Add form fields
+			acpRequestFields := map[string]string{
+				"cluster_name":          clusterName,
+				"cloud":                 clusterCreateInfo["cloud"],
+				"region":                clusterCreateInfo["region"],
+				"instance_type":         clusterCreateInfo["instanceType"],
+				"work_dir":              clusterCreateInfo["workDir"],
+				"setup":                 clusterCreateInfo["setup"],
+				"aws_access_key_id":     creds["AWS_ACCESS_KEY_ID"],
+				"aws_secret_access_key": creds["AWS_SECRET_ACCESS_KEY"],
+				"aws_session_token":     creds["AWS_SESSION_TOKEN"],
+			}
+			for key, value := range acpRequestFields {
+				if err := writer.WriteField(key, value); err != nil {
+					log.Error(fmt.Sprintf("Error writing field %s: %v", key, err))
+					return
+				}
+			}
+
+			// Zip the workDir
+			workDir := clusterCreateInfo["workDir"]
+
+			// Convert relative path to absolute path
+			absWorkDir, err := filepath.Abs(workDir)
+			if err != nil {
+				log.Error(fmt.Sprintf("Failed to get absolute path for workDir: %v", err))
+				return
+			}
+
+			// Create zip file in the same directory as workDir
+			zipPath := absWorkDir + ".zip"
+
+			// Create zip file TODO: Check if works on Windows.
+			zipCmd := exec.Command("zip", "-r", zipPath, workDir)
+			if err := zipCmd.Run(); err != nil {
+				log.Error(fmt.Sprintf("Failed to create zip file: %v", err))
+				os.Remove(zipPath)
+				return
+			}
+
+			// Add zip file
+			zipFile, err := os.Open(zipPath)
+			if err != nil {
+				log.Error(fmt.Sprintf("Error opening zip file: %v", err))
+				os.Remove(zipPath)
+				return
+			}
+			defer zipFile.Close()
+			part, err := writer.CreateFormFile("zip_file", zipPath)
+			if err != nil {
+				log.Error(fmt.Sprintf("Error creating form file: %v", err))
+				os.Remove(zipPath)
+				return
+			}
+			_, err = io.Copy(part, zipFile)
+			if err != nil {
+				log.Error(fmt.Sprintf("Error copying zip file: %v", err))
+				os.Remove(zipPath)
+				return
+			}
+			writer.Close()
+
+			// Create request
+			req, err = http.NewRequest("POST", fmt.Sprintf("%s/api/cluster/create/", acpURL), &acpRequestBody)
+			if err != nil {
+				log.Error(fmt.Sprintf("Error creating request: %v", err))
+				os.Remove(zipPath)
+				return
+			}
+			req.Header.Set("Content-Type", writer.FormDataContentType())
+			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+			client = &http.Client{}
+			resp, err = client.Do(req)
+			if err != nil {
+				log.Error(fmt.Sprintf("Error sending request: %v", err))
+				os.Remove(zipPath)
+				return
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				body, _ := io.ReadAll(resp.Body)
+				fmt.Printf("Non-OK response: %s\n%s\n", resp.Status, string(body))
+				os.Remove(zipPath)
+				return
+			}
+
+			// Delete the created zip file
+			os.Remove(zipPath)
+
+			// Stream response line by line
+			fmt.Println("Streaming response:")
+			reader := bufio.NewReader(resp.Body)
+			for {
+				line, err := reader.ReadString('\n')
+				if err != nil {
+					if err == io.EOF {
+						break
+					}
+					fmt.Printf("Error reading response: %v\n", err)
+					break
+				}
+				fmt.Print(line)
+			}
+
 		},
 	}
 
