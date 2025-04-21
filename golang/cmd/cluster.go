@@ -120,7 +120,7 @@ func NewClusterCmd() *cobra.Command {
 			client := &http.Client{}
 			resp, err := client.Do(req)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error sending payment method: %v", err))
+				log.Error(fmt.Sprintf("Error creating cluster record in database: %v", err))
 				return
 			}
 			defer resp.Body.Close()
