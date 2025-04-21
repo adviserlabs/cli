@@ -205,7 +205,7 @@ func NewClusterCmd() *cobra.Command {
 			writer.Close()
 
 			// Create request
-			req, err = http.NewRequest("POST", fmt.Sprintf("%s/api/cluster/create/", acpURL), &acpRequestBody)
+			req, err = http.NewRequest("POST", fmt.Sprintf("%s/api/v1/cluster/create/", acpURL), &acpRequestBody)
 			if err != nil {
 				log.Error(fmt.Sprintf("Error creating request: %v", err))
 				os.Remove(zipPath)
