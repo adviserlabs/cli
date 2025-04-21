@@ -174,7 +174,7 @@ func NewClusterCmd() *cobra.Command {
 			// Create zip file in the same directory as workDir
 			zipPath := absWorkDir + ".zip"
 
-			// Create zip file
+			// Create zip file TODO: Check if works on Windows.
 			zipCmd := exec.Command("zip", "-r", zipPath, workDir)
 			if err := zipCmd.Run(); err != nil {
 				log.Error(fmt.Sprintf("Failed to create zip file: %v", err))
