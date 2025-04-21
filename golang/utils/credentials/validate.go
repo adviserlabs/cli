@@ -24,7 +24,7 @@ func ValidateCredentials() (bool, string) {
 	credentials, err := LoadCredentials()
 	if err != nil {
 		log.Error(fmt.Sprintf("Error loading credentials: %v", err))
-		return false, "error loading credentials"
+		return false, "Error loading credentials"
 	}
 
 	// Check if user is logged in
@@ -32,7 +32,7 @@ func ValidateCredentials() (bool, string) {
 
 	// len(nil) is also 0
 	if len(credentials) == 0 {
-		return false, "user is not logged in"
+		return false, "User is not logged in"
 	}
 
 	// Check if AWS credentials exist in config file
@@ -46,7 +46,7 @@ func ValidateCredentials() (bool, string) {
 		response, err := getAccessKey(credentials)
 		if err != nil {
 			log.Error(fmt.Sprintf("Error getting access key: %v", err))
-			return false, fmt.Sprintf("error getting access key: %v", err)
+			return false, fmt.Sprintf("Error getting access key: %v", err)
 		}
 
 		// actually not sure what response is supposed to do
@@ -59,7 +59,7 @@ func ValidateCredentials() (bool, string) {
 		credentials, err = LoadCredentials()
 		if err != nil {
 			log.Error(fmt.Sprintf("Error loading updated credentials: %v", err))
-			return false, "error loading updated credentials"
+			return false, "Error loading updated credentials"
 		}
 	}
 
@@ -67,13 +67,13 @@ func ValidateCredentials() (bool, string) {
 	log.Debug("Checking expiry of AWS credentials")
 	expirationStr, exists := credentials["expiration"]
 	if !exists {
-		return false, "expiration not found in credentials"
+		return false, "Expiration not found in credentials"
 	}
 
 	expirationTime, err := time.Parse(time.RFC3339, expirationStr)
 	if err != nil {
 		log.Error(fmt.Sprintf("Error parsing expiration time: %v", err))
-		return false, "error parsing expiration time"
+		return false, "Error parsing expiration time"
 	}
 
 	currentTime := time.Now().UTC()
@@ -82,7 +82,7 @@ func ValidateCredentials() (bool, string) {
 		_, err := getAccessKey(credentials)
 		if err != nil {
 			log.Debug(fmt.Sprintf("Response had an error! %v", err))
-			return false, fmt.Sprintf("error getting new access key: %v", err)
+			return false, fmt.Sprintf("Error getting new access key: %v", err)
 		}
 	}
 
@@ -93,7 +93,7 @@ func getAccessKey(credentials map[string]string) (bool, error) {
 	log := logger.GetLogger()
 	accessToken, exists := credentials["accessToken"]
 	if !exists {
-		return false, fmt.Errorf("access token not found in credentials")
+		return false, fmt.Errorf("Access token not found in credentials")
 	}
 
 	backendURL := os.Getenv("BACKEND_URL")

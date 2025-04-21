@@ -48,7 +48,7 @@ func NewJobCmd() *cobra.Command {
 			// Load credentials
 			creds, err := credentials.LoadCredentials()
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to load credentials:", err))
+				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
 				return
 			}
 			if creds == nil || creds["accessToken"] == "" {
@@ -65,7 +65,7 @@ func NewJobCmd() *cobra.Command {
 			// Create request
 			req, err := http.NewRequest("GET", backendURL+"/api/v1/users/jobs", nil)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to create request:", err))
+				log.Error(fmt.Sprintf("Failed to create request: %v", err))
 				return
 			}
 
@@ -76,7 +76,7 @@ func NewJobCmd() *cobra.Command {
 			client := &http.Client{}
 			resp, err := client.Do(req)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to list jobs:", err))
+				log.Error(fmt.Sprintf("Failed to list jobs: %v", err))
 				return
 			}
 			defer resp.Body.Close()
@@ -93,14 +93,14 @@ func NewJobCmd() *cobra.Command {
 			// Read and parse response
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to read response:", err))
+				log.Error(fmt.Sprintf("Failed to read response: %v", err))
 				return
 			}
 
 			var jobs []Job
 			err = json.Unmarshal(body, &jobs)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to parse response:", err))
+				log.Error(fmt.Sprintf("Failed to parse response: %v", err))
 				return
 			}
 

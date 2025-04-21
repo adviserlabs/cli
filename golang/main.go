@@ -37,7 +37,11 @@ func main() {
 	if backendURL == "" {
 		backendURL = "https://api.adviser.sh"
 	}
-	log.Debug(fmt.Sprintf("DEBUG MODE - Backend URL=%s\n", backendURL))
+	acpUrl := os.Getenv("ACP_URL")
+	if acpUrl == "" {
+		acpUrl = "https://acp.adviser.sh"
+	}
+	log.Debug(fmt.Sprintf("DEBUG MODE - Backend URL=%v, ACP URL=%v\n", backendURL, acpUrl))
 
 	// Add all subcommands
 	rootCmd.AddCommand(cmd.NewClusterCmd())
