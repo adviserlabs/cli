@@ -49,7 +49,7 @@ func NewClusterCmd() *cobra.Command {
 	createCmd := &cobra.Command{
 		Use:   "create",
 		Short: "Create a cluster",
-		Long:  "Create a new cluster by ID",
+		Long:  "Create a new cluster on the specified Cloud, Region, with optional workdir and setup commands to help configure the cluster",
 		Run: func(cmd *cobra.Command, args []string) {
 			log.Debug("Running cluster create command")
 
