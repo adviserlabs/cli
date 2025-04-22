@@ -78,8 +78,18 @@ func NewClusterCmd() *cobra.Command {
 				backendURL = "https://api.adviser.sh"
 			}
 
-			fields := []utils.Field{
-				{
+			// Get values from flags if provided
+			cloud, _ := cmd.Flags().GetString("cloud")
+			region, _ := cmd.Flags().GetString("region")
+			instanceType, _ := cmd.Flags().GetString("instance-type")
+			workDir, _ := cmd.Flags().GetString("workdir")
+			setup, _ := cmd.Flags().GetString("setup")
+
+			// Only prompt for values that weren't provided as flags
+			fields := []utils.Field{}
+			
+			if cloud == "" {
+				fields = append(fields, utils.Field{
 					Key:    "cloud",
 					Prompt: "Enter the cloud provider:",
 					Validator: func(input string) bool {
@@ -88,29 +98,63 @@ func NewClusterCmd() *cobra.Command {
 					},
 					Default:     "aws",
 					ErrorPrompt: "Please choose between aws, azure, and gcp.",
-				},
-				{
+				})
+			}
+			
+			if region == "" {
+				fields = append(fields, utils.Field{
 					Key:     "region",
 					Prompt:  "Enter the region: ",
 					Default: "us-west-2",
-				},
-				{
+				})
+			}
+			
+			if instanceType == "" {
+				fields = append(fields, utils.Field{
 					Key:     "instanceType",
 					Prompt:  "Enter the instance type: ",
 					Default: "t2.medium",
-				},
-				{
+				})
+			}
+			
+			if workDir == "" {
+				fields = append(fields, utils.Field{
 					Key:     "workDir",
 					Prompt:  "Enter the working directory of your project: ",
 					Default: ".",
-				},
-				{
+				})
+			}
+			
+			if setup == "" {
+				fields = append(fields, utils.Field{
 					Key:     "setup",
 					Prompt:  "Enter the setup command in your cluster: ",
 					Default: "pip install -r requirements.txt",
-				},
+				})
 			}
-			clusterCreateInfo := utils.CollectInputFields(fields)
+			
+			// Collect any missing values interactively
+			clusterCreateInfo := make(map[string]string)
+			if len(fields) > 0 {
+				clusterCreateInfo = utils.CollectInputFields(fields)
+			}
+			
+			// Set values from flags that were provided
+			if cloud != "" {
+				clusterCreateInfo["cloud"] = cloud
+			}
+			if region != "" {
+				clusterCreateInfo["region"] = region
+			}
+			if instanceType != "" {
+				clusterCreateInfo["instanceType"] = instanceType
+			}
+			if workDir != "" {
+				clusterCreateInfo["workDir"] = workDir
+			}
+			if setup != "" {
+				clusterCreateInfo["setup"] = setup
+			}
 
 			clusterCreateInfoJSON, err := json.MarshalIndent(clusterCreateInfo, "", "  ")
 			if err != nil {
@@ -171,10 +215,7 @@ func NewClusterCmd() *cobra.Command {
 				}
 			}
 
-			// Zip the workDir
-			workDir := clusterCreateInfo["workDir"]
-
-			// Convert relative path to absolute path
+			// Convert workDir relative path to absolute path
 			absWorkDir, err := filepath.Abs(workDir)
 			if err != nil {
 				log.Error(fmt.Sprintf("Failed to get absolute path for workDir: %v", err))
@@ -501,9 +542,16 @@ func NewClusterCmd() *cobra.Command {
 	// Add flags
 	listCmd.Flags().Bool("include-all", false, "Include deleted or unavailable clusters")
 
-	// Add flags
+	// Add flags for delete command
 	deleteCmd.Flags().String("id", "", "Cluster ID to delete")
 	_ = deleteCmd.MarkFlagRequired("id")
+	
+	// Add flags for create command
+	createCmd.Flags().String("cloud", "", "Cloud provider (aws, azure, gcp)")
+	createCmd.Flags().String("region", "", "Region for the cluster")
+	createCmd.Flags().String("instance-type", "", "Instance type for the cluster")
+	createCmd.Flags().String("workdir", "", "Working directory to upload to the cluster")
+	createCmd.Flags().String("setup", "", "Setup command to run in the cluster")
 
 	// Add all subcommands to the cluster command
 	clusterCmd.AddCommand(createCmd)
