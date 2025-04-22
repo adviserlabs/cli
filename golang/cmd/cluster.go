@@ -209,6 +209,9 @@ func NewClusterCmd() *cobra.Command {
 			clusterCreateInfo := make(map[string]string)
 			if len(fields) > 0 {
 				clusterCreateInfo = utils.CollectInputFields(fields)
+			} else {
+				log.Error("Error generating the clusterCreateInfo map from inputs.")
+				return
 			}
 			
 			// Set values from flags that were provided
@@ -226,6 +229,29 @@ func NewClusterCmd() *cobra.Command {
 			}
 			if setup != "" {
 				clusterCreateInfo["setup"] = setup
+			}
+
+			// clusterCreateInfo["workDir"] may need ~ interpolation
+			workDir = clusterCreateInfo["workDir"]
+			if workDir != "" && workDir[0] == '~' {
+				// Get the home directory
+				home, err := os.UserHomeDir()
+				if err != nil {
+					log.Error(fmt.Sprintf("Error getting homedir from os to fix ~ in %v", workDir))
+					return
+				}
+				// Replace ~ with home directory
+				workDir = filepath.Join(home, workDir[1:])
+
+				// Convert workDir to absolute path
+				absWorkDirPath, err := filepath.Abs(workDir)
+				if err != nil {
+					log.Error(fmt.Sprintf("Error getting absolute path from %v", workDir))
+					return
+				}
+				workDir = absWorkDirPath
+
+				clusterCreateInfo["workDir"] = workDir
 			}
 
 			clusterCreateInfoJSON, err := json.MarshalIndent(clusterCreateInfo, "", "  ")
@@ -287,19 +313,14 @@ func NewClusterCmd() *cobra.Command {
 				}
 			}
 
-			// Convert workDir relative path to absolute path
-			absWorkDir, err := filepath.Abs(workDir)
-			if err != nil {
-				log.Error(fmt.Sprintf("Failed to get absolute path for workDir: %v", err))
-				return
-			}
+			// Create zip file in CWD for upload to ACP
+			zipPath := "Adviser-Cloudproxy-User-Workdir.zip"
 
-			// Create zip file in the same directory as workDir
-			zipPath := absWorkDir + ".zip"
+			// somehow workDir is set to ":" when input manually, so fix it
+			workDir = clusterCreateInfo["workDir"]
 
-			// Create zip file using the standard Go library
 			if err := createZipFile(zipPath, workDir); err != nil {
-				log.Error(fmt.Sprintf("Failed to create zip file: %v", err))
+				log.Error(fmt.Sprintf("Failed to create zipFile=%v for workDir=%v: %v", zipPath, workDir, err))
 				os.Remove(zipPath)
 				return
 			}
@@ -365,9 +386,9 @@ func NewClusterCmd() *cobra.Command {
 					fmt.Printf("Error reading response: %v\n", err)
 					break
 				}
+
 				fmt.Print(line)
 			}
-
 		},
 	}
 
