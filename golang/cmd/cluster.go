@@ -21,6 +21,18 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/logger"
 )
 
+type AWSCredentials struct {
+	AwsAccessKeyID     string `json:"aws_access_key_id"`
+	AwsSecretAccessKey string `json:"aws_secret_access_key"`
+	AwsSessionToken    string `json:"aws_session_token"`
+}
+
+type DeleteClusterRequest struct {
+	ClusterName    string         `json:"cluster_name"`
+	AWSCredentials AWSCredentials `json:"aws_credentials"`
+	Cloud          string         `json:"cloud"`
+}
+
 func NewClusterCmd() *cobra.Command {
 	log := logger.GetLogger()
 
@@ -274,15 +286,117 @@ func NewClusterCmd() *cobra.Command {
 			log.Debug(accessToken)
 
 			// API endpoint to delete clusters
-			backendURL := os.Getenv("ACP_URL")
-			if backendURL == "" {
-				backendURL = "https://acp.adviser.sh"
+			acpURL := os.Getenv("ACP_URL")
+			if acpURL == "" {
+				acpURL = "https://acp.adviser.sh"
 			}
-			fmt.Printf("[TODO] This command would delete a cluster using %s", backendURL)
-			// TODO: This would implement the functionality from commands/cluster_commands/delete.py
-			// - Validate user credentials
-			// - Delete the cluster through the cloud provider API
-			// - Update the cluster status in the backend API
+			backendURL := os.Getenv("BACKEND_URL")
+			if backendURL == "" {
+				backendURL = "https://api.adviser.sh"
+			}
+
+			// Get cluster ID from --id flag
+			clusterID, err := cmd.Flags().GetString("id")
+			if err != nil {
+				log.Error(fmt.Sprintf("Error getting cluster ID: %v", err))
+				return
+			}
+
+			// Delete cluster from backend database
+			req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/users/clusters/%s", backendURL, clusterID), nil)
+			if err != nil {
+				log.Error(fmt.Sprintf("Error creating request: %v", err))
+				return
+			}
+			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
+			client := &http.Client{}
+			resp, err := client.Do(req)
+			if err != nil {
+				log.Error(fmt.Sprintf("Error deleting cluster: %v", err))
+				return
+			}
+			defer resp.Body.Close()
+
+			if resp.StatusCode != http.StatusOK {
+				body, _ := io.ReadAll(resp.Body)
+				log.Error(fmt.Sprintf("Failed to delete cluster: status=%d, response=%s",
+					resp.StatusCode, string(body)))
+				return
+			}
+			var respBody map[string]interface{}
+			if err := json.NewDecoder(resp.Body).Decode(&respBody); err != nil {
+				log.Error(fmt.Sprintf("Error parsing response: %v", err))
+				return
+			}
+			cluster := respBody["cluster"].(map[string]interface{})
+			deleteClusterBody := DeleteClusterRequest{
+				ClusterName: cluster["name"].(string),
+				AWSCredentials: AWSCredentials{
+					AwsAccessKeyID:     creds["AWS_ACCESS_KEY_ID"],
+					AwsSecretAccessKey: creds["AWS_SECRET_ACCESS_KEY"],
+					AwsSessionToken:    creds["AWS_SESSION_TOKEN"],
+				},
+				Cloud: cluster["cloud"].(string),
+			}
+			deleteClusterBodyJSON, err := json.MarshalIndent(deleteClusterBody, "", "  ")
+			if err != nil {
+				log.Error(fmt.Sprintf("Error marshalling delete cluster body: %v", err))
+				return
+			}
+			log.Debug(string(deleteClusterBodyJSON))
+
+			// Delete cluster using ACP
+			req, err = http.NewRequest("DELETE", fmt.Sprintf("%s/api/v1/cluster/delete/", acpURL), bytes.NewBuffer(deleteClusterBodyJSON))
+			if err != nil {
+				log.Error(fmt.Sprintf("Error creating request: %v", err))
+				return
+			}
+			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
+			req.Header.Set("Content-Type", "application/json")
+			client = &http.Client{}
+			resp, err = client.Do(req)
+			if err != nil {
+				log.Error(fmt.Sprintf("Error deleting cluster: %v", err))
+				return
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				body, _ := io.ReadAll(resp.Body)
+				log.Error(fmt.Sprintf("Failed to delete cluster: status=%d, response=%s",
+					resp.StatusCode, string(body)))
+				return
+			}
+			log.Info("Cluster deleted successfully on ACP")
+
+			// Mark cluster as deleted in backend database
+			status := make(map[string]string)
+			status["status"] = "DELETED"
+			statusJSON, err := json.Marshal(status)
+			if err != nil {
+				log.Error(fmt.Sprintf("Error marshalling status: %v", err))
+				return
+			}
+			req, err = http.NewRequest("PATCH", fmt.Sprintf("%s/api/v1/clusters/%s/status", backendURL, clusterID), bytes.NewBuffer(statusJSON))
+			if err != nil {
+				log.Error(fmt.Sprintf("Error creating request: %v", err))
+				return
+			}
+			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
+			req.Header.Set("Content-Type", "application/json")
+			client = &http.Client{}
+			resp, err = client.Do(req)
+			if err != nil {
+				log.Error(fmt.Sprintf("Error deleting cluster: %v", err))
+				return
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				body, _ := io.ReadAll(resp.Body)
+				log.Error(fmt.Sprintf("Failed to delete cluster: status=%d, response=%s",
+					resp.StatusCode, string(body)))
+				return
+			}
+			log.Info("Cluster deleted successfully on backend")
 		},
 	}
 
