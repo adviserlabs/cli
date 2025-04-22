@@ -185,8 +185,13 @@ func NewClusterCmd() *cobra.Command {
 				fields = append(fields, utils.Field{
 					Key:     "instanceType",
 					Prompt:  "Enter the instance type: ",
+					Validator: func(input string) bool {
+						input = strings.ToLower(input)
+						return ! (strings.Contains(input, ".nano") || strings.Contains(input, ".micro"))
+					},
 					Default: "t2.medium",
-				})
+					ErrorPrompt: "Nano and Micro instances are too small to function properly.",
+					})
 			}
 			
 			if workDir == "" {
@@ -209,9 +214,6 @@ func NewClusterCmd() *cobra.Command {
 			clusterCreateInfo := make(map[string]string)
 			if len(fields) > 0 {
 				clusterCreateInfo = utils.CollectInputFields(fields)
-			} else {
-				log.Error("Error generating the clusterCreateInfo map from inputs.")
-				return
 			}
 			
 			// Set values from flags that were provided
@@ -229,6 +231,13 @@ func NewClusterCmd() *cobra.Command {
 			}
 			if setup != "" {
 				clusterCreateInfo["setup"] = setup
+			}
+
+			// we cannot support tiniest of instances
+			instanceType = clusterCreateInfo["instanceType"]
+			if strings.Contains(instanceType, ".nano") || strings.Contains(instanceType, ".micro") {
+				log.Error(fmt.Sprintf("Nano and Micro instances are too small to function properly. You specified instance type of %v.", instanceType))
+				return
 			}
 
 			// clusterCreateInfo["workDir"] may need ~ interpolation
@@ -277,14 +286,14 @@ func NewClusterCmd() *cobra.Command {
 			}
 			defer resp.Body.Close()
 
-			// Print out the response
-			// body, _ := io.ReadAll(resp.Body)
-			// log.Debug(string(body))
-
 			// Extract cluster from response
 			var respBody map[string]interface{}
 			if err := json.NewDecoder(resp.Body).Decode(&respBody); err != nil {
-				log.Error(fmt.Sprintf("Error parsing response: %v", err))
+				log.Error(fmt.Sprintf("Error getting Cluster ID from response: %v", err))
+
+				body, _ := io.ReadAll(resp.Body)
+				bodyStr := string(body)
+				log.Debug(fmt.Sprintf("Response Body was: %s", bodyStr))
 				return
 			}
 			cluster := respBody["cluster"].(map[string]interface{})
@@ -315,10 +324,7 @@ func NewClusterCmd() *cobra.Command {
 
 			// Create zip file in CWD for upload to ACP
 			zipPath := "Adviser-Cloudproxy-User-Workdir.zip"
-
-			// somehow workDir is set to ":" when input manually, so fix it
 			workDir = clusterCreateInfo["workDir"]
-
 			if err := createZipFile(zipPath, workDir); err != nil {
 				log.Error(fmt.Sprintf("Failed to create zipFile=%v for workDir=%v: %v", zipPath, workDir, err))
 				os.Remove(zipPath)
