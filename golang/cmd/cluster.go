@@ -66,8 +66,6 @@ func NewClusterCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
 				return
 			}
-			accessToken := creds["accessToken"]
-			log.Debug(accessToken)
 
 			// API endpoint to create clusters
 			acpURL := os.Getenv("ACP_URL")
@@ -282,8 +280,6 @@ func NewClusterCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
 				return
 			}
-			accessToken := creds["accessToken"]
-			log.Debug(accessToken)
 
 			// API endpoint to delete clusters
 			acpURL := os.Getenv("ACP_URL")
@@ -308,7 +304,7 @@ func NewClusterCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Error creating request: %v", err))
 				return
 			}
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
+			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
 			client := &http.Client{}
 			resp, err := client.Do(req)
 			if err != nil {
@@ -351,7 +347,7 @@ func NewClusterCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Error creating request: %v", err))
 				return
 			}
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
+			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
 			req.Header.Set("Content-Type", "application/json")
 			client = &http.Client{}
 			resp, err = client.Do(req)
@@ -381,7 +377,7 @@ func NewClusterCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Error creating request: %v", err))
 				return
 			}
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
+			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
 			req.Header.Set("Content-Type", "application/json")
 			client = &http.Client{}
 			resp, err = client.Do(req)
@@ -422,7 +418,6 @@ func NewClusterCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
 				return
 			}
-			accessToken := creds["accessToken"]
 
 			// API endpoint to list clusters
 			backendURL := os.Getenv("BACKEND_URL")
@@ -438,7 +433,7 @@ func NewClusterCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Error creating request: %v", err))
 				return
 			}
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
+			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
 
 			resp, err := client.Do(req)
 			if err != nil {
