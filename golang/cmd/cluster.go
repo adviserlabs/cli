@@ -383,7 +383,8 @@ func NewClusterCmd() *cobra.Command {
 					if err == io.EOF {
 						break
 					}
-					fmt.Printf("Error reading response: %v\n", err)
+					log.Error("Cluster Creation Failed! Contact Adviser Support.")
+					log.Error(fmt.Sprintf("Failure Detail: %v\n", err))
 					break
 				}
 
