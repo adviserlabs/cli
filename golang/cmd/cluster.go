@@ -1,15 +1,16 @@
 package cmd
 
 import (
+	"archive/zip"
 	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"mime/multipart"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -33,6 +34,77 @@ type DeleteClusterRequest struct {
 	Cloud          string         `json:"cloud"`
 }
 
+// createZipFile creates a zip archive at zipPath containing all files from rootPath
+func createZipFile(zipPath, rootPath string) error {
+	// Create a new zip file
+	zipFile, err := os.Create(zipPath)
+	if err != nil {
+		return fmt.Errorf("failed to create zip file: %w", err)
+	}
+	defer zipFile.Close()
+
+	// Create a new zip writer
+	zipWriter := zip.NewWriter(zipFile)
+	defer zipWriter.Close()
+
+	// Walk through the rootPath directory
+	err = filepath.Walk(rootPath, func(path string, info fs.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+
+		// Skip directories, we'll create them implicitly when adding files
+		if info.IsDir() {
+			return nil
+		}
+
+		// Create a relative path for the file in the zip archive
+		// This makes sure the zip structure mirrors the directory structure
+		relPath, err := filepath.Rel(rootPath, path)
+		if err != nil {
+			return fmt.Errorf("failed to get relative path: %w", err)
+		}
+
+		// Normalize path separators to forward slashes for the zip
+		relPath = filepath.ToSlash(relPath)
+
+		// Create a zip file header
+		header, err := zip.FileInfoHeader(info)
+		if err != nil {
+			return fmt.Errorf("failed to create header for %s: %w", path, err)
+		}
+		header.Name = relPath
+		header.Method = zip.Deflate // Use compression
+
+		// Create a writer for this file within the zip
+		writer, err := zipWriter.CreateHeader(header)
+		if err != nil {
+			return fmt.Errorf("failed to create zip entry for %s: %w", path, err)
+		}
+
+		// Open the source file for reading
+		srcFile, err := os.Open(path)
+		if err != nil {
+			return fmt.Errorf("failed to open file %s: %w", path, err)
+		}
+		defer srcFile.Close()
+
+		// Copy the source file contents to the zip entry
+		_, err = io.Copy(writer, srcFile)
+		if err != nil {
+			return fmt.Errorf("failed to write %s to zip: %w", path, err)
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		return fmt.Errorf("error walking directory: %w", err)
+	}
+
+	return nil
+}
+
 func NewClusterCmd() *cobra.Command {
 	log := logger.GetLogger()
 
@@ -49,7 +121,7 @@ func NewClusterCmd() *cobra.Command {
 	createCmd := &cobra.Command{
 		Use:   "create",
 		Short: "Create a cluster",
-		Long:  "Create a new cluster by ID",
+		Long:  "Create a new cluster on the specified Cloud, Region, with optional workdir and setup commands to help configure the cluster",
 		Run: func(cmd *cobra.Command, args []string) {
 			log.Debug("Running cluster create command")
 
@@ -66,8 +138,6 @@ func NewClusterCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
 				return
 			}
-			accessToken := creds["accessToken"]
-			log.Debug(accessToken)
 
 			// API endpoint to create clusters
 			acpURL := os.Getenv("ACP_URL")
@@ -80,8 +150,18 @@ func NewClusterCmd() *cobra.Command {
 				backendURL = "https://api.adviser.sh"
 			}
 
-			fields := []utils.Field{
-				{
+			// Get values from flags if provided
+			cloud, _ := cmd.Flags().GetString("cloud")
+			region, _ := cmd.Flags().GetString("region")
+			instanceType, _ := cmd.Flags().GetString("instance-type")
+			workDir, _ := cmd.Flags().GetString("workdir")
+			setup, _ := cmd.Flags().GetString("setup")
+
+			// Only prompt for values that weren't provided as flags
+			fields := []utils.Field{}
+			
+			if cloud == "" {
+				fields = append(fields, utils.Field{
 					Key:    "cloud",
 					Prompt: "Enter the cloud provider:",
 					Validator: func(input string) bool {
@@ -90,29 +170,98 @@ func NewClusterCmd() *cobra.Command {
 					},
 					Default:     "aws",
 					ErrorPrompt: "Please choose between aws, azure, and gcp.",
-				},
-				{
+				})
+			}
+			
+			if region == "" {
+				fields = append(fields, utils.Field{
 					Key:     "region",
 					Prompt:  "Enter the region: ",
 					Default: "us-west-2",
-				},
-				{
+				})
+			}
+			
+			if instanceType == "" {
+				fields = append(fields, utils.Field{
 					Key:     "instanceType",
 					Prompt:  "Enter the instance type: ",
+					Validator: func(input string) bool {
+						input = strings.ToLower(input)
+						return ! (strings.Contains(input, ".nano") || strings.Contains(input, ".micro"))
+					},
 					Default: "t2.medium",
-				},
-				{
+					ErrorPrompt: "Nano and Micro instances are too small to function properly.",
+					})
+			}
+			
+			if workDir == "" {
+				fields = append(fields, utils.Field{
 					Key:     "workDir",
 					Prompt:  "Enter the working directory of your project: ",
 					Default: ".",
-				},
-				{
+				})
+			}
+			
+			if setup == "" {
+				fields = append(fields, utils.Field{
 					Key:     "setup",
 					Prompt:  "Enter the setup command in your cluster: ",
 					Default: "pip install -r requirements.txt",
-				},
+				})
 			}
-			clusterCreateInfo := utils.CollectInputFields(fields)
+			
+			// Collect any missing values interactively
+			clusterCreateInfo := make(map[string]string)
+			if len(fields) > 0 {
+				clusterCreateInfo = utils.CollectInputFields(fields)
+			}
+			
+			// Set values from flags that were provided
+			if cloud != "" {
+				clusterCreateInfo["cloud"] = cloud
+			}
+			if region != "" {
+				clusterCreateInfo["region"] = region
+			}
+			if instanceType != "" {
+				clusterCreateInfo["instanceType"] = instanceType
+			}
+			if workDir != "" {
+				clusterCreateInfo["workDir"] = workDir
+			}
+			if setup != "" {
+				clusterCreateInfo["setup"] = setup
+			}
+
+			// we cannot support tiniest of instances
+			instanceType = clusterCreateInfo["instanceType"]
+			if strings.Contains(instanceType, ".nano") || strings.Contains(instanceType, ".micro") {
+				log.Error(fmt.Sprintf("Nano and Micro instances are too small to function properly. You specified instance type of %v.", instanceType))
+				return
+			}
+
+			// clusterCreateInfo["workDir"] may need ~ interpolation
+			workDir = clusterCreateInfo["workDir"]
+			if workDir != "" && workDir[0] == '~' {
+				// Get the home directory
+				home, err := os.UserHomeDir()
+				if err != nil {
+					log.Error(fmt.Sprintf("Error getting homedir from os to fix ~ in %v", workDir))
+					return
+				}
+				// Replace ~ with home directory
+				workDir = filepath.Join(home, workDir[1:])
+
+				// Convert workDir to absolute path
+				absWorkDirPath, err := filepath.Abs(workDir)
+				if err != nil {
+					log.Error(fmt.Sprintf("Error getting absolute path from %v", workDir))
+					return
+				}
+				workDir = absWorkDirPath
+
+				clusterCreateInfo["workDir"] = workDir
+			}
 
 			clusterCreateInfoJSON, err := json.MarshalIndent(clusterCreateInfo, "", "  ")
 			if err != nil {
@@ -137,14 +286,14 @@ func NewClusterCmd() *cobra.Command {
 			}
 			defer resp.Body.Close()
 
-			// Print out the response
-			// body, _ := io.ReadAll(resp.Body)
-			// log.Debug(string(body))
-
 			// Extract cluster from response
 			var respBody map[string]interface{}
 			if err := json.NewDecoder(resp.Body).Decode(&respBody); err != nil {
-				log.Error(fmt.Sprintf("Error parsing response: %v", err))
+				log.Error(fmt.Sprintf("Error getting Cluster ID from response: %v", err))
+
+				body, _ := io.ReadAll(resp.Body)
+				bodyStr := string(body)
+				log.Debug(fmt.Sprintf("Response Body was: %s", bodyStr))
 				return
 			}
 			cluster := respBody["cluster"].(map[string]interface{})
@@ -173,23 +322,11 @@ func NewClusterCmd() *cobra.Command {
 				}
 			}
 
-			// Zip the workDir
-			workDir := clusterCreateInfo["workDir"]
-
-			// Convert relative path to absolute path
-			absWorkDir, err := filepath.Abs(workDir)
-			if err != nil {
-				log.Error(fmt.Sprintf("Failed to get absolute path for workDir: %v", err))
-				return
-			}
-
-			// Create zip file in the same directory as workDir
-			zipPath := absWorkDir + ".zip"
-
-			// Create zip file TODO: Check if works on Windows.
-			zipCmd := exec.Command("zip", "-r", zipPath, workDir)
-			if err := zipCmd.Run(); err != nil {
-				log.Error(fmt.Sprintf("Failed to create zip file: %v", err))
+			// Create zip file in CWD for upload to ACP
+			zipPath := "Adviser-Cloudproxy-User-Workdir.zip"
+			workDir = clusterCreateInfo["workDir"]
+			if err := createZipFile(zipPath, workDir); err != nil {
+				log.Error(fmt.Sprintf("Failed to create zipFile=%v for workDir=%v: %v", zipPath, workDir, err))
 				os.Remove(zipPath)
 				return
 			}
@@ -252,12 +389,13 @@ func NewClusterCmd() *cobra.Command {
 					if err == io.EOF {
 						break
 					}
-					fmt.Printf("Error reading response: %v\n", err)
+					log.Error("Cluster Creation Failed! Contact Adviser Support.")
+					log.Error(fmt.Sprintf("Failure Detail: %v\n", err))
 					break
 				}
+
 				fmt.Print(line)
 			}
-
 		},
 	}
 
@@ -282,8 +420,6 @@ func NewClusterCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
 				return
 			}
-			accessToken := creds["accessToken"]
-			log.Debug(accessToken)
 
 			// API endpoint to delete clusters
 			acpURL := os.Getenv("ACP_URL")
@@ -308,7 +444,7 @@ func NewClusterCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Error creating request: %v", err))
 				return
 			}
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
+			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
 			client := &http.Client{}
 			resp, err := client.Do(req)
 			if err != nil {
@@ -351,7 +487,7 @@ func NewClusterCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Error creating request: %v", err))
 				return
 			}
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
+			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
 			req.Header.Set("Content-Type", "application/json")
 			client = &http.Client{}
 			resp, err = client.Do(req)
@@ -381,7 +517,7 @@ func NewClusterCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Error creating request: %v", err))
 				return
 			}
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
+			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
 			req.Header.Set("Content-Type", "application/json")
 			client = &http.Client{}
 			resp, err = client.Do(req)
@@ -422,7 +558,6 @@ func NewClusterCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
 				return
 			}
-			accessToken := creds["accessToken"]
 
 			// API endpoint to list clusters
 			backendURL := os.Getenv("BACKEND_URL")
@@ -438,7 +573,7 @@ func NewClusterCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Error creating request: %v", err))
 				return
 			}
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
+			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
 
 			resp, err := client.Do(req)
 			if err != nil {
@@ -506,9 +641,16 @@ func NewClusterCmd() *cobra.Command {
 	// Add flags
 	listCmd.Flags().Bool("include-all", false, "Include deleted or unavailable clusters")
 
-	// Add flags
+	// Add flags for delete command
 	deleteCmd.Flags().String("id", "", "Cluster ID to delete")
 	_ = deleteCmd.MarkFlagRequired("id")
+	
+	// Add flags for create command
+	createCmd.Flags().String("cloud", "", "Cloud provider (aws, azure, gcp)")
+	createCmd.Flags().String("region", "", "Region for the cluster")
+	createCmd.Flags().String("instance-type", "", "Instance type for the cluster")
+	createCmd.Flags().String("workdir", "", "Working directory to upload to the cluster")
+	createCmd.Flags().String("setup", "", "Setup command to run in the cluster")
 
 	// Add all subcommands to the cluster command
 	clusterCmd.AddCommand(createCmd)
