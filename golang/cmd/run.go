@@ -1,10 +1,15 @@
 package cmd
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/adviserlabs/cli/golang/utils/credentials"
+	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 )
 
@@ -25,15 +30,156 @@ func NewRunCmd() *cobra.Command {
 			// - Create a job on the cluster
 			// - Execute the job and monitor its progress
 			// - Update job status on completion
+			log.Debug("Running cluster create command")
+
+			// Validate user credentials
+			isValid, errMsg := credentials.ValidateCredentials()
+			if !isValid {
+				log.Error("Please log in to create clusters: " + errMsg)
+				return
+			}
+
+			// Load credentials
+			// creds, err := credentials.LoadCredentials()
+			// if err != nil {
+			// 	log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
+			// 	return
+			// }
+
+			// API endpoint to create clusters
+			acpURL := os.Getenv("ACP_URL")
+			if acpURL == "" {
+				acpURL = "https://acp.adviser.sh"
+			}
+
+			backendURL := os.Getenv("BACKEND_URL")
+			if backendURL == "" {
+				backendURL = "https://api.adviser.sh"
+			}
+
+			// Get values from flags if provided
+			setup, _ := cmd.Flags().GetString("setup")
+			runCommand := args[0]
+			workDir, _ := cmd.Flags().GetString("workdir")
+			mount, _ := cmd.Flags().GetString("mount")
+			cloud, _ := cmd.Flags().GetString("cloud")
+			instanceType, _ := cmd.Flags().GetString("instance-type")
+			region, _ := cmd.Flags().GetString("region")
+			cluster, _ := cmd.Flags().GetString("cluster")
+			// clean, _ := cmd.Flags().GetBool("clean")
+			// forceCreate, _ := cmd.Flags().GetBool("force-create")
+
+			// Only prompt for values that weren't provided as flags
+			fields := []utils.Field{}
+
+			if setup == "" {
+				fields = append(fields, utils.Field{
+					Key:     "setup",
+					Prompt:  "Enter the setup command in your cluster: ",
+					Default: "pip install -r requirements.txt",
+				})
+			}
+
+			if workDir == "" {
+				fields = append(fields, utils.Field{
+					Key:     "workdir",
+					Prompt:  "Enter the working directory of your project: ",
+					Default: ".",
+				})
+			}
+
+			if mount == "" {
+				fields = append(fields, utils.Field{
+					Key:     "mount",
+					Prompt:  "Enter the directory to mount for output of your job (This is where the output like images and data of your job will be stored): ",
+					Default: "output/",
+				})
+			}
+
+			if cloud == "" {
+				fields = append(fields, utils.Field{
+					Key:    "cloud",
+					Prompt: "Enter the cloud provider:",
+					Validator: func(input string) bool {
+						input = strings.ToLower(input)
+						return input == "aws" || input == "azure" || input == "gcp"
+					},
+					Default:     "aws",
+					ErrorPrompt: "Please choose between aws, azure, and gcp.",
+				})
+			}
+
+			if instanceType == "" {
+				fields = append(fields, utils.Field{
+					Key:     "instance-type",
+					Prompt:  "Enter the instance type to use: ",
+					Default: "t2.medium",
+				})
+			}
+
+			if region == "" {
+				fields = append(fields, utils.Field{
+					Key:     "region",
+					Prompt:  "Enter the region to use: ",
+					Default: "us-east-1",
+				})
+			}
+
+			if cluster == "" {
+				fields = append(fields, utils.Field{
+					Key:    "cluster",
+					Prompt: "Enter the cluster ID to use: ",
+				})
+			}
+
+			jobCreateInfo := make(map[string]string)
+			if len(fields) > 0 {
+				jobCreateInfo = utils.CollectInputFields(fields)
+			}
+
+			if setup != "" {
+				jobCreateInfo["setup"] = setup
+			}
+			if runCommand != "" {
+				jobCreateInfo["run"] = runCommand
+			}
+			if workDir != "" {
+				jobCreateInfo["workDir"] = workDir
+			}
+			if mount != "" {
+				jobCreateInfo["mount"] = mount
+			}
+			if cloud != "" {
+				jobCreateInfo["cloud"] = cloud
+			}
+			if region != "" {
+				jobCreateInfo["region"] = region
+			}
+			if instanceType != "" {
+				jobCreateInfo["instanceType"] = instanceType
+			}
+			if cluster != "" {
+				jobCreateInfo["cluster"] = cluster
+			}
+
+			jobCreateInfoJSON, err := json.MarshalIndent(jobCreateInfo, "", "  ")
+			if err != nil {
+				log.Error(fmt.Sprintf("Failed to marshal job info to JSON: %v", err))
+				return
+			}
+			log.Debug(string(jobCreateInfoJSON))
+
 		},
 	}
 
 	// Add flags
 	runCmd.Flags().String("setup", "", "Setup command to run on the cluster before the main command")
+	runCmd.Flags().String("run", "", "Command to run on the cluster")
 	runCmd.Flags().String("workdir", "", "Working directory for the task")
 	runCmd.Flags().String("mount", "", "Directory to mount for output of your job")
 	runCmd.Flags().String("cloud", "", "Cloud provider (AWS, GCP, Azure)")
 	runCmd.Flags().String("instance_type", "", "Instance type to use if creating a cluster")
+	runCmd.Flags().String("region", "", "Region to use if creating a cluster")
 	runCmd.Flags().String("cluster", "", "Cluster ID of already-running cluster")
 	runCmd.Flags().BoolP("clean", "c", false, "Clean up (shut down) whichever cluster we use when job finishes")
 	runCmd.Flags().BoolP("force-create", "f", false, "If existing clusters are all already in-use, create a new cluster")
