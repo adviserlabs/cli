@@ -57,6 +57,15 @@ The binary will be built in the `build/` directory. To run it:
 ./build/adviser [cmd]
 ```
 
+## Deploying to S3 for Public Downloads
+
+Will copy all Darwin/Linux/Windows binaries to s3://adviser-public-bucket/
+
+```bash
+# make sure you first did `make build`
+make deploy
+```
+
 ## Development
 
 You can set debug mode by editing .env. This is also where you can specify the legacy API

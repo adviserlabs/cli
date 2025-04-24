@@ -50,6 +50,16 @@ mac:
 	@echo "Building macOS (arm64, Apple Silicon)."
 	GOOS=darwin GOARCH=arm64 go build -o $(BUILD_DIR)/$(BINARY_NAME)-darwin-arm64 $(SRC_DIR)
 
+# Deploy command
+.PHONY: deploy
+deploy:
+	@echo "Deploying to S3..."
+	@for i in darwin linux windows ; do \
+		echo " - $$i Builds..."; \
+		aws s3 cp build/adviser-$$i-amd64 s3://adviser-public-bucket/ ; \
+		aws s3 cp build/adviser-$$i-arm64 s3://adviser-public-bucket/ ; \
+	done
+
 # Install command
 .PHONY: install
 install:
