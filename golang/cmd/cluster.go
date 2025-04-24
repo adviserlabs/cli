@@ -29,6 +29,7 @@ type AWSCredentials struct {
 }
 
 type DeleteClusterRequest struct {
+	ClusterID      string         `json:"cluster_id"`
 	ClusterName    string         `json:"cluster_name"`
 	AWSCredentials AWSCredentials `json:"aws_credentials"`
 	Cloud          string         `json:"cloud"`
@@ -159,7 +160,7 @@ func NewClusterCmd() *cobra.Command {
 
 			// Only prompt for values that weren't provided as flags
 			fields := []utils.Field{}
-			
+
 			if cloud == "" {
 				fields = append(fields, utils.Field{
 					Key:    "cloud",
@@ -172,7 +173,7 @@ func NewClusterCmd() *cobra.Command {
 					ErrorPrompt: "Please choose between aws, azure, and gcp.",
 				})
 			}
-			
+
 			if region == "" {
 				fields = append(fields, utils.Field{
 					Key:     "region",
@@ -180,20 +181,20 @@ func NewClusterCmd() *cobra.Command {
 					Default: "us-west-2",
 				})
 			}
-			
+
 			if instanceType == "" {
 				fields = append(fields, utils.Field{
-					Key:     "instanceType",
-					Prompt:  "Enter the instance type: ",
+					Key:    "instanceType",
+					Prompt: "Enter the instance type: ",
 					Validator: func(input string) bool {
 						input = strings.ToLower(input)
-						return ! (strings.Contains(input, ".nano") || strings.Contains(input, ".micro"))
+						return !(strings.Contains(input, ".nano") || strings.Contains(input, ".micro"))
 					},
-					Default: "t2.medium",
+					Default:     "t2.medium",
 					ErrorPrompt: "Nano and Micro instances are too small to function properly.",
-					})
+				})
 			}
-			
+
 			if workDir == "" {
 				fields = append(fields, utils.Field{
 					Key:     "workDir",
@@ -201,7 +202,7 @@ func NewClusterCmd() *cobra.Command {
 					Default: ".",
 				})
 			}
-			
+
 			if setup == "" {
 				fields = append(fields, utils.Field{
 					Key:     "setup",
@@ -209,13 +210,13 @@ func NewClusterCmd() *cobra.Command {
 					Default: "pip install -r requirements.txt",
 				})
 			}
-			
+
 			// Collect any missing values interactively
 			clusterCreateInfo := make(map[string]string)
 			if len(fields) > 0 {
 				clusterCreateInfo = utils.CollectInputFields(fields)
 			}
-			
+
 			// Set values from flags that were provided
 			if cloud != "" {
 				clusterCreateInfo["cloud"] = cloud
@@ -298,6 +299,7 @@ func NewClusterCmd() *cobra.Command {
 			}
 			cluster := respBody["cluster"].(map[string]interface{})
 			clusterName := cluster["name"].(string)
+			clusterID := fmt.Sprintf("%v", cluster["id"])
 			log.Debug(fmt.Sprintf("Cluster name: %v", clusterName))
 
 			// Create cluster using ACP
@@ -305,6 +307,7 @@ func NewClusterCmd() *cobra.Command {
 			writer := multipart.NewWriter(&acpRequestBody)
 			// Add form fields
 			acpRequestFields := map[string]string{
+				"cluster_id":            clusterID,
 				"cluster_name":          clusterName,
 				"cloud":                 clusterCreateInfo["cloud"],
 				"region":                clusterCreateInfo["region"],
@@ -438,7 +441,7 @@ func NewClusterCmd() *cobra.Command {
 				return
 			}
 
-			// Delete cluster from backend database
+			// Get cluster info from backend database
 			req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/users/clusters/%s", backendURL, clusterID), nil)
 			if err != nil {
 				log.Error(fmt.Sprintf("Error creating request: %v", err))
@@ -466,6 +469,7 @@ func NewClusterCmd() *cobra.Command {
 			}
 			cluster := respBody["cluster"].(map[string]interface{})
 			deleteClusterBody := DeleteClusterRequest{
+				ClusterID:   fmt.Sprintf("%v", cluster["id"]),
 				ClusterName: cluster["name"].(string),
 				AWSCredentials: AWSCredentials{
 					AwsAccessKeyID:     creds["AWS_ACCESS_KEY_ID"],
@@ -502,37 +506,8 @@ func NewClusterCmd() *cobra.Command {
 					resp.StatusCode, string(body)))
 				return
 			}
-			log.Info("Cluster deleted successfully on ACP")
+			log.Info("Cluster deleted successfully")
 
-			// Mark cluster as deleted in backend database
-			status := make(map[string]string)
-			status["status"] = "DELETED"
-			statusJSON, err := json.Marshal(status)
-			if err != nil {
-				log.Error(fmt.Sprintf("Error marshalling status: %v", err))
-				return
-			}
-			req, err = http.NewRequest("PATCH", fmt.Sprintf("%s/api/v1/clusters/%s/status", backendURL, clusterID), bytes.NewBuffer(statusJSON))
-			if err != nil {
-				log.Error(fmt.Sprintf("Error creating request: %v", err))
-				return
-			}
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
-			req.Header.Set("Content-Type", "application/json")
-			client = &http.Client{}
-			resp, err = client.Do(req)
-			if err != nil {
-				log.Error(fmt.Sprintf("Error deleting cluster: %v", err))
-				return
-			}
-			defer resp.Body.Close()
-			if resp.StatusCode != http.StatusOK {
-				body, _ := io.ReadAll(resp.Body)
-				log.Error(fmt.Sprintf("Failed to delete cluster: status=%d, response=%s",
-					resp.StatusCode, string(body)))
-				return
-			}
-			log.Info("Cluster deleted successfully on backend")
 		},
 	}
 
@@ -644,7 +619,7 @@ func NewClusterCmd() *cobra.Command {
 	// Add flags for delete command
 	deleteCmd.Flags().String("id", "", "Cluster ID to delete")
 	_ = deleteCmd.MarkFlagRequired("id")
-	
+
 	// Add flags for create command
 	createCmd.Flags().String("cloud", "", "Cloud provider (aws, azure, gcp)")
 	createCmd.Flags().String("region", "", "Region for the cluster")
