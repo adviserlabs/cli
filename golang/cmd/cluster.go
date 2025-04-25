@@ -124,15 +124,6 @@ func NewClusterCmd() *cobra.Command {
 		Short: "Create a cluster",
 		Long:  "Create a new cluster on the specified Cloud, Region, with optional workdir and setup commands to help configure the cluster",
 		Run: func(cmd *cobra.Command, args []string) {
-			log.Debug("Running cluster create command")
-
-			// Validate user credentials
-			isValid, errMsg := credentials.ValidateCredentials()
-			if !isValid {
-				log.Error("Please log in to create clusters: " + errMsg)
-				return
-			}
-
 			// Load credentials
 			creds, err := credentials.LoadCredentials()
 			if err != nil {
@@ -144,11 +135,6 @@ func NewClusterCmd() *cobra.Command {
 			acpURL := os.Getenv("ACP_URL")
 			if acpURL == "" {
 				acpURL = "https://acp.adviser.sh"
-			}
-
-			backendURL := os.Getenv("BACKEND_URL")
-			if backendURL == "" {
-				backendURL = "https://api.adviser.sh"
 			}
 
 			// Get values from flags if provided
@@ -264,59 +250,16 @@ func NewClusterCmd() *cobra.Command {
 				clusterCreateInfo["workDir"] = workDir
 			}
 
-			clusterCreateInfoJSON, err := json.MarshalIndent(clusterCreateInfo, "", "  ")
-			if err != nil {
-				log.Error(fmt.Sprintf("Failed to marshal cluster info to JSON: %v", err))
-				return
-			}
-			log.Debug(string(clusterCreateInfoJSON))
-
-			// Create cluster in backend database
-			req, err := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/clusters", backendURL), bytes.NewBuffer(clusterCreateInfoJSON))
-			if err != nil {
-				log.Error(fmt.Sprintf("Error creating request: %v", err))
-				return
-			}
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
-			req.Header.Set("Content-Type", "application/json")
-			client := &http.Client{}
-			resp, err := client.Do(req)
-			if err != nil {
-				log.Error(fmt.Sprintf("Error creating cluster record in database: %v", err))
-				return
-			}
-			defer resp.Body.Close()
-
-			// Extract cluster from response
-			var respBody map[string]interface{}
-			if err := json.NewDecoder(resp.Body).Decode(&respBody); err != nil {
-				log.Error(fmt.Sprintf("Error getting Cluster ID from response: %v", err))
-
-				body, _ := io.ReadAll(resp.Body)
-				bodyStr := string(body)
-				log.Debug(fmt.Sprintf("Response Body was: %s", bodyStr))
-				return
-			}
-			cluster := respBody["cluster"].(map[string]interface{})
-			clusterName := cluster["name"].(string)
-			clusterID := fmt.Sprintf("%v", cluster["id"])
-			log.Debug(fmt.Sprintf("Cluster name: %v", clusterName))
-
 			// Create cluster using ACP
 			var acpRequestBody bytes.Buffer
 			writer := multipart.NewWriter(&acpRequestBody)
 			// Add form fields
 			acpRequestFields := map[string]string{
-				"cluster_id":            clusterID,
-				"cluster_name":          clusterName,
-				"cloud":                 clusterCreateInfo["cloud"],
-				"region":                clusterCreateInfo["region"],
-				"instance_type":         clusterCreateInfo["instanceType"],
-				"work_dir":              clusterCreateInfo["workDir"],
-				"setup":                 clusterCreateInfo["setup"],
-				"aws_access_key_id":     creds["AWS_ACCESS_KEY_ID"],
-				"aws_secret_access_key": creds["AWS_SECRET_ACCESS_KEY"],
-				"aws_session_token":     creds["AWS_SESSION_TOKEN"],
+				"cloud":         clusterCreateInfo["cloud"],
+				"region":        clusterCreateInfo["region"],
+				"instance_type": clusterCreateInfo["instanceType"],
+				"work_dir":      clusterCreateInfo["workDir"],
+				"setup":         clusterCreateInfo["setup"],
 			}
 			for key, value := range acpRequestFields {
 				if err := writer.WriteField(key, value); err != nil {
@@ -357,7 +300,7 @@ func NewClusterCmd() *cobra.Command {
 			writer.Close()
 
 			// Create request
-			req, err = http.NewRequest("POST", fmt.Sprintf("%s/api/v1/cluster/create/", acpURL), &acpRequestBody)
+			req, err := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/cluster/create/", acpURL), &acpRequestBody)
 			if err != nil {
 				log.Error(fmt.Sprintf("Error creating request: %v", err))
 				os.Remove(zipPath)
@@ -365,8 +308,8 @@ func NewClusterCmd() *cobra.Command {
 			}
 			req.Header.Set("Content-Type", writer.FormDataContentType())
 			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
-			client = &http.Client{}
-			resp, err = client.Do(req)
+			client := &http.Client{}
+			resp, err := client.Do(req)
 			if err != nil {
 				log.Error(fmt.Sprintf("Error sending request: %v", err))
 				os.Remove(zipPath)
@@ -410,13 +353,6 @@ func NewClusterCmd() *cobra.Command {
 		Run: func(cmd *cobra.Command, args []string) {
 			log.Debug("Running cluster delete command")
 
-			// Validate user credentials
-			isValid, errMsg := credentials.ValidateCredentials()
-			if !isValid {
-				log.Error("Please log in to delete clusters: " + errMsg)
-				return
-			}
-
 			// Load credentials
 			creds, err := credentials.LoadCredentials()
 			if err != nil {
@@ -429,10 +365,6 @@ func NewClusterCmd() *cobra.Command {
 			if acpURL == "" {
 				acpURL = "https://acp.adviser.sh"
 			}
-			backendURL := os.Getenv("BACKEND_URL")
-			if backendURL == "" {
-				backendURL = "https://api.adviser.sh"
-			}
 
 			// Get cluster ID from --id flag
 			clusterID, err := cmd.Flags().GetString("id")
@@ -441,60 +373,16 @@ func NewClusterCmd() *cobra.Command {
 				return
 			}
 
-			// Get cluster info from backend database
-			req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/users/clusters/%s", backendURL, clusterID), nil)
-			if err != nil {
-				log.Error(fmt.Sprintf("Error creating request: %v", err))
-				return
-			}
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
-			client := &http.Client{}
-			resp, err := client.Do(req)
-			if err != nil {
-				log.Error(fmt.Sprintf("Error deleting cluster: %v", err))
-				return
-			}
-			defer resp.Body.Close()
-
-			if resp.StatusCode != http.StatusOK {
-				body, _ := io.ReadAll(resp.Body)
-				log.Error(fmt.Sprintf("Failed to delete cluster: status=%d, response=%s",
-					resp.StatusCode, string(body)))
-				return
-			}
-			var respBody map[string]interface{}
-			if err := json.NewDecoder(resp.Body).Decode(&respBody); err != nil {
-				log.Error(fmt.Sprintf("Error parsing response: %v", err))
-				return
-			}
-			cluster := respBody["cluster"].(map[string]interface{})
-			deleteClusterBody := DeleteClusterRequest{
-				ClusterID:   fmt.Sprintf("%v", cluster["id"]),
-				ClusterName: cluster["name"].(string),
-				AWSCredentials: AWSCredentials{
-					AwsAccessKeyID:     creds["AWS_ACCESS_KEY_ID"],
-					AwsSecretAccessKey: creds["AWS_SECRET_ACCESS_KEY"],
-					AwsSessionToken:    creds["AWS_SESSION_TOKEN"],
-				},
-				Cloud: cluster["cloud"].(string),
-			}
-			deleteClusterBodyJSON, err := json.MarshalIndent(deleteClusterBody, "", "  ")
-			if err != nil {
-				log.Error(fmt.Sprintf("Error marshalling delete cluster body: %v", err))
-				return
-			}
-			log.Debug(string(deleteClusterBodyJSON))
-
 			// Delete cluster using ACP
-			req, err = http.NewRequest("DELETE", fmt.Sprintf("%s/api/v1/cluster/delete/", acpURL), bytes.NewBuffer(deleteClusterBodyJSON))
+			req, err := http.NewRequest("DELETE", fmt.Sprintf("%s/api/v1/cluster/delete/%s/", acpURL, clusterID), nil)
 			if err != nil {
 				log.Error(fmt.Sprintf("Error creating request: %v", err))
 				return
 			}
 			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
 			req.Header.Set("Content-Type", "application/json")
-			client = &http.Client{}
-			resp, err = client.Do(req)
+			client := &http.Client{}
+			resp, err := client.Do(req)
 			if err != nil {
 				log.Error(fmt.Sprintf("Error deleting cluster: %v", err))
 				return
