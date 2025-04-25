@@ -100,7 +100,7 @@ fmt:
 	@echo "Formatting..."
 	go fmt ./...
 	@echo "Removing errant whitespace..."
-	@find . -name '*.go' -exec sed -i 's/[ \t]*$//' {} \;
+	@find . -name '*.go' -exec sed -i '' 's/ $$//g' {} \;
 
 # Run all tasks
 .PHONY: all

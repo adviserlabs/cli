@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -54,10 +55,23 @@ func NewRunCmd() *cobra.Command {
 			workDir, _ := cmd.Flags().GetString("workdir")
 			mountDir, _ := cmd.Flags().GetString("mount")
 			cloud, _ := cmd.Flags().GetString("cloud")
-			cluster, _ := cmd.Flags().GetString("cluster")
 			instanceType, _ := cmd.Flags().GetString("instance_type")
 			forceCreate, _ := cmd.Flags().GetBool("force-create")
 			clean, _ := cmd.Flags().GetBool("clean")
+			cluster, _ := cmd.Flags().GetString("cluster")
+
+			if cluster != "" {
+				// Strip non-numeric characters from before the end of the string
+				cluster = regexp.MustCompile(`[0-9]+$`).FindStringSubmatch(cluster)[0]
+
+				// Check if the resulting string is numeric
+				if !regexp.MustCompile(`^[0-9]+$`).MatchString(cluster) {
+					log.Error(fmt.Sprintf("Invalid cluster ID: %s", cluster))
+					return
+				}
+
+				log.Debug(fmt.Sprintf("Using ClusterID=%s", cluster))
+			}
 
 			// Set defaults
 			if workDir == "" {

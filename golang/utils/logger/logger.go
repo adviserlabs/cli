@@ -20,7 +20,7 @@ type SimpleLogger struct {
 	infoLogger    *log.Logger
 	errorLogger   *log.Logger
 	warningLogger *log.Logger
-	isDebug     bool
+	isDebug       bool
 }
 
 var instance *SimpleLogger

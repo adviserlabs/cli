@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/olekukonko/tablewriter"
@@ -299,6 +300,19 @@ func NewClusterCmd() *cobra.Command {
 			if err != nil {
 				log.Error(fmt.Sprintf("Error getting cluster ID: %v", err))
 				return
+			}
+
+			if clusterID != "" {
+				// Strip non-numeric characters from before the end of the string
+				clusterID = regexp.MustCompile(`[0-9]+$`).FindStringSubmatch(clusterID)[0]
+
+				// Check if the resulting string is numeric
+				if !regexp.MustCompile(`^[0-9]+$`).MatchString(clusterID) {
+					log.Error(fmt.Sprintf("Invalid cluster ID: %s", clusterID))
+					return
+				}
+
+				log.Debug(fmt.Sprintf("Using ClusterID=%s", clusterID))
 			}
 
 			// Delete cluster using ACP
