@@ -51,14 +51,18 @@ mac:
 	GOOS=darwin GOARCH=arm64 go build -o $(BUILD_DIR)/$(BINARY_NAME)-darwin-arm64 $(SRC_DIR)
 
 # Deploy command
+# the * after file needed for .exe in windows but might fail if >1 file matches in the future
 .PHONY: deploy
 deploy:
 	@echo "Deploying to S3..."
 	@for i in darwin linux windows ; do \
 		echo " - $$i Builds..."; \
-		aws s3 cp build/adviser-$$i-amd64 s3://adviser-public-bucket/ ; \
-		aws s3 cp build/adviser-$$i-arm64 s3://adviser-public-bucket/ ; \
+		aws s3 cp build/adviser-$$i-amd64* s3://adviser-public-bucket/ ; \
+		aws s3 cp build/adviser-$$i-arm64* s3://adviser-public-bucket/ ; \
 	done
+	@echo ""
+	@echo "INFO: URLs For Everything in the Adviser Public Bucket:"
+	@aws s3 ls s3://adviser-public-bucket/ | awk '{print "https://adviser-public-bucket.s3.us-east-2.amazonaws.com/" $$4}'
 
 # Install command
 .PHONY: install
