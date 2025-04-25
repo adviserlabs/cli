@@ -101,6 +101,7 @@ fmt:
 	go fmt ./...
 	@echo "Removing errant whitespace..."
 	@find . -name '*.go' -exec sed -i '' 's/ $$//g' {} \;
+	@echo "Do \`git diff\` to understand any changes fmt did."
 
 # Run all tasks
 .PHONY: all
