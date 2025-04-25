@@ -86,13 +86,9 @@ func NewRunCmd() *cobra.Command {
 			}
 			cloud = strings.ToLower(cloud)
 
-			// Check if setup command is specified, otherwise use default
+			// Unlike cluster create, setup should only happen if explicitly requested
 			if setup == "" {
-				if _, err := os.Stat(filepath.Join(workDir, "requirements.txt")); err == nil {
-					setup = "pip install -r requirements.txt"
-				} else {
-					setup = "echo SetupNone"
-				}
+				setup = "echo 'No Setup on This Cluster'"
 			}
 
 			// Check if mount directory exists in workdir and is empty
@@ -272,7 +268,7 @@ func NewRunCmd() *cobra.Command {
 					if c["status"].(string) == "READY" {
 						clusterInfo = c
 						readyClusterFound = true
-						log.Info("There are existing clusters, and one is ready/available. We are going to use it.")
+						log.Info("There are existing clusters, and one is ready/available.")
 						break
 					}
 				}
@@ -290,6 +286,7 @@ func NewRunCmd() *cobra.Command {
 
 			// TODO: migrate this to ACP, mark the cluster as INUSE
 			clusterId := fmt.Sprintf("%v", clusterInfo["id"])
+			log.Info(fmt.Sprintf("Using ClusterID=%s to schedule our job.", clusterId))
 			reqBody := bytes.NewBuffer([]byte(`{"status":"INUSE"}`))
 			statusReq, err := http.NewRequest("PATCH",
 				fmt.Sprintf("%s/api/v1/clusters/%s/status", backendURL, clusterId),
@@ -305,7 +302,7 @@ func NewRunCmd() *cobra.Command {
 			client := &http.Client{}
 			statusResp, err := client.Do(statusReq)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to mark cluster as INUSE: %v", err))
+				log.Error(fmt.Sprintf("Failed to mark cluster %s as INUSE: %v", clusterId, err))
 				return
 			}
 			defer statusResp.Body.Close()
