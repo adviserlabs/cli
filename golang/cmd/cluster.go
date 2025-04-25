@@ -137,11 +137,6 @@ func NewClusterCmd() *cobra.Command {
 				acpURL = "https://acp.adviser.sh"
 			}
 
-			backendURL := os.Getenv("BACKEND_URL")
-			if backendURL == "" {
-				backendURL = "https://api.adviser.sh"
-			}
-
 			// Get values from flags if provided
 			cloud, _ := cmd.Flags().GetString("cloud")
 			region, _ := cmd.Flags().GetString("region")
@@ -369,10 +364,6 @@ func NewClusterCmd() *cobra.Command {
 			acpURL := os.Getenv("ACP_URL")
 			if acpURL == "" {
 				acpURL = "https://acp.adviser.sh"
-			}
-			backendURL := os.Getenv("BACKEND_URL")
-			if backendURL == "" {
-				backendURL = "https://api.adviser.sh"
 			}
 
 			// Get cluster ID from --id flag
