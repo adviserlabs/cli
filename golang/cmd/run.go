@@ -19,19 +19,22 @@ func NewRunCmd() *cobra.Command {
 		Run: func(cmd *cobra.Command, args []string) {
 			log.Debug("Running run command")
 			fmt.Println("[TODO] This command would run a job with the command: " + args[0])
-			// TODO: This would implement the functionality from commands/run.py
 			// - Validate user credentials
 			//
-			// - Find an available cluster or create a new one
+			// - If force-create is passed, then create a new cluster
+			// - If force-create not passed, then find an available cluster (using cluster.go/listCmd)
 			//
-			// - Create a job on the cluster; the current request schema for that is as follows:
+			// - Create and send ZIP file exactly as in cluster.go/createCmd of the workdir, need to refactor
+			//   the ZIP file creation into some utils/... library to avoid rewriting it all again
+			//
+			// - Create a job using API call to ACP_SERVER; the current request schema for that is as follows:
 			//   {
 			//     "cluster_id": "239",
 			//     "cloud": "aws",
 			//     "region": "us-west-2",
 			//     "instance_type": "p3.2xlarge",
 			//     "run_command": "python train.py",
-			//     "work_dir": "/workdir",
+			//     "zip_file": "binary file content",
 			//     "aws_access_key_id": "AKIAXXXXXXXXXX",
 			//     "aws_secret_access_key": "XXXXXXXXXXXXXXXX",
 			//     "aws_session_token": "XXXXXXXXXXXXXXXX",
@@ -39,9 +42,13 @@ func NewRunCmd() *cobra.Command {
 			//     "bucket_name": "my-bucket"
 			//   }
 			//
-			// - Execute the job and monitor its progress
-			//
-			// - Update job status on completion
+			// - Stream the response from ACP
+
+			// API endpoint to create clusters
+			acpURL := os.Getenv("ACP_URL")
+			if acpURL == "" {
+				acpURL = "https://acp.adviser.sh"
+			}
 		},
 	}
 
