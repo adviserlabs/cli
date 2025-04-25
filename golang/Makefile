@@ -99,6 +99,8 @@ lint:
 fmt:
 	@echo "Formatting..."
 	go fmt ./...
+	@echo "Removing errant whitespace..."
+	@find . -name '*.go' -exec sed -i 's/[ \t]*$//' {} \;
 
 # Run all tasks
 .PHONY: all
