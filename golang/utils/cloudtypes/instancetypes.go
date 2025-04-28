@@ -30,6 +30,7 @@ type InstanceType struct {
 }
 
 // GetCloudInstanceTypes returns the static mapping of cloud instance types
+// if Default: true, then it will say "recommended" during cluster/run creation
 func GetCloudInstanceTypes() CloudInstanceTypes {
 	return CloudInstanceTypes{
 		AWS: InstanceTypesByCategory{
