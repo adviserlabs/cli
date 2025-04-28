@@ -1,17 +1,16 @@
 package cmd
 
 import (
-	"archive/zip"
 	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
-	"io/fs"
 	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/olekukonko/tablewriter"
@@ -20,6 +19,7 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
 type AWSCredentials struct {
@@ -33,77 +33,6 @@ type DeleteClusterRequest struct {
 	ClusterName    string         `json:"cluster_name"`
 	AWSCredentials AWSCredentials `json:"aws_credentials"`
 	Cloud          string         `json:"cloud"`
-}
-
-// createZipFile creates a zip archive at zipPath containing all files from rootPath
-func createZipFile(zipPath, rootPath string) error {
-	// Create a new zip file
-	zipFile, err := os.Create(zipPath)
-	if err != nil {
-		return fmt.Errorf("failed to create zip file: %w", err)
-	}
-	defer zipFile.Close()
-
-	// Create a new zip writer
-	zipWriter := zip.NewWriter(zipFile)
-	defer zipWriter.Close()
-
-	// Walk through the rootPath directory
-	err = filepath.Walk(rootPath, func(path string, info fs.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-
-		// Skip directories, we'll create them implicitly when adding files
-		if info.IsDir() {
-			return nil
-		}
-
-		// Create a relative path for the file in the zip archive
-		// This makes sure the zip structure mirrors the directory structure
-		relPath, err := filepath.Rel(rootPath, path)
-		if err != nil {
-			return fmt.Errorf("failed to get relative path: %w", err)
-		}
-
-		// Normalize path separators to forward slashes for the zip
-		relPath = filepath.ToSlash(relPath)
-
-		// Create a zip file header
-		header, err := zip.FileInfoHeader(info)
-		if err != nil {
-			return fmt.Errorf("failed to create header for %s: %w", path, err)
-		}
-		header.Name = relPath
-		header.Method = zip.Deflate // Use compression
-
-		// Create a writer for this file within the zip
-		writer, err := zipWriter.CreateHeader(header)
-		if err != nil {
-			return fmt.Errorf("failed to create zip entry for %s: %w", path, err)
-		}
-
-		// Open the source file for reading
-		srcFile, err := os.Open(path)
-		if err != nil {
-			return fmt.Errorf("failed to open file %s: %w", path, err)
-		}
-		defer srcFile.Close()
-
-		// Copy the source file contents to the zip entry
-		_, err = io.Copy(writer, srcFile)
-		if err != nil {
-			return fmt.Errorf("failed to write %s to zip: %w", path, err)
-		}
-
-		return nil
-	})
-
-	if err != nil {
-		return fmt.Errorf("error walking directory: %w", err)
-	}
-
-	return nil
 }
 
 func NewClusterCmd() *cobra.Command {
@@ -271,7 +200,7 @@ func NewClusterCmd() *cobra.Command {
 			// Create zip file in CWD for upload to ACP
 			zipPath := "Adviser-Cloudproxy-User-Workdir.zip"
 			workDir = clusterCreateInfo["workDir"]
-			if err := createZipFile(zipPath, workDir); err != nil {
+			if err := ziputil.CreateZipFile(zipPath, workDir); err != nil {
 				log.Error(fmt.Sprintf("Failed to create zipFile=%v for workDir=%v: %v", zipPath, workDir, err))
 				os.Remove(zipPath)
 				return
@@ -371,6 +300,19 @@ func NewClusterCmd() *cobra.Command {
 			if err != nil {
 				log.Error(fmt.Sprintf("Error getting cluster ID: %v", err))
 				return
+			}
+
+			if clusterID != "" {
+				// Strip non-numeric characters from before the end of the string
+				clusterID = regexp.MustCompile(`[0-9]+$`).FindStringSubmatch(clusterID)[0]
+
+				// Check if the resulting string is numeric
+				if !regexp.MustCompile(`^[0-9]+$`).MatchString(clusterID) {
+					log.Error(fmt.Sprintf("Invalid cluster ID: %s", clusterID))
+					return
+				}
+
+				log.Debug(fmt.Sprintf("Using ClusterID=%s", clusterID))
 			}
 
 			// Delete cluster using ACP
