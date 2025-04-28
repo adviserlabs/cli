@@ -1,10 +1,14 @@
 package cmd
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
 	"os"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -33,18 +37,13 @@ func NewRunCmd() *cobra.Command {
 			log.Debug("Running cluster create command")
 
 			// Validate user credentials
-			isValid, errMsg := credentials.ValidateCredentials()
-			if !isValid {
-				log.Error("Please log in to create clusters: " + errMsg)
-				return
-			}
 
 			// Load credentials
-			// creds, err := credentials.LoadCredentials()
-			// if err != nil {
-			// 	log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
-			// 	return
-			// }
+			creds, err := credentials.LoadCredentials()
+			if err != nil {
+				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
+				return
+			}
 
 			// API endpoint to create clusters
 			acpURL := os.Getenv("ACP_URL")
@@ -58,13 +57,13 @@ func NewRunCmd() *cobra.Command {
 			}
 
 			// Get values from flags if provided
-			setup, _ := cmd.Flags().GetString("setup")
+			// setup, _ := cmd.Flags().GetString("setup")
 			runCommand := args[0]
-			workDir, _ := cmd.Flags().GetString("workdir")
-			mount, _ := cmd.Flags().GetString("mount")
-			cloud, _ := cmd.Flags().GetString("cloud")
-			instanceType, _ := cmd.Flags().GetString("instance-type")
-			region, _ := cmd.Flags().GetString("region")
+			// workDir, _ := cmd.Flags().GetString("workdir")
+			// mount, _ := cmd.Flags().GetString("mount")
+			// cloud, _ := cmd.Flags().GetString("cloud")
+			// instanceType, _ := cmd.Flags().GetString("instance-type")
+			// region, _ := cmd.Flags().GetString("region")
 			cluster, _ := cmd.Flags().GetString("cluster")
 			// clean, _ := cmd.Flags().GetBool("clean")
 			// forceCreate, _ := cmd.Flags().GetBool("force-create")
@@ -72,63 +71,67 @@ func NewRunCmd() *cobra.Command {
 			// Only prompt for values that weren't provided as flags
 			fields := []utils.Field{}
 
-			if setup == "" {
-				fields = append(fields, utils.Field{
-					Key:     "setup",
-					Prompt:  "Enter the setup command in your cluster: ",
-					Default: "pip install -r requirements.txt",
-				})
-			}
+			// if setup == "" {
+			// 	fields = append(fields, utils.Field{
+			// 		Key:     "setup",
+			// 		Prompt:  "Enter the setup command in your cluster: ",
+			// 		Default: "pip install -r requirements.txt",
+			// 	})
+			// }
 
-			if workDir == "" {
-				fields = append(fields, utils.Field{
-					Key:     "workdir",
-					Prompt:  "Enter the working directory of your project: ",
-					Default: ".",
-				})
-			}
+			// if workDir == "" {
+			// 	fields = append(fields, utils.Field{
+			// 		Key:     "workdir",
+			// 		Prompt:  "Enter the working directory of your project: ",
+			// 		Default: ".",
+			// 	})
+			// }
 
-			if mount == "" {
-				fields = append(fields, utils.Field{
-					Key:     "mount",
-					Prompt:  "Enter the directory to mount for output of your job (This is where the output like images and data of your job will be stored): ",
-					Default: "output/",
-				})
-			}
+			// if mount == "" {
+			// 	fields = append(fields, utils.Field{
+			// 		Key:     "mount",
+			// 		Prompt:  "Enter the directory to mount for output of your job (This is where the output like images and data of your job will be stored): ",
+			// 		Default: "output/",
+			// 	})
+			// }
 
-			if cloud == "" {
-				fields = append(fields, utils.Field{
-					Key:    "cloud",
-					Prompt: "Enter the cloud provider:",
-					Validator: func(input string) bool {
-						input = strings.ToLower(input)
-						return input == "aws" || input == "azure" || input == "gcp"
-					},
-					Default:     "aws",
-					ErrorPrompt: "Please choose between aws, azure, and gcp.",
-				})
-			}
+			// if cloud == "" {
+			// 	fields = append(fields, utils.Field{
+			// 		Key:    "cloud",
+			// 		Prompt: "Enter the cloud provider:",
+			// 		Validator: func(input string) bool {
+			// 			input = strings.ToLower(input)
+			// 			return input == "aws" || input == "azure" || input == "gcp"
+			// 		},
+			// 		Default:     "aws",
+			// 		ErrorPrompt: "Please choose between aws, azure, and gcp.",
+			// 	})
+			// }
 
-			if instanceType == "" {
-				fields = append(fields, utils.Field{
-					Key:     "instance-type",
-					Prompt:  "Enter the instance type to use: ",
-					Default: "t2.medium",
-				})
-			}
+			// if instanceType == "" {
+			// 	fields = append(fields, utils.Field{
+			// 		Key:     "instance-type",
+			// 		Prompt:  "Enter the instance type to use: ",
+			// 		Default: "t2.medium",
+			// 	})
+			// }
 
-			if region == "" {
-				fields = append(fields, utils.Field{
-					Key:     "region",
-					Prompt:  "Enter the region to use: ",
-					Default: "us-east-1",
-				})
-			}
+			// if region == "" {
+			// 	fields = append(fields, utils.Field{
+			// 		Key:     "region",
+			// 		Prompt:  "Enter the region to use: ",
+			// 		Default: "us-east-1",
+			// 	})
+			// }
 
 			if cluster == "" {
 				fields = append(fields, utils.Field{
-					Key:    "cluster",
+					Key:    "cluster_id",
 					Prompt: "Enter the cluster ID to use: ",
+					Validator: func(input string) bool {
+						return len(input) > 0
+					},
+					ErrorPrompt: "Cluster ID is required",
 				})
 			}
 
@@ -137,30 +140,27 @@ func NewRunCmd() *cobra.Command {
 				jobCreateInfo = utils.CollectInputFields(fields)
 			}
 
-			if setup != "" {
-				jobCreateInfo["setup"] = setup
-			}
+			// if setup != "" {
+			// 	jobCreateInfo["setup"] = setup
+			// }
 			if runCommand != "" {
 				jobCreateInfo["run"] = runCommand
 			}
-			if workDir != "" {
-				jobCreateInfo["workDir"] = workDir
-			}
-			if mount != "" {
-				jobCreateInfo["mount"] = mount
-			}
-			if cloud != "" {
-				jobCreateInfo["cloud"] = cloud
-			}
-			if region != "" {
-				jobCreateInfo["region"] = region
-			}
-			if instanceType != "" {
-				jobCreateInfo["instanceType"] = instanceType
-			}
-			if cluster != "" {
-				jobCreateInfo["cluster"] = cluster
-			}
+			// if workDir != "" {
+			// 	jobCreateInfo["workDir"] = workDir
+			// }
+			// if mount != "" {
+			// 	jobCreateInfo["mount"] = mount
+			// }
+			// if cloud != "" {
+			// 	jobCreateInfo["cloud"] = cloud
+			// }
+			// if region != "" {
+			// 	jobCreateInfo["region"] = region
+			// }
+			// if instanceType != "" {
+			// 	jobCreateInfo["instanceType"] = instanceType
+			// }
 
 			jobCreateInfoJSON, err := json.MarshalIndent(jobCreateInfo, "", "  ")
 			if err != nil {
@@ -169,12 +169,58 @@ func NewRunCmd() *cobra.Command {
 			}
 			log.Debug(string(jobCreateInfoJSON))
 
+			var jobCreationRequestBody bytes.Buffer
+			writer := multipart.NewWriter(&jobCreationRequestBody)
+			for key, value := range jobCreateInfo {
+				if err := writer.WriteField(key, value); err != nil {
+					log.Error(fmt.Sprintf("Error writing field %s: %v", key, err))
+					return
+				}
+			}
+
+			// Create request
+			req, err := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/job/run/", acpURL), &jobCreationRequestBody)
+			if err != nil {
+				log.Error(fmt.Sprintf("Error creating request: %v", err))
+				return
+			}
+			req.Header.Set("Content-Type", writer.FormDataContentType())
+			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+			client := &http.Client{}
+			resp, err := client.Do(req)
+			if err != nil {
+				log.Error(fmt.Sprintf("Error sending request: %v", err))
+				return
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				body, _ := io.ReadAll(resp.Body)
+				fmt.Printf("Non-OK response: %s\n%s\n", resp.Status, string(body))
+				return
+			}
+
+			// Stream response line by line
+			fmt.Println("Streaming response:")
+			reader := bufio.NewReader(resp.Body)
+			for {
+				line, err := reader.ReadString('\n')
+				if err != nil {
+					if err == io.EOF {
+						break
+					}
+					log.Error("Cluster Creation Failed! Contact Adviser Support.")
+					log.Error(fmt.Sprintf("Failure Detail: %v\n", err))
+					break
+				}
+
+				fmt.Print(line)
+			}
+
 		},
 	}
 
 	// Add flags
 	runCmd.Flags().String("setup", "", "Setup command to run on the cluster before the main command")
-	runCmd.Flags().String("run", "", "Command to run on the cluster")
 	runCmd.Flags().String("workdir", "", "Working directory for the task")
 	runCmd.Flags().String("mount", "", "Directory to mount for output of your job")
 	runCmd.Flags().String("cloud", "", "Cloud provider (AWS, GCP, Azure)")
