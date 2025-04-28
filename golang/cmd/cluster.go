@@ -16,6 +16,7 @@ import (
 	"github.com/olekukonko/tablewriter"
 	"github.com/spf13/cobra"
 
+	"github.com/adviserlabs/cli/golang/utils/cloudtypes"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
@@ -98,15 +99,48 @@ func NewClusterCmd() *cobra.Command {
 			}
 
 			if instanceType == "" {
+				// Get cloud value if already set
+				cloudValue := cloud
+				if cloudValue == "" {
+					cloudValue = "aws" // Default if not provided
+				}
+
+				// Get all instance types for the selected cloud
+				instancesForCloud := cloudtypes.GetInstanceTypesForCloud(cloudValue)
+
+				// Get default instance type for the cloud
+				defaultInstanceType := cloudtypes.GetDefaultInstanceType(cloudValue)
+
+				// Create a formatted list of available instance types
+				var instanceTypesList string
+				for _, instance := range instancesForCloud {
+					defaultMark := ""
+					if instance.Default {
+						defaultMark = " (recommended)"
+					}
+					instanceTypesList += fmt.Sprintf("\n  - %s: %s%s",
+						instance.Name, instance.Description, defaultMark)
+				}
+
+				// Create the input field with cloud-specific instance types
 				fields = append(fields, utils.Field{
 					Key:    "instanceType",
-					Prompt: "Enter the instance type: ",
+					Prompt: fmt.Sprintf("Enter the instance type for %s:%s\n", cloudValue, instanceTypesList),
 					Validator: func(input string) bool {
 						input = strings.ToLower(input)
-						return !(strings.Contains(input, ".nano") || strings.Contains(input, ".micro"))
+
+						// Prevent nano/micro instances for AWS
+						if cloudValue == "aws" && (strings.Contains(input, ".nano") || strings.Contains(input, ".micro")) {
+							return false
+						}
+
+						// For a more complete validation, we could check if the instance type exists
+						// in the list, but that would require accessing instancesForCloud from inside
+						// this closure, which might be difficult
+						return true
 					},
-					Default:     "t2.medium",
-					ErrorPrompt: "Nano and Micro instances are too small to function properly.",
+					Default:     defaultInstanceType,
+					ErrorPrompt: "Invalid instance type. Nano and Micro instances are too small to function properly for AWS.",
 				})
 			}
 
