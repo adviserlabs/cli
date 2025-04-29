@@ -15,6 +15,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/adviserlabs/cli/golang/utils/cloudtypes"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/dirutil"
 	"github.com/adviserlabs/cli/golang/utils/logger"
@@ -373,11 +374,7 @@ func NewRunCmd() *cobra.Command {
 
 			// Set default instance type if not specified
 			if instanceType == "" {
-				if cloud == "aws" {
-					instanceType = "t2.medium"
-				} else if cloud == "azure" {
-					instanceType = "Standard_D2s_v3"
-				}
+				instanceType = cloudtypes.GetDefaultInstanceType(cloud)
 			}
 
 			// Create zip file in CWD for upload to ACP
@@ -609,111 +606,4 @@ func NewRunCmd() *cobra.Command {
 	runCmd.Flags().BoolP("force-create", "f", false, "If existing clusters are all already in-use, create a new cluster")
 
 	return runCmd
-}
-
-// Helper function to create a new cluster
-func createNewCluster(cloud, workDir, setup, instanceType string, creds map[string]string, acpURL string, log logger.Logger) error {
-	// Create cluster request
-	var acpRequestBody bytes.Buffer
-	writer := multipart.NewWriter(&acpRequestBody)
-
-	// Default region based on cloud provider
-	region := "us-west-2"
-	if cloud == "azure" {
-		region = "eastus"
-	}
-
-	// Default instance type based on cloud provider
-	if instanceType == "" {
-		if cloud == "aws" {
-			instanceType = "t2.medium"
-		} else if cloud == "azure" {
-			instanceType = "Standard_D2s_v3"
-		}
-	}
-
-	// Add form fields
-	acpRequestFields := map[string]string{
-		"cloud":         cloud,
-		"region":        region,
-		"instance_type": instanceType,
-		"work_dir":      workDir,
-		"setup":         setup,
-	}
-
-	for key, value := range acpRequestFields {
-		if err := writer.WriteField(key, value); err != nil {
-			return fmt.Errorf("error writing field %s: %v", key, err)
-		}
-	}
-
-	// Create zip file in CWD for upload to ACP
-	zipPath := "Adviser-Cloudproxy-User-Workdir.zip"
-	if err := ziputil.CreateZipFile(zipPath, workDir); err != nil {
-		os.Remove(zipPath)
-		return fmt.Errorf("failed to create zipFile=%v for workDir=%v: %v", zipPath, workDir, err)
-	}
-
-	// Add zip file
-	zipFile, err := os.Open(zipPath)
-	if err != nil {
-		os.Remove(zipPath)
-		return fmt.Errorf("error opening zip file: %v", err)
-	}
-	defer zipFile.Close()
-	part, err := writer.CreateFormFile("zip_file", zipPath)
-	if err != nil {
-		os.Remove(zipPath)
-		return fmt.Errorf("error creating form file: %v", err)
-	}
-	_, err = io.Copy(part, zipFile)
-	if err != nil {
-		os.Remove(zipPath)
-		return fmt.Errorf("error copying zip file: %v", err)
-	}
-	writer.Close()
-
-	// Create request
-	req, err := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/cluster/create/", acpURL), &acpRequestBody)
-	if err != nil {
-		os.Remove(zipPath)
-		return fmt.Errorf("error creating request: %v", err)
-	}
-
-	req.Header.Set("Content-Type", writer.FormDataContentType())
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
-
-	client := &http.Client{}
-	resp, err := client.Do(req)
-	if err != nil {
-		os.Remove(zipPath)
-		return fmt.Errorf("error sending request: %v", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		os.Remove(zipPath)
-		return fmt.Errorf("non-OK response: %s\n%s", resp.Status, string(body))
-	}
-
-	// Delete the created zip file
-	os.Remove(zipPath)
-
-	// Stream response line by line
-	fmt.Println("Creating cluster:")
-	reader := bufio.NewReader(resp.Body)
-	for {
-		line, err := reader.ReadString('\n')
-		if err != nil {
-			if err == io.EOF {
-				break
-			}
-			return fmt.Errorf("cluster creation failed: %v", err)
-		}
-
-		fmt.Print(line)
-	}
-
-	return nil
 }
