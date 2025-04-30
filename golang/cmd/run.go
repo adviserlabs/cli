@@ -285,33 +285,9 @@ func NewRunCmd() *cobra.Command {
 				}
 			}
 
-			// TODO: migrate this to ACP, mark the cluster as INUSE
+			// Get cluster ID
 			clusterId := fmt.Sprintf("%v", clusterInfo["id"])
 			log.Info(fmt.Sprintf("Using ClusterID=%s to schedule our job.", clusterId))
-			reqBody := bytes.NewBuffer([]byte(`{"status":"INUSE"}`))
-			statusReq, err := http.NewRequest("PATCH",
-				fmt.Sprintf("%s/api/v1/clusters/%s/status", backendURL, clusterId),
-				reqBody)
-			if err != nil {
-				log.Error(fmt.Sprintf("Failed to create request: %v", err))
-				return
-			}
-
-			statusReq.Header.Add("Authorization", "Bearer "+creds["accessToken"])
-			statusReq.Header.Add("Content-Type", "application/json")
-
-			client := &http.Client{}
-			statusResp, err := client.Do(statusReq)
-			if err != nil {
-				log.Error(fmt.Sprintf("Failed to mark cluster %s as INUSE: %v", clusterId, err))
-				return
-			}
-			defer statusResp.Body.Close()
-
-			if statusResp.StatusCode != http.StatusOK {
-				log.Error(fmt.Sprintf("Failed to mark cluster with id %s as INUSE", clusterId))
-				return
-			}
 
 			// Combine args into a single run command
 			runCommand := strings.Join(args, " ")
@@ -343,6 +319,7 @@ func NewRunCmd() *cobra.Command {
 			jobReq.Header.Add("Authorization", "Bearer "+creds["accessToken"])
 			jobReq.Header.Add("Content-Type", "application/json")
 
+			client := &http.Client{}
 			jobResp, err := client.Do(jobReq)
 			if err != nil {
 				log.Error(fmt.Sprintf("Failed to create job: %v", err))
@@ -524,44 +501,6 @@ func NewRunCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Failed to save new refresh token: %v", err))
 				return
 			}
-
-			// Update job status to COMPLETED
-			updateJobReq, err := http.NewRequest("PATCH",
-				fmt.Sprintf("%s/api/v1/jobs/%s/status", backendURL, jobId),
-				bytes.NewBuffer([]byte(`{"status":"COMPLETED"}`)))
-			if err != nil {
-				log.Error(fmt.Sprintf("Failed to create update job request: %v", err))
-				return
-			}
-
-			updateJobReq.Header.Add("Authorization", fmt.Sprintf("Bearer %s", newCreds["accessToken"].(string)))
-			updateJobReq.Header.Add("Content-Type", "application/json")
-
-			updateJobResp, err := client.Do(updateJobReq)
-			if err != nil {
-				log.Error(fmt.Sprintf("Failed to update job status: %v", err))
-				return
-			}
-			defer updateJobResp.Body.Close()
-
-			// Update cluster status to READY
-			updateClusterReq, err := http.NewRequest("PATCH",
-				fmt.Sprintf("%s/api/v1/clusters/%s/status", backendURL, clusterId),
-				bytes.NewBuffer([]byte(`{"status":"READY"}`)))
-			if err != nil {
-				log.Error(fmt.Sprintf("Failed to create update cluster request: %v", err))
-				return
-			}
-
-			updateClusterReq.Header.Add("Authorization", fmt.Sprintf("Bearer %s", newCreds["accessToken"].(string)))
-			updateClusterReq.Header.Add("Content-Type", "application/json")
-
-			updateClusterResp, err := client.Do(updateClusterReq)
-			if err != nil {
-				log.Error(fmt.Sprintf("Failed to update cluster status: %v", err))
-				return
-			}
-			defer updateClusterResp.Body.Close()
 
 			// Clean up cluster if requested
 			if clean {
