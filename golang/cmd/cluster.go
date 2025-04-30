@@ -321,7 +321,7 @@ func NewClusterCmd() *cobra.Command {
 			os.Remove(zipPath)
 
 			// Stream response line by line
-			fmt.Println("Streaming response:")
+			log.Info("Streaming response:")
 			reader := bufio.NewReader(resp.Body)
 			for {
 				line, err := reader.ReadString('\n')

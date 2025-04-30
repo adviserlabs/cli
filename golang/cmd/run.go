@@ -218,7 +218,7 @@ func NewRunCmd() *cobra.Command {
 			os.Remove(zipPath)
 
 			// Stream response line by line
-			fmt.Println("Streaming job output:")
+			log.Info("Streaming job output:")
 			reader := bufio.NewReader(runResp.Body)
 			for {
 				line, err := reader.ReadString('\n')
