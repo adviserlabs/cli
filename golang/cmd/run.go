@@ -80,7 +80,7 @@ func NewRunCmd() *cobra.Command {
 
 			// Unlike cluster create, setup should only happen if explicitly requested
 			if setup == "" {
-				setup = "echo 'No Setup on This Cluster'"
+				setup = "echo 'NoSetupAtRun'"
 			}
 
 			// Check if mount directory exists in workdir and is empty
@@ -96,7 +96,7 @@ func NewRunCmd() *cobra.Command {
 			// Check if the mount directory is empty
 			isEmpty, err := dirutil.IsDirEmpty(filepath.Join(workDir, mountDir))
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to read mount directory: %v", err))
+				log.Error(fmt.Sprintf("Failed to read mount directory locally: %v", err))
 				return
 			}
 			if !isEmpty {
@@ -104,11 +104,6 @@ func NewRunCmd() *cobra.Command {
 				return
 			}
 
-			// Set API URLs TODO: should only need ACP after logic migrated there
-			backendURL := os.Getenv("BACKEND_URL")
-			if backendURL == "" {
-				backendURL = "https://api.adviser.sh"
-			}
 			acpURL := os.Getenv("ACP_URL")
 			if acpURL == "" {
 				acpURL = "https://acp.adviser.sh"
@@ -167,7 +162,7 @@ func NewRunCmd() *cobra.Command {
 			} else {
 				acpRequestFields = map[string]string{
 					"cluster_id": cluster,
-					// TODO: really? pretty sure we need/want workdir during RUN as well
+					// TODO: we need/want workdir during RUN as well, we might run one thing at cluster create, then another later on.
 					// Commented out because work dir is assumed to be specified when creating cluster
 					// "work_dir":     workDir,
 					"setup":        setup,

@@ -168,7 +168,7 @@ func NewClusterCmd() *cobra.Command {
 					workDirValue = "." // Default if not provided
 				}
 
-				defaultSetup := "echo NoSetup"
+				defaultSetup := "echo 'NoSetupAtClusterCreate'"
 				
 				// Check for Python
 				_, reqTxtErr := os.Stat(filepath.Join(workDirValue, "requirements.txt"))
