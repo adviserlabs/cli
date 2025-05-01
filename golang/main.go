@@ -16,7 +16,7 @@ func main() {
 	// before logger is set up, so cannot log error if failure
 	err := godotenv.Load()
 	if err != nil {
-		fmt.Printf("WARNING: Could not load Environment from .env file, Getenv() calls may fail to pull in full configuration.\n")
+		fmt.Printf("Environment variables in .env file add extra configuration options.\n")
 	}
 
 	log := logger.GetLogger()

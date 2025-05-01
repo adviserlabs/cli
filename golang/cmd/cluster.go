@@ -162,10 +162,29 @@ func NewClusterCmd() *cobra.Command {
 			}
 
 			if setup == "" {
+				// Check if working directory contains requirements.txt and run command contains python
+				workDirValue := workDir
+				if workDirValue == "" {
+					workDirValue = "." // Default if not provided
+				}
+
+				defaultSetup := "echo NoSetup"
+				_, reqTxtErr := os.Stat(filepath.Join(workDirValue, "requirements.txt"))
+				isPythonCommand := false
+
+				if len(args) > 0 {
+					commandString := strings.Join(args, " ")
+					isPythonCommand = strings.Contains(commandString, "python") || strings.Contains(commandString, ".py")
+				}
+
+				if reqTxtErr == nil && isPythonCommand {
+					defaultSetup = "pip install -r requirements.txt"
+				}
+
 				fields = append(fields, utils.Field{
 					Key:     "setup",
 					Prompt:  "Enter the setup command in your cluster: ",
-					Default: "pip install -r requirements.txt",
+					Default: defaultSetup,
 				})
 			}
 
