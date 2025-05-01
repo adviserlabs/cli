@@ -47,6 +47,11 @@ func NewRunCmd() *cobra.Command {
 			clean, _ := cmd.Flags().GetBool("clean")
 			cluster, _ := cmd.Flags().GetString("cluster")
 
+			if !forceCreate && cluster == "" {
+				log.Error("Please specify a cluster ID using the --cluster flag or use --force-create to create a new cluster.")
+				return
+			}
+
 			if cluster != "" {
 				// Strip non-numeric characters from before the end of the string
 				cluster = regexp.MustCompile(`[0-9]+$`).FindStringSubmatch(cluster)[0]
@@ -145,16 +150,31 @@ func NewRunCmd() *cobra.Command {
 				region = "eastus"
 			}
 
-			acpRequestFields := map[string]string{
-				"cloud":         cloud,
-				"region":        region,
-				"instance_type": instanceType,
-				"work_dir":      workDir,
-				"setup":         setup,
-				"run":           runCommand,
-				"mount":         mountDir,
-				"clean":         fmt.Sprintf("%v", clean),
-				"force_create":  fmt.Sprintf("%v", forceCreate),
+			var acpRequestFields map[string]string
+
+			if forceCreate {
+				acpRequestFields = map[string]string{
+					"cloud":         cloud,
+					"region":        region,
+					"instance_type": instanceType,
+					"work_dir":      workDir,
+					"setup":         setup,
+					"run":           runCommand,
+					"mount":         mountDir,
+					"clean":         fmt.Sprintf("%v", clean),
+					"force_create":  fmt.Sprintf("%v", forceCreate),
+				}
+			} else {
+				acpRequestFields = map[string]string{
+					"cluster_id": cluster,
+					// Commented out because work dir is assumed to be specified when creating cluster
+					// "work_dir":     workDir,
+					"setup":        setup,
+					"run":          runCommand,
+					"mount":        mountDir,
+					"clean":        "false", // Putting a false here since Skypilot doesn't allow cleanup during run
+					"force_create": fmt.Sprintf("%v", forceCreate),
+				}
 			}
 
 			for key, value := range acpRequestFields {
