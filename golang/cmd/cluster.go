@@ -169,21 +169,29 @@ func NewClusterCmd() *cobra.Command {
 				}
 
 				defaultSetup := "echo NoSetup"
+				
+				// Check for Python
 				_, reqTxtErr := os.Stat(filepath.Join(workDirValue, "requirements.txt"))
-				isPythonCommand := false
+				// Check for Rust
+				_, cargoTomlErr := os.Stat(filepath.Join(workDirValue, "Cargo.toml"))
+				// Check for Ruby
+				_, gemfileErr := os.Stat(filepath.Join(workDirValue, "Gemfile"))
+				// Check for Golang
+				_, goModErr := os.Stat(filepath.Join(workDirValue, "go.mod"))
 
-				if len(args) > 0 {
-					commandString := strings.Join(args, " ")
-					isPythonCommand = strings.Contains(commandString, "python") || strings.Contains(commandString, ".py")
-				}
-
-				if reqTxtErr == nil && isPythonCommand {
+				if reqTxtErr == nil {
 					defaultSetup = "pip install -r requirements.txt"
+				} else if cargoTomlErr == nil {
+					defaultSetup = "cargo build"
+				} else if gemfileErr == nil {
+					defaultSetup = "bundle install"
+				} else if goModErr == nil {
+					defaultSetup = "go mod download"
 				}
 
 				fields = append(fields, utils.Field{
 					Key:     "setup",
-					Prompt:  "Enter the setup command in your cluster: ",
+					Prompt:  "Setup command for new cluster: ",
 					Default: defaultSetup,
 				})
 			}

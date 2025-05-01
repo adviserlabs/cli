@@ -167,6 +167,7 @@ func NewRunCmd() *cobra.Command {
 			} else {
 				acpRequestFields = map[string]string{
 					"cluster_id": cluster,
+					// TODO: really? pretty sure we need/want workdir during RUN as well
 					// Commented out because work dir is assumed to be specified when creating cluster
 					// "work_dir":     workDir,
 					"setup":        setup,
