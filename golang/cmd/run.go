@@ -42,7 +42,7 @@ func NewRunCmd() *cobra.Command {
 			workDir, _ := cmd.Flags().GetString("workdir")
 			mountDir, _ := cmd.Flags().GetString("mount")
 			cloud, _ := cmd.Flags().GetString("cloud")
-			instanceType, _ := cmd.Flags().GetString("instance_type")
+			instanceType, _ := cmd.Flags().GetString("instance-type")
 			forceCreate, _ := cmd.Flags().GetBool("force-create")
 			clean, _ := cmd.Flags().GetBool("clean")
 			cluster, _ := cmd.Flags().GetString("cluster")
@@ -66,7 +66,7 @@ func NewRunCmd() *cobra.Command {
 			}
 
 			// Set defaults
-			if workDir == "" {
+			if forceCreate && workDir == "" {
 				workDir = "."
 			}
 			if mountDir == "" {
@@ -84,7 +84,7 @@ func NewRunCmd() *cobra.Command {
 			}
 
 			// Check if mount directory exists in workdir and is empty
-			if !dirutil.IsValidDirectory(workDir, mountDir) {
+			if mountDir != "" && !dirutil.IsValidDirectory(workDir, mountDir) {
 				// Create a new directory in workdir named mount
 				err = os.MkdirAll(filepath.Join(workDir, mountDir), os.ModePerm)
 				if err != nil {
@@ -161,10 +161,8 @@ func NewRunCmd() *cobra.Command {
 				}
 			} else {
 				acpRequestFields = map[string]string{
-					"cluster_id": cluster,
-					// TODO: we need/want workdir during RUN as well, we might run one thing at cluster create, then another later on.
-					// Commented out because work dir is assumed to be specified when creating cluster
-					// "work_dir":     workDir,
+					"cluster_id":   cluster,
+					"work_dir":     workDir,
 					"setup":        setup,
 					"run":          runCommand,
 					"mount":        mountDir,
