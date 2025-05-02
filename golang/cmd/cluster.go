@@ -162,10 +162,37 @@ func NewClusterCmd() *cobra.Command {
 			}
 
 			if setup == "" {
+				// Check if working directory contains requirements.txt and run command contains python
+				workDirValue := workDir
+				if workDirValue == "" {
+					workDirValue = "." // Default if not provided
+				}
+
+				defaultSetup := "echo 'NoSetupAtClusterCreate'"
+				
+				// Check for Python
+				_, reqTxtErr := os.Stat(filepath.Join(workDirValue, "requirements.txt"))
+				// Check for Rust
+				_, cargoTomlErr := os.Stat(filepath.Join(workDirValue, "Cargo.toml"))
+				// Check for Ruby
+				_, gemfileErr := os.Stat(filepath.Join(workDirValue, "Gemfile"))
+				// Check for Golang
+				_, goModErr := os.Stat(filepath.Join(workDirValue, "go.mod"))
+
+				if reqTxtErr == nil {
+					defaultSetup = "pip install -r requirements.txt"
+				} else if cargoTomlErr == nil {
+					defaultSetup = "cargo build"
+				} else if gemfileErr == nil {
+					defaultSetup = "bundle install"
+				} else if goModErr == nil {
+					defaultSetup = "go mod download"
+				}
+
 				fields = append(fields, utils.Field{
 					Key:     "setup",
-					Prompt:  "Enter the setup command in your cluster: ",
-					Default: "pip install -r requirements.txt",
+					Prompt:  "Setup command for new cluster: ",
+					Default: defaultSetup,
 				})
 			}
 
