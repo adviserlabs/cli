@@ -118,7 +118,7 @@ func getAccessKey(credentials map[string]string) (bool, error) {
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		log.Debug(fmt.Sprintf("Access key retrieval API call FAILED! Dying. Status: %d, Body: %s", resp.StatusCode, string(body)))
+		log.Debug(fmt.Sprintf("Access key retrieval API call FAILED! You probably need to login again. Detail: %d, Body: %s", resp.StatusCode, string(body)))
 		return false, fmt.Errorf("failed to connect to %s/api/v1/access-key: status=%d",
 			backendURL, resp.StatusCode)
 	}
