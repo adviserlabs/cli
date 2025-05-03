@@ -41,7 +41,7 @@ func main() {
 	if acpUrl == "" {
 		acpUrl = "https://acp.adviser.sh"
 	}
-	log.Debug(fmt.Sprintf("DEBUG MODE - Backend URL=%v, ACP URL=%v\n", backendURL, acpUrl))
+	log.Debug(fmt.Sprintf("DEBUG MODE - Backend URL=%v, ACP URL=%v", backendURL, acpUrl))
 
 	// Add all subcommands
 	rootCmd.AddCommand(cmd.NewClusterCmd())
@@ -51,6 +51,7 @@ func main() {
 	rootCmd.AddCommand(cmd.NewLoginCmd())
 	rootCmd.AddCommand(cmd.NewSignupCmd())
 	rootCmd.AddCommand(cmd.NewBillingCmd())
+	rootCmd.AddCommand(cmd.NewCliCmd())
 
 	// Execute the command
 	if err := rootCmd.Execute(); err != nil {
