@@ -9,7 +9,13 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/logger"
 )
 
-func NewPlatformCmd() *cobra.Command {
+// GetPlatformInfo returns the platform (OS and architecture) the binary is running on
+func GetPlatformInfo() (os string, arch string) {
+	return runtime.GOOS, runtime.GOARCH
+}
+
+// NewCliPlatformCmd creates a platform subcommand for the cli command
+func NewCliPlatformCmd() *cobra.Command {
 	log := logger.GetLogger()
 
 	platformCmd := &cobra.Command{
@@ -17,11 +23,10 @@ func NewPlatformCmd() *cobra.Command {
 		Short: "Platform Adviser compiled for/running on.",
 		Long:  "Shows the platform (eg Mac/ARM64, Windows/AMD64) the binary was compiled for and is running on",
 		Run: func(cmd *cobra.Command, args []string) {
-			log.Debug("Running platform command")
+			log.Debug("Running cli platform command")
 
 			// Get the platform the binary was compiled for
-			compiledOS := runtime.GOOS
-			compiledArch := runtime.GOARCH
+			compiledOS, compiledArch := GetPlatformInfo()
 			
 			fmt.Printf("Compiled for: %s %s\n", compiledOS, compiledArch)
 			
@@ -34,3 +39,4 @@ func NewPlatformCmd() *cobra.Command {
 
 	return platformCmd
 }
+
