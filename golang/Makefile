@@ -24,7 +24,8 @@ help:
 	@echo "  make all      - Clean, format, lint, test, and build"
 
 # Version information
-VERSION_FLAGS=-ldflags "-X $(PACKAGE_PATH)/cmd.BuildTime=$$(date +'%Y-%m-%d+%H:%M') -X $(PACKAGE_PATH)/cmd.GitCommit=$$(git rev-parse --short HEAD)"
+GIT_SHORT="$$(git rev-parse --short HEAD)"
+VERSION_FLAGS=-ldflags "-X $(PACKAGE_PATH)/cmd.BuildTime=$$(date +'%Y-%m-%d+%H:%M') -X $(PACKAGE_PATH)/cmd.GitCommit=$(GIT_SHORT)"
 
 # Build command
 .PHONY: build
@@ -54,15 +55,20 @@ mac:
 	GOOS=darwin GOARCH=arm64 go build $(VERSION_FLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-darwin-arm64 $(SRC_DIR)
 
 # Deploy command
-# the * after file needed for .exe in windows but might fail if >1 file matches in the future
 .PHONY: deploy
 deploy:
 	@echo "Deploying to S3..."
-	@for i in darwin linux windows ; do \
+	@for i in darwin linux ; do \
 		echo " - $$i Builds..."; \
-		aws s3 cp build/adviser-$$i-amd64* s3://adviser-public-bucket/ ; \
-		aws s3 cp build/adviser-$$i-arm64* s3://adviser-public-bucket/ ; \
+		aws s3 cp build/adviser-$$i-amd64 s3://adviser-public-bucket/ ; \
+		aws s3 cp build/adviser-$$i-arm64 s3://adviser-public-bucket/ ; \
+		aws s3 cp s3://adviser-public-bucket/adviser-$$i-amd64 s3://adviser-public-bucket/adviser-$$i-amd64-$(GIT_SHORT) ; \
+		aws s3 cp s3://adviser-public-bucket/adviser-$$i-arm64 s3://adviser-public-bucket/adviser-$$i-arm64-$(GIT_SHORT) ; \
 	done
+	@aws s3 cp build/adviser-windows-amd64.exe s3://adviser-public-bucket/
+	@aws s3 cp build/adviser-windows-arm64.exe s3://adviser-public-bucket/
+	@aws s3 cp s3://adviser-public-bucket/adviser-windows-amd64.exe s3://adviser-public-bucket/adviser-windows-amd64-$(GIT_SHORT).exe
+	@aws s3 cp s3://adviser-public-bucket/adviser-windows-arm64.exe s3://adviser-public-bucket/adviser-windows-arm64-$(GIT_SHORT).exe
 	@echo ""
 	@echo "INFO: URLs For Everything in the Adviser Public Bucket:"
 	@aws s3 ls s3://adviser-public-bucket/ | awk '{print "https://adviser-public-bucket.s3.us-east-2.amazonaws.com/" $$4}'
