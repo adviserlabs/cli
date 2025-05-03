@@ -11,7 +11,7 @@ func NewCliCmd() *cobra.Command {
 	cliCmd := &cobra.Command{
 		Use:   "cli",
 		Short: "CLI-related commands",
-		Long:  "Commands related to the CLI itself, such as platform info and upgrading",
+		Long:  "Commands related to the CLI itself, such as version, platform info, and updating",
 		Run: func(cmd *cobra.Command, args []string) {
 			log.Debug("Running cli command")
 			_ = cmd.Help()
@@ -19,8 +19,8 @@ func NewCliCmd() *cobra.Command {
 	}
 
 	// Add subcommands
-	cliCmd.AddCommand(NewCliPlatformCmd())
-	cliCmd.AddCommand(NewCliUpgradeCmd())
+	cliCmd.AddCommand(NewCliInfoCmd())
+	cliCmd.AddCommand(NewCliUpdateCmd())
 
 	return cliCmd
 }

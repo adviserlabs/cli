@@ -23,6 +23,9 @@ help:
 	@echo "  make install  - Install the application locally"
 	@echo "  make all      - Clean, format, lint, test, and build"
 
+# Version information
+VERSION_FLAGS=-ldflags "-X $(PACKAGE_PATH)/cmd.BuildTime=$$(date +'%Y-%m-%d+%H:%M:%S') -X $(PACKAGE_PATH)/cmd.GitCommit=$$(git rev-parse --short HEAD)"
+
 # Build command
 .PHONY: build
 build: linux win mac
@@ -32,23 +35,23 @@ build: linux win mac
 .PHONY: linux
 linux:
 	@echo "Building Linux (amd64)."
-	GOOS=linux GOARCH=amd64 go build -o $(BUILD_DIR)/$(BINARY_NAME)-linux-amd64 $(SRC_DIR)
+	GOOS=linux GOARCH=amd64 go build $(VERSION_FLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-linux-amd64 $(SRC_DIR)
 	@echo "Building Linux (arm64)."
-	GOOS=linux GOARCH=arm64 go build -o $(BUILD_DIR)/$(BINARY_NAME)-linux-arm64 $(SRC_DIR)
+	GOOS=linux GOARCH=arm64 go build $(VERSION_FLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-linux-arm64 $(SRC_DIR)
 
 .PHONY: win
 win:
 	@echo "Building Windows (amd64)."
-	GOOS=windows GOARCH=amd64 go build -o $(BUILD_DIR)/$(BINARY_NAME)-windows-amd64.exe $(SRC_DIR)
+	GOOS=windows GOARCH=amd64 go build $(VERSION_FLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-windows-amd64.exe $(SRC_DIR)
 	@echo "Building Windows (arm64)."
-	GOOS=windows GOARCH=arm64 go build -o $(BUILD_DIR)/$(BINARY_NAME)-windows-arm64.exe $(SRC_DIR)
+	GOOS=windows GOARCH=arm64 go build $(VERSION_FLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-windows-arm64.exe $(SRC_DIR)
 
 .PHONY: mac
 mac:
 	@echo "Building macOS (amd64)."
-	GOOS=darwin GOARCH=amd64 go build -o $(BUILD_DIR)/$(BINARY_NAME)-darwin-amd64 $(SRC_DIR)
+	GOOS=darwin GOARCH=amd64 go build $(VERSION_FLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-darwin-amd64 $(SRC_DIR)
 	@echo "Building macOS (arm64, Apple Silicon)."
-	GOOS=darwin GOARCH=arm64 go build -o $(BUILD_DIR)/$(BINARY_NAME)-darwin-arm64 $(SRC_DIR)
+	GOOS=darwin GOARCH=arm64 go build $(VERSION_FLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-darwin-arm64 $(SRC_DIR)
 
 # Deploy command
 # the * after file needed for .exe in windows but might fail if >1 file matches in the future

@@ -18,16 +18,16 @@ const (
 	BaseDownloadURL = "https://adviser-public-bucket.s3.us-east-2.amazonaws.com/adviser"
 )
 
-// NewCliUpgradeCmd creates an upgrade subcommand for the cli command
-func NewCliUpgradeCmd() *cobra.Command {
+// NewCliUpdateCmd creates an update subcommand for the cli command
+func NewCliUpdateCmd() *cobra.Command {
 	log := logger.GetLogger()
 
-	upgradeCmd := &cobra.Command{
-		Use:   "upgrade",
-		Short: "Upgrade the CLI to the latest version",
+	updateCmd := &cobra.Command{
+		Use:   "update",
+		Short: "Update the CLI to the latest version",
 		Long:  "Downloads and installs the latest version of the Adviser CLI",
 		Run: func(cmd *cobra.Command, args []string) {
-			log.Debug("Running cli upgrade command")
+			log.Debug("Running cli update command")
 
 			// Get the current platform information
 			goos, arch := GetPlatformInfo()
@@ -137,9 +137,9 @@ func NewCliUpgradeCmd() *cobra.Command {
 				return
 			}
 			
-			fmt.Printf("Successfully upgraded to the latest version!\n")
+			fmt.Printf("Successfully updated to the latest version!\n")
 		},
 	}
 
-	return upgradeCmd
+	return updateCmd
 }
