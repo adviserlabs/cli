@@ -51,6 +51,7 @@ func main() {
 	rootCmd.AddCommand(cmd.NewLoginCmd())
 	rootCmd.AddCommand(cmd.NewSignupCmd())
 	rootCmd.AddCommand(cmd.NewBillingCmd())
+	rootCmd.AddCommand(cmd.NewPlatformCmd())
 
 	// Execute the command
 	if err := rootCmd.Execute(); err != nil {
