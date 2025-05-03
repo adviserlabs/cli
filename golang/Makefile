@@ -24,7 +24,7 @@ help:
 	@echo "  make all      - Clean, format, lint, test, and build"
 
 # Version information
-VERSION_FLAGS=-ldflags "-X $(PACKAGE_PATH)/cmd.BuildTime=$$(date +'%Y-%m-%d+%H:%M:%S') -X $(PACKAGE_PATH)/cmd.GitCommit=$$(git rev-parse --short HEAD)"
+VERSION_FLAGS=-ldflags "-X $(PACKAGE_PATH)/cmd.BuildTime=$$(date +'%Y-%m-%d+%H:%M') -X $(PACKAGE_PATH)/cmd.GitCommit=$$(git rev-parse --short HEAD)"
 
 # Build command
 .PHONY: build

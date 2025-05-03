@@ -2,8 +2,10 @@ package cmd
 
 import (
 	"fmt"
+	"os"
 	"runtime"
 
+	"github.com/olekukonko/tablewriter"
 	"github.com/spf13/cobra"
 
 	"github.com/adviserlabs/cli/golang/utils/logger"
@@ -31,18 +33,31 @@ func NewCliInfoCmd() *cobra.Command {
 		Run: func(cmd *cobra.Command, args []string) {
 			log.Debug("Running cli info command")
 
-			// Get the platform the binary was compiled for
+			table := tablewriter.NewWriter(os.Stdout)
+			table.SetHeader([]string{"Info Type", "Info Value"})
+			table.SetBorder(false)
+
+			// Get the platform (OS/Arch)
 			compiledOS, compiledArch := GetPlatformInfo()
 			
-			fmt.Printf("Compiled for: %s %s\n", compiledOS, compiledArch)
-			
-			// The runtime.GOOS and runtime.GOARCH values also represent
-			// the platform the binary is currently running on,
-			// so no separate detection is needed
-			fmt.Printf("Running on: %s %s\n", compiledOS, compiledArch)
+			table.Append([]string{
+				"Operating System",
+				fmt.Sprintf("%v", compiledOS),
+			})
+			table.Append([]string{
+				"Architecture",
+				fmt.Sprintf("%v", compiledArch),
+			})
+			table.Append([]string{
+				"Build Date",
+				fmt.Sprintf("%v", BuildTime),
+			})
+			table.Append([]string{
+				"Build Version",
+				fmt.Sprintf("%v", GitCommit),
+			})
 
-			// Display version information
-			fmt.Printf("Version: %s (%s)\n", BuildTime, GitCommit)
+			table.Render()
 		},
 	}
 
