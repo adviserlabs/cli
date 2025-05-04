@@ -418,7 +418,7 @@ func NewClusterCmd() *cobra.Command {
 			client := &http.Client{}
 			resp, err := client.Do(req)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error deleting cluster: %v", err))
+				log.Error(fmt.Sprintf("Error getting Access Token. You probably need to login again. Detail: %v", err))
 				return
 			}
 			defer resp.Body.Close()
@@ -426,6 +426,9 @@ func NewClusterCmd() *cobra.Command {
 				body, _ := io.ReadAll(resp.Body)
 				log.Error(fmt.Sprintf("Failed to delete cluster: status=%d, response=%s",
 					resp.StatusCode, string(body)))
+				if resp.StatusCode == 403 {
+					log.Error("You probably need to login again.")
+				}
 				return
 			}
 			log.Info("Cluster deleted successfully")
