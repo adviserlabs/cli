@@ -66,13 +66,15 @@ func NewRunCmd() *cobra.Command {
 			}
 
 			// Set defaults
-			if forceCreate && workDir == "" {
+			if workDir == "" {
 				workDir = "."
 			}
+
 			if mountDir == "" {
 				mountDir = "output"
 				log.Info("Mount directory not specified. Defaulting to 'output'. Please make sure the job output is saved in this directory.")
 			}
+
 			if cloud == "" {
 				cloud = "aws"
 			}
@@ -109,18 +111,8 @@ func NewRunCmd() *cobra.Command {
 				acpURL = "https://acp.adviser.sh"
 			}
 
-			// Determine bucket name prefix
-			// var bucketNamePrefix string
-			// if cloud == "azure" {
-			// 	bucketNamePrefix = fmt.Sprintf("adviser-%s", strings.ToLower(os.Getenv("AZURE_CLIENT_ID")))
-			// } else {
-			// 	bucketNamePrefix = fmt.Sprintf("adviser-%s", strings.ToLower(creds["AWS_ACCESS_KEY_ID"]))
-			// }
-
 			// Combine args into a single run command
 			runCommand := strings.Join(args, " ")
-
-			// bucketName := fmt.Sprintf("%s-c%s-j%s", bucketNamePrefix, clusterId, jobId)
 
 			// Set default instance type if not specified
 			if instanceType == "" {
@@ -133,6 +125,8 @@ func NewRunCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Failed to create zipFile=%v for workDir=%v: %v", zipPath, workDir, err))
 				os.Remove(zipPath)
 				return
+			} else {
+				log.Debug(fmt.Sprintf("Created zipFile=%v for workDir=%v: %v", zipPath, workDir, err))
 			}
 
 			// Prepare job execution request
