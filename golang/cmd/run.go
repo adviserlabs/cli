@@ -66,7 +66,9 @@ func NewRunCmd() *cobra.Command {
 					return
 				}
 
-				log.Debug(fmt.Sprintf("Using ClusterID=%s", cluster))
+				region = "FromAdviserDB"
+
+				log.Debug(fmt.Sprintf("Using ClusterID=%s and Will Collect Region from AdviserDB", cluster))
 			}
 
 			// Set defaults
@@ -130,7 +132,7 @@ func NewRunCmd() *cobra.Command {
 				os.Remove(zipPath)
 				return
 			} else {
-				log.Debug(fmt.Sprintf("Created zipFile=%v for workDir=%v: %v", zipPath, workDir, err))
+				log.Debug(fmt.Sprintf("Created zipFile=%v for workDir=%v", zipPath, workDir))
 			}
 
 			// Prepare job execution request
