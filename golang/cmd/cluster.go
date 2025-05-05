@@ -20,6 +20,7 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/regionutil"
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
@@ -36,20 +37,6 @@ type DeleteClusterRequest struct {
 	Cloud          string         `json:"cloud"`
 }
 
-// getDefaultRegion returns the appropriate default region based on the cloud provider
-func getDefaultRegion(cloud string) string {
-	// Default regions for different cloud providers
-	switch cloud {
-	case "aws":
-		return "us-west-2"
-	case "azure":
-		return "centralus"
-	case "gcp":
-		return "us-central1"
-	default:
-		return "us-west-2" // Default to AWS region if cloud is unknown
-	}
-}
 
 func NewClusterCmd() *cobra.Command {
 	log := logger.GetLogger()
@@ -118,7 +105,7 @@ func NewClusterCmd() *cobra.Command {
 				fields = append(fields, utils.Field{
 					Key:    "region",
 					Prompt: fmt.Sprintf("Enter the region for %s:", cloudValue),
-					Default: getDefaultRegion(cloudValue),
+					Default: regionutil.GetDefaultRegion(cloudValue),
 				})
 			}
 			

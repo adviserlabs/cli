@@ -17,9 +17,12 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/cloudtypes"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/dirutil"
+	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/regionutil"
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
+
 
 func NewRunCmd() *cobra.Command {
 	log := logger.GetLogger()
@@ -42,6 +45,7 @@ func NewRunCmd() *cobra.Command {
 			workDir, _ := cmd.Flags().GetString("workdir")
 			mountDir, _ := cmd.Flags().GetString("mount")
 			cloud, _ := cmd.Flags().GetString("cloud")
+			region, _ := cmd.Flags().GetString("region")
 			instanceType, _ := cmd.Flags().GetString("instance-type")
 			forceCreate, _ := cmd.Flags().GetBool("force-create")
 			clean, _ := cmd.Flags().GetBool("clean")
@@ -134,9 +138,23 @@ func NewRunCmd() *cobra.Command {
 			writer := multipart.NewWriter(&acpRequestBody)
 
 			// Add form fields
-			region := "us-west-2"
-			if cloud == "azure" {
-				region = "eastus"
+			// Use region from flag or prompt if it's not provided
+			if region == "" {
+				// If cloud is set, prompt with appropriate default
+				if cloud != "" {
+					fields := []utils.Field{
+						{
+							Key:     "region",
+							Prompt:  fmt.Sprintf("Enter the region for %s:", cloud),
+							Default: regionutil.GetDefaultRegion(cloud),
+						},
+					}
+					regionInfo := utils.CollectInputFields(fields)
+					region = regionInfo["region"]
+				} else {
+					// Default to appropriate region based on cloud
+					region = regionutil.GetDefaultRegion(cloud)
+				}
 			}
 
 			var acpRequestFields map[string]string
@@ -254,6 +272,7 @@ func NewRunCmd() *cobra.Command {
 	runCmd.Flags().String("workdir", "", "Working directory for the task")
 	runCmd.Flags().String("mount", "", "Directory to mount for output of your job")
 	runCmd.Flags().String("cloud", "", "Cloud provider (AWS, GCP, Azure)")
+	runCmd.Flags().String("region", "", "Region to use for cloud provider")
 	runCmd.Flags().String("instance-type", "", "Instance type to use if creating a cluster")
 	runCmd.Flags().String("cluster", "", "Cluster ID of already-running cluster; without this a cluster will be chosen, or created if force-create was passed")
 	runCmd.Flags().BoolP("clean", "c", false, "Clean up (shut down) the cluster when job finishes")
