@@ -50,10 +50,10 @@ func ValidateCredentials() (bool, string) {
 		}
 
 		// actually not sure what response is supposed to do
-		if !response {
-			log.Debug("Respnose was False during validation")
-		} else {
+		if response {
 			log.Debug("Respnose was True during validation")
+		} else {
+			log.Debug("Respnose was False during validation")
 		}
 
 		credentials, err = LoadCredentials()
