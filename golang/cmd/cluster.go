@@ -20,6 +20,7 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/regionutil"
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
@@ -35,6 +36,7 @@ type DeleteClusterRequest struct {
 	AWSCredentials AWSCredentials `json:"aws_credentials"`
 	Cloud          string         `json:"cloud"`
 }
+
 
 func NewClusterCmd() *cobra.Command {
 	log := logger.GetLogger()
@@ -77,33 +79,38 @@ func NewClusterCmd() *cobra.Command {
 			// Only prompt for values that weren't provided as flags
 			fields := []utils.Field{}
 
-			if cloud == "" {
-				fields = append(fields, utils.Field{
-					Key:    "cloud",
-					Prompt: "Enter the cloud provider:",
-					Validator: func(input string) bool {
-						input = strings.ToLower(input)
-						return input == "aws" || input == "azure" || input == "gcp"
+			// First, collect the cloud provider if it wasn't provided as a flag
+			cloudValue := cloud
+			if cloudValue == "" {
+				// If cloud wasn't provided as a flag, collect it interactively first
+				cloudFields := []utils.Field{
+					{
+						Key:    "cloud",
+						Prompt: "Enter the cloud provider:",
+						Validator: func(input string) bool {
+							input = strings.ToLower(input)
+							return input == "aws" || input == "azure" || input == "gcp"
+						},
+						Default:     "aws",
+						ErrorPrompt: "Please choose between aws, azure, and gcp.",
 					},
-					Default:     "aws",
-					ErrorPrompt: "Please choose between aws, azure, and gcp.",
-				})
+				}
+				
+				cloudInfo := utils.CollectInputFields(cloudFields)
+				cloudValue = cloudInfo["cloud"]
 			}
 
+			// Now prompt for region with appropriate default based on selected cloud provider
 			if region == "" {
 				fields = append(fields, utils.Field{
-					Key:     "region",
-					Prompt:  "Enter the region: ",
-					Default: "us-west-2",
+					Key:    "region",
+					Prompt: fmt.Sprintf("Enter the region for %s:", cloudValue),
+					Default: regionutil.GetDefaultRegion(cloudValue),
 				})
 			}
-
+			
 			if instanceType == "" {
-				// Get cloud value if already set
-				cloudValue := cloud
-				if cloudValue == "" {
-					cloudValue = "aws" // Default if not provided
-				}
+				// Use the cloud value we already collected
 
 				// Get all instance types for the selected cloud
 				instancesForCloud := cloudtypes.GetInstanceTypesForCloud(cloudValue)
@@ -209,6 +216,7 @@ func NewClusterCmd() *cobra.Command {
 			if region != "" {
 				clusterCreateInfo["region"] = region
 			}
+			// No else needed - region was already collected with the appropriate default
 			if instanceType != "" {
 				clusterCreateInfo["instanceType"] = instanceType
 			}

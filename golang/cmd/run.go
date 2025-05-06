@@ -17,9 +17,12 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/cloudtypes"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/dirutil"
+	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/regionutil"
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
+
 
 func NewRunCmd() *cobra.Command {
 	log := logger.GetLogger()
@@ -42,6 +45,7 @@ func NewRunCmd() *cobra.Command {
 			workDir, _ := cmd.Flags().GetString("workdir")
 			mountDir, _ := cmd.Flags().GetString("mount")
 			cloud, _ := cmd.Flags().GetString("cloud")
+			region, _ := cmd.Flags().GetString("region")
 			instanceType, _ := cmd.Flags().GetString("instance-type")
 			forceCreate, _ := cmd.Flags().GetBool("force-create")
 			clean, _ := cmd.Flags().GetBool("clean")
@@ -62,17 +66,21 @@ func NewRunCmd() *cobra.Command {
 					return
 				}
 
-				log.Debug(fmt.Sprintf("Using ClusterID=%s", cluster))
+				region = "FromAdviserDB"
+
+				log.Debug(fmt.Sprintf("Using ClusterID=%s and Will Collect Region from AdviserDB", cluster))
 			}
 
 			// Set defaults
-			if forceCreate && workDir == "" {
+			if workDir == "" {
 				workDir = "."
 			}
+
 			if mountDir == "" {
 				mountDir = "output"
 				log.Info("Mount directory not specified. Defaulting to 'output'. Please make sure the job output is saved in this directory.")
 			}
+
 			if cloud == "" {
 				cloud = "aws"
 			}
@@ -109,18 +117,8 @@ func NewRunCmd() *cobra.Command {
 				acpURL = "https://acp.adviser.sh"
 			}
 
-			// Determine bucket name prefix
-			// var bucketNamePrefix string
-			// if cloud == "azure" {
-			// 	bucketNamePrefix = fmt.Sprintf("adviser-%s", strings.ToLower(os.Getenv("AZURE_CLIENT_ID")))
-			// } else {
-			// 	bucketNamePrefix = fmt.Sprintf("adviser-%s", strings.ToLower(creds["AWS_ACCESS_KEY_ID"]))
-			// }
-
 			// Combine args into a single run command
 			runCommand := strings.Join(args, " ")
-
-			// bucketName := fmt.Sprintf("%s-c%s-j%s", bucketNamePrefix, clusterId, jobId)
 
 			// Set default instance type if not specified
 			if instanceType == "" {
@@ -133,6 +131,8 @@ func NewRunCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Failed to create zipFile=%v for workDir=%v: %v", zipPath, workDir, err))
 				os.Remove(zipPath)
 				return
+			} else {
+				log.Debug(fmt.Sprintf("Created zipFile=%v for workDir=%v", zipPath, workDir))
 			}
 
 			// Prepare job execution request
@@ -140,9 +140,23 @@ func NewRunCmd() *cobra.Command {
 			writer := multipart.NewWriter(&acpRequestBody)
 
 			// Add form fields
-			region := "us-west-2"
-			if cloud == "azure" {
-				region = "eastus"
+			// Use region from flag or prompt if it's not provided
+			if region == "" {
+				// If cloud is set, prompt with appropriate default
+				if cloud != "" {
+					fields := []utils.Field{
+						{
+							Key:     "region",
+							Prompt:  fmt.Sprintf("Enter the region for %s:", cloud),
+							Default: regionutil.GetDefaultRegion(cloud),
+						},
+					}
+					regionInfo := utils.CollectInputFields(fields)
+					region = regionInfo["region"]
+				} else {
+					// Default to appropriate region based on cloud
+					region = regionutil.GetDefaultRegion(cloud)
+				}
 			}
 
 			var acpRequestFields map[string]string
@@ -260,6 +274,7 @@ func NewRunCmd() *cobra.Command {
 	runCmd.Flags().String("workdir", "", "Working directory for the task")
 	runCmd.Flags().String("mount", "", "Directory to mount for output of your job")
 	runCmd.Flags().String("cloud", "", "Cloud provider (AWS, GCP, Azure)")
+	runCmd.Flags().String("region", "", "Region to use for cloud provider")
 	runCmd.Flags().String("instance-type", "", "Instance type to use if creating a cluster")
 	runCmd.Flags().String("cluster", "", "Cluster ID of already-running cluster; without this a cluster will be chosen, or created if force-create was passed")
 	runCmd.Flags().BoolP("clean", "c", false, "Clean up (shut down) the cluster when job finishes")

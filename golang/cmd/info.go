@@ -54,7 +54,7 @@ func NewCliInfoCmd() *cobra.Command {
 			})
 			table.Append([]string{
 				"Build Version",
-				fmt.Sprintf("%v", GitCommit),
+				fmt.Sprintf("v.%s", GitCommit),
 			})
 
 			table.Render()
