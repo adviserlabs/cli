@@ -26,9 +26,9 @@ var (
 
 // UserProfile represents the user profile information returned from the API
 type UserProfile struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Email string `json:"email"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Email        string `json:"email"`
 	Organization struct {
 		Name string `json:"name"`
 	} `json:"organization"`
@@ -61,12 +61,12 @@ func NewCliInfoCmd() *cobra.Command {
 			// Get user profile information
 			var userProfile UserProfile
 			var userName, userEmail, orgName string
-			
+
 			// Default values in case API call fails
 			userName = "API Call Failed"
 			userEmail = "API Call Failed"
 			orgName = "API Call Failed"
-			
+
 			// Load credentials for authentication
 			credentials, err := credentials.LoadCredentials()
 			if err == nil && len(credentials) > 0 {
@@ -74,18 +74,18 @@ func NewCliInfoCmd() *cobra.Command {
 					// Create context with timeout for the API call
 					ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 					defer cancel()
-					
+
 					// Create a new request with context
 					req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/api/v1/user/profile", backendURL), nil)
 					if err == nil {
 						req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
-						
+
 						// Make the API call
 						client := &http.Client{}
 						resp, err := client.Do(req)
 						if err == nil && resp != nil {
 							defer resp.Body.Close()
-							
+
 							if resp.StatusCode == http.StatusOK {
 								body, err := io.ReadAll(resp.Body)
 								if err == nil {
@@ -108,7 +108,7 @@ func NewCliInfoCmd() *cobra.Command {
 
 			// Get the platform (OS/Arch)
 			compiledOS, compiledArch := GetPlatformInfo()
-			
+
 			// Add user profile information to the table
 			table.Append([]string{"Your Name", fmt.Sprintf("%v", userName)})
 			table.Append([]string{"Your Email", fmt.Sprintf("%v", userEmail)})

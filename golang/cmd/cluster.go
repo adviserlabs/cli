@@ -37,7 +37,6 @@ type DeleteClusterRequest struct {
 	Cloud          string         `json:"cloud"`
 }
 
-
 func NewClusterCmd() *cobra.Command {
 	log := logger.GetLogger()
 
@@ -95,7 +94,7 @@ func NewClusterCmd() *cobra.Command {
 						ErrorPrompt: "Please choose between aws, azure, and gcp.",
 					},
 				}
-				
+
 				cloudInfo := utils.CollectInputFields(cloudFields)
 				cloudValue = cloudInfo["cloud"]
 			}
@@ -103,12 +102,12 @@ func NewClusterCmd() *cobra.Command {
 			// Now prompt for region with appropriate default based on selected cloud provider
 			if region == "" {
 				fields = append(fields, utils.Field{
-					Key:    "region",
-					Prompt: fmt.Sprintf("Enter the region for %s:", cloudValue),
+					Key:     "region",
+					Prompt:  fmt.Sprintf("Enter the region for %s:", cloudValue),
 					Default: regionutil.GetDefaultRegion(cloudValue),
 				})
 			}
-			
+
 			if instanceType == "" {
 				// Use the cloud value we already collected
 
@@ -176,7 +175,7 @@ func NewClusterCmd() *cobra.Command {
 				}
 
 				defaultSetup := "echo 'NoSetupAtClusterCreate'"
-				
+
 				// Check for Python
 				_, reqTxtErr := os.Stat(filepath.Join(workDirValue, "requirements.txt"))
 				// Check for Rust
