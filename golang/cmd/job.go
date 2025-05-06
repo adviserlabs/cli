@@ -1,11 +1,14 @@
 package cmd
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/aws/aws-sdk-go/aws"
@@ -17,6 +20,9 @@ import (
 
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+
+	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
+	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob"
 )
 
 type Job struct {
@@ -371,16 +377,26 @@ func NewJobCmd() *cobra.Command {
 				os.Setenv("AZURE_CLIENT_SECRET", fmt.Sprintf("%v", azureCred["azureClientSecret"]))
 				os.Setenv("AZURE_SUBSCRIPTION_ID", fmt.Sprintf("%v", azureCred["azureSubscriptionId"]))
 
-				// TODO: For Azure, need to refactor this to use Azure SDK for Go
-				clientID := fmt.Sprintf("%v", azureCred["azureClientId"])
-				clusterID := fmt.Sprintf("%v", job["cluster_id"])
-				jobIDStr := fmt.Sprintf("%v", job["id"])
-				containerName := fmt.Sprintf("adviser-%s-c%s-j%s", strings.ToLower(clientID), clusterID, jobIDStr)
 				storageAccount := fmt.Sprintf("%v", job["azure_storage_account"])
+				bucketName := fmt.Sprintf("%v", job["bucket_name"])
+				log.Debug(fmt.Sprintf("Downloading %s from Azure storage account: %s", bucketName, storageAccount))
+				accountURL := fmt.Sprintf("https://%v.blob.core.windows.net", storageAccount)
 
-				log.Debug(fmt.Sprintf("Downloading from Azure blob storage: %s/%s", storageAccount, containerName))
-				log.Info(fmt.Sprintf("Azure download currently requires az-cli. Please run: az storage blob download-batch --account-name %s --source %s --destination %s",
-					storageAccount, containerName, destination))
+				// Create a new service client with token credential
+				credential, err := azidentity.NewDefaultAzureCredential(nil)
+				if err != nil {
+					log.Error(fmt.Sprintf("Failed to create Azure credential: %v", err))
+					return
+				}
+
+				client, err := azblob.NewClient(accountURL, credential, nil)
+				if err != nil {
+					log.Error(fmt.Sprintf("Failed to create Azure blob client: %v", err))
+					return
+				}
+
+				downloadAllBlobs(client, bucketName, destination)
+
 			} else {
 				log.Error(fmt.Sprintf("Unsupported cloud provider: %s", cloud))
 				return
@@ -397,4 +413,45 @@ func NewJobCmd() *cobra.Command {
 	jobCmd.AddCommand(downloadCmd)
 
 	return jobCmd
+}
+
+// Downloads a single blob to a local file
+func downloadBlobToFile(client *azblob.Client, containerName string, blobName string, downloadPath string) {
+	file, err := os.Create(downloadPath)
+	if err != nil {
+		log.Printf("Failed to create file %s: %v", downloadPath, err)
+		return
+	}
+	defer file.Close()
+
+	_, err = client.DownloadFile(context.TODO(), containerName, blobName, file, nil)
+	if err != nil {
+		log.Printf("Failed to download blob %s: %v", blobName, err)
+		return
+	}
+	log.Printf("Downloaded: %s", blobName)
+}
+
+// Downloads all blobs in a container to a local directory
+func downloadAllBlobs(client *azblob.Client, containerName string, downloadDir string) {
+	pager := client.NewListBlobsFlatPager(containerName, nil)
+
+	for pager.More() {
+		page, err := pager.NextPage(context.TODO())
+		if err != nil {
+			log.Fatalf("Failed to list blobs: %v", err)
+		}
+		for _, blob := range page.Segment.BlobItems {
+			blobName := *blob.Name
+			localPath := filepath.Join(downloadDir, blobName)
+
+			// Ensure subdirectories exist if blobName contains "/"
+			if err := os.MkdirAll(filepath.Dir(localPath), os.ModePerm); err != nil {
+				log.Printf("Failed to create directories for %s: %v", localPath, err)
+				continue
+			}
+
+			downloadBlobToFile(client, containerName, blobName, localPath)
+		}
+	}
 }
