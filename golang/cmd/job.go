@@ -250,9 +250,7 @@ func NewJobCmd() *cobra.Command {
 				os.Setenv("AWS_SESSION_TOKEN", creds["AWS_SESSION_TOKEN"])
 
 				// Download files from S3
-				clusterID := fmt.Sprintf("%v", job["cluster_id"])
-				jobIDStr := fmt.Sprintf("%v", job["id"])
-				bucketName := fmt.Sprintf("adviser-%s-c%s-j%s", strings.ToLower(creds["AWS_ACCESS_KEY_ID"]), clusterID, jobIDStr)
+				bucketName := fmt.Sprintf("%v", job["bucket_name"])
 
 				log.Debug(fmt.Sprintf("Downloading from AWS S3 bucket: %s", bucketName))
 
