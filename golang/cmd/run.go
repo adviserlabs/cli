@@ -23,7 +23,6 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
-
 func NewRunCmd() *cobra.Command {
 	log := logger.GetLogger()
 

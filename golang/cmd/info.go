@@ -1,13 +1,20 @@
 package cmd
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"runtime"
+	"time"
 
+	"github.com/joho/godotenv"
 	"github.com/olekukonko/tablewriter"
 	"github.com/spf13/cobra"
 
+	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 )
 
@@ -16,6 +23,16 @@ var (
 	BuildTime string // Format: YYYY-MM-DD-HH:mm:ss
 	GitCommit string // Git commit hash
 )
+
+// UserProfile represents the user profile information returned from the API
+type UserProfile struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Email        string `json:"email"`
+	Organization struct {
+		Name string `json:"name"`
+	} `json:"organization"`
+}
 
 // GetPlatformInfo returns the platform (OS and architecture) the binary is running on, version, and other useful info
 func GetPlatformInfo() (os string, arch string) {
@@ -33,13 +50,70 @@ func NewCliInfoCmd() *cobra.Command {
 		Run: func(cmd *cobra.Command, args []string) {
 			log.Debug("Running cli info command")
 
+			log.Debug("Collecting Session/User Info from API Server")
+			// Load environment variables
+			_ = godotenv.Load()
+			backendURL := os.Getenv("BACKEND_URL")
+			if backendURL == "" {
+				backendURL = "https://api.adviser.sh"
+			}
+
+			// Get user profile information
+			var userProfile UserProfile
+			var userName, userEmail, orgName string
+
+			// Default values in case API call fails
+			userName = "API Call Failed"
+			userEmail = "API Call Failed"
+			orgName = "API Call Failed"
+
+			// Load credentials for authentication
+			credentials, err := credentials.LoadCredentials()
+			if err == nil && len(credentials) > 0 {
+				if accessToken, exists := credentials["accessToken"]; exists {
+					// Create context with timeout for the API call
+					ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+					defer cancel()
+
+					// Create a new request with context
+					req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/api/v1/user/profile", backendURL), nil)
+					if err == nil {
+						req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
+
+						// Make the API call
+						client := &http.Client{}
+						resp, err := client.Do(req)
+						if err == nil && resp != nil {
+							defer resp.Body.Close()
+
+							if resp.StatusCode == http.StatusOK {
+								body, err := io.ReadAll(resp.Body)
+								if err == nil {
+									if err := json.Unmarshal(body, &userProfile); err == nil {
+										// Successfully got user profile data
+										userName = userProfile.Name
+										userEmail = userProfile.Email
+										orgName = userProfile.Organization.Name
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+
 			table := tablewriter.NewWriter(os.Stdout)
 			table.SetHeader([]string{"Info Type", "Info Value"})
 			table.SetBorder(false)
 
 			// Get the platform (OS/Arch)
 			compiledOS, compiledArch := GetPlatformInfo()
-			
+
+			// Add user profile information to the table
+			table.Append([]string{"Your Name", fmt.Sprintf("%v", userName)})
+			table.Append([]string{"Your Email", fmt.Sprintf("%v", userEmail)})
+			table.Append([]string{"Your Organization", fmt.Sprintf("%v", orgName)})
+
 			table.Append([]string{
 				"Operating System",
 				fmt.Sprintf("%v", compiledOS),

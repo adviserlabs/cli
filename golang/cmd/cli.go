@@ -1,8 +1,8 @@
 package cmd
 
 import (
-	"github.com/spf13/cobra"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/spf13/cobra"
 )
 
 func NewCliCmd() *cobra.Command {
