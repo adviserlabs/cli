@@ -52,6 +52,7 @@ func main() {
 	rootCmd.AddCommand(cmd.NewSignupCmd())
 	rootCmd.AddCommand(cmd.NewBillingCmd())
 	rootCmd.AddCommand(cmd.NewCliCmd())
+	rootCmd.AddCommand(cmd.NewAISuggestCmd())
 
 	// Execute the command
 	if err := rootCmd.Execute(); err != nil {
