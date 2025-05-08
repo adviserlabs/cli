@@ -20,26 +20,27 @@ import (
 
 // InfraRecommendationRequest represents the request body for the infraRecommendation API
 type InfraRecommendationRequest struct {
-	Libraries    string `json:"libraries"`
-	WorkdirSize  int64  `json:"workdir_size"`
-	DatasetSize  int64  `json:"dataset_size"`
-	CodeSize     int64  `json:"code_size"`
-	CPUEst       int    `json:"CPU_est"`
-	GPUEst       int    `json:"GPU_est"`
-	RAMEst       int    `json:"RAM_est"`
-	NETEst       int    `json:"NET_est"`
-	StorageEst   int    `json:"storage_est"`
-	Location     string `json:"location"`
+	Libraries   string `json:"libraries"`
+	WorkdirSize int64  `json:"workdir_size"`
+	DatasetSize int64  `json:"dataset_size"`
+	CodeSize    int64  `json:"code_size"`
+	CPUEst      int    `json:"CPU_est"`
+	GPUEst      int    `json:"GPU_est"`
+	RAMEst      int    `json:"RAM_est"`
+	NETEst      int    `json:"NET_est"`
+	StorageEst  int    `json:"storage_est"`
+	Location    string `json:"location"`
+	Cloud       string `json:"cloud"`
 }
 
 // InfraRecommendationResponse represents the response from the infraRecommendation API
 type InfraRecommendationResponse struct {
-	Cloud        string `json:"cloud"`
-	Region       string `json:"region"`
-	InstanceType string `json:"instance_type"`
+	Cloud         string `json:"cloud"`
+	Region        string `json:"region"`
+	InstanceType  string `json:"instance_type"`
 	InstanceCount int    `json:"instance_count"`
-	StorageType  string `json:"storage_type"`
-	StorageSize  string `json:"storage_size"`
+	StorageType   string `json:"storage_type"`
+	StorageSize   string `json:"storage_size"`
 }
 
 // analyzeWorkdir calculates the size of the workdir, detects datasets, and identifies libraries in the code
@@ -51,7 +52,7 @@ type InfraRecommendationResponse struct {
 func analyzeWorkdir(workDir string) (int64, int64, int64, string, error) {
 	var workdirSize, datasetSize, codeSize int64
 	librariesMap := make(map[string]bool)
-	
+
 	// Expand tilde to home directory if present
 	if strings.HasPrefix(workDir, "~") {
 		homeDir, err := os.UserHomeDir()
@@ -60,14 +61,14 @@ func analyzeWorkdir(workDir string) (int64, int64, int64, string, error) {
 		}
 		workDir = filepath.Join(homeDir, workDir[1:])
 	}
-	
+
 	// Get absolute path if possible (resolves "." to absolute path)
 	absWorkDir, err := filepath.Abs(workDir)
 	if err != nil {
 		return 0, 0, 0, "", fmt.Errorf("failed to get absolute path: %v", err)
 	}
 	workDir = absWorkDir
-	
+
 	// Common library import patterns for different languages
 	libraryPatterns := map[string]*regexp.Regexp{
 		// Python
@@ -83,7 +84,7 @@ func analyzeWorkdir(workDir string) (int64, int64, int64, string, error) {
 		// Julia
 		"julia": regexp.MustCompile(`using\s+([\w\.]+)`),
 	}
-	
+
 	// Standard libraries to exclude (partial list, can be expanded)
 	standardLibs := map[string]bool{
 		// Python standard libs
@@ -95,36 +96,36 @@ func analyzeWorkdir(workDir string) (int64, int64, int64, string, error) {
 		"fmt": true, "io": true, "net": true, "strings": true,
 		"strconv": true, "encoding/json": true, "bytes": true, "context": true,
 	}
-	
+
 	err = filepath.WalkDir(workDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		
+
 		// Skip .git directory and hidden files
 		if d.IsDir() && (d.Name() == ".git" || strings.HasPrefix(d.Name(), ".")) {
 			return filepath.SkipDir
 		}
-		
+
 		if !d.IsDir() {
 			info, err := d.Info()
 			if err != nil {
 				return err
 			}
-			
+
 			fileSize := info.Size()
 			workdirSize += fileSize
-			
+
 			// Files larger than 100KB are considered datasets
 			if fileSize > 100*1024 {
 				datasetSize += fileSize
 			} else {
 				ext := strings.ToLower(filepath.Ext(path))
-				
+
 				// Check for code files and detect libraries
 				isCodeFile := false
 				var pattern *regexp.Regexp
-				
+
 				switch ext {
 				case ".py":
 					pattern = libraryPatterns["python"]
@@ -145,10 +146,10 @@ func analyzeWorkdir(workDir string) (int64, int64, int64, string, error) {
 					pattern = libraryPatterns["julia"]
 					isCodeFile = true
 				}
-				
+
 				if isCodeFile {
 					codeSize += fileSize
-					
+
 					// Read file and extract libraries
 					content, err := os.ReadFile(path)
 					if err == nil {
@@ -167,10 +168,10 @@ func analyzeWorkdir(workDir string) (int64, int64, int64, string, error) {
 				}
 			}
 		}
-		
+
 		return nil
 	})
-	
+
 	// Convert library map to comma-separated string (maximum 20 libraries)
 	var libraries []string
 	for lib := range librariesMap {
@@ -179,44 +180,44 @@ func analyzeWorkdir(workDir string) (int64, int64, int64, string, error) {
 			break
 		}
 	}
-	
+
 	return workdirSize, datasetSize, codeSize, strings.Join(libraries, ","), err
 }
 
 // generateRunCommand creates a sample 'adviser run' command based on the recommendation
 func generateRunCommand(recommendation InfraRecommendationResponse) string {
 	cmd := "adviser run"
-	
+
 	// Add cloud provider
 	if recommendation.Cloud != "" {
 		cmd += fmt.Sprintf(" --cloud %s", recommendation.Cloud)
 	}
-	
+
 	// Add region
 	if recommendation.Region != "" {
 		cmd += fmt.Sprintf(" --region %s", recommendation.Region)
 	}
-	
+
 	// Add instance type
 	if recommendation.InstanceType != "" {
 		cmd += fmt.Sprintf(" --instance-type %s", recommendation.InstanceType)
 	}
-	
+
 	// Add instance count (if more than 1)
 	if recommendation.InstanceCount > 1 {
 		cmd += fmt.Sprintf(" --instance-count %d", recommendation.InstanceCount)
 	}
-	
+
 	// Add storage type
 	if recommendation.StorageType != "" {
 		cmd += fmt.Sprintf(" --storage-type %s", recommendation.StorageType)
 	}
-	
+
 	// Add storage size
 	if recommendation.StorageSize != "" {
 		cmd += fmt.Sprintf(" --storage-size %s", recommendation.StorageSize)
 	}
-	
+
 	return cmd
 }
 
@@ -226,7 +227,8 @@ func NewAISuggestCmd() *cobra.Command {
 	aiSuggestCmd := &cobra.Command{
 		Use:   "aisuggest",
 		Short: "Suggest infrastructure based on workdir analysis",
-		Long:  "Analyze the workdir and suggest appropriate infrastructure for running tasks",
+		Long: "Analyze the workdir and suggest appropriate infrastructure for running tasks. " +
+			"You can specify a preferred cloud provider using the --cloud flag (aws, azure, gcp).",
 		Run: func(cmd *cobra.Command, args []string) {
 			// Load credentials
 			creds, err := credentials.LoadCredentials()
@@ -243,6 +245,7 @@ func NewAISuggestCmd() *cobra.Command {
 			netEst, _ := cmd.Flags().GetInt("net-est")
 			storageEst, _ := cmd.Flags().GetInt("storage-est")
 			location, _ := cmd.Flags().GetString("location")
+			cloud, _ := cmd.Flags().GetString("cloud")
 			libraries, _ := cmd.Flags().GetString("libraries")
 
 			// Set defaults
@@ -251,27 +254,36 @@ func NewAISuggestCmd() *cobra.Command {
 			}
 
 			if cpuEst < 0 || cpuEst > 100 {
-				cpuEst = 50
+				cpuEst = 5
 			}
 
 			if gpuEst < 0 || gpuEst > 100 {
-				gpuEst = 50
+				gpuEst = 5
 			}
 
 			if ramEst < 0 || ramEst > 100 {
-				ramEst = 50
+				ramEst = 5
 			}
 
 			if netEst < 0 || netEst > 100 {
-				netEst = 50
+				netEst = 5
 			}
 
 			if storageEst < 0 || storageEst > 100 {
-				storageEst = 50
+				storageEst = 5
 			}
 
+			// middle of the USA is a good compromise
 			if location == "" {
 				location = "Austin"
+			}
+
+			// Validate and normalize cloud provider
+			if cloud == "" {
+				cloud = "aws" // Default to AWS
+			} else {
+				// we can pass anything to the backend, so don't validate this
+				cloud = strings.ToLower(cloud)
 			}
 
 			// Analyze workdir to get sizes and detect libraries
@@ -308,35 +320,38 @@ func NewAISuggestCmd() *cobra.Command {
 				NETEst:      netEst,
 				StorageEst:  storageEst,
 				Location:    location,
+				Cloud:       cloud,
 			}
-			
+
 			log.Info("Calling AIML API to get infrastructure recommendations...")
-			
+
 			// Convert request to JSON
 			requestBody, err := json.Marshal(request)
 			if err != nil {
 				log.Error(fmt.Sprintf("Failed to marshal request: %v", err))
 				return
 			}
-			
+
+			// log.Debug(fmt.Sprintf("Request: %s", requestBody))
+
 			// Create HTTP request
 			aimlURL := os.Getenv("AIML_URL")
 			if aimlURL == "" {
 				aimlURL = "https://aiml.adviser.sh"
 			}
 			aimlURL = aimlURL + "/v1/infraRecommendation"
-			
+
 			req, err := http.NewRequest("POST", aimlURL, bytes.NewBuffer(requestBody))
 			if err != nil {
 				log.Error(fmt.Sprintf("Failed to create HTTP request: %v", err))
 				return
 			}
-			
+
 			// Set headers
 			req.Header.Set("Content-Type", "application/json")
 			req.Header.Set("Accept", "application/json")
 			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
-			
+
 			// Send request
 			client := &http.Client{}
 			resp, err := client.Do(req)
@@ -345,14 +360,14 @@ func NewAISuggestCmd() *cobra.Command {
 				return
 			}
 			defer resp.Body.Close()
-			
+
 			// Check response status
 			if resp.StatusCode != http.StatusOK {
 				body, _ := io.ReadAll(resp.Body)
 				log.Error(fmt.Sprintf("API request failed with status %d: %s", resp.StatusCode, string(body)))
 				return
 			}
-			
+
 			// Parse response
 			var recommendation InfraRecommendationResponse
 			body, err := io.ReadAll(resp.Body)
@@ -360,13 +375,15 @@ func NewAISuggestCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Failed to read response body: %v", err))
 				return
 			}
-			
+
 			err = json.Unmarshal(body, &recommendation)
 			if err != nil {
 				log.Error(fmt.Sprintf("Failed to parse response: %v", err))
 				return
 			}
-			
+
+			// log.Debug(fmt.Sprintf("Resp: %s", recommendation))
+
 			log.Info("Successfully received infrastructure recommendation:")
 			log.Info(fmt.Sprintf("- Cloud: %s", recommendation.Cloud))
 			log.Info(fmt.Sprintf("- Region: %s", recommendation.Region))
@@ -374,10 +391,10 @@ func NewAISuggestCmd() *cobra.Command {
 			log.Info(fmt.Sprintf("- Instance Count: %d", recommendation.InstanceCount))
 			log.Info(fmt.Sprintf("- Storage Type: %s", recommendation.StorageType))
 			log.Info(fmt.Sprintf("- Storage Size: %s", recommendation.StorageSize))
-			
+
 			// Generate sample adviser run command based on the API response
 			runCmd := generateRunCommand(recommendation)
-			
+
 			// Display the command
 			fmt.Println("\nBased on the workdir analysis, here's a suggested command to run your job:")
 			fmt.Println(runCmd + " <your_command>")
@@ -387,12 +404,13 @@ func NewAISuggestCmd() *cobra.Command {
 
 	// Add flags
 	aiSuggestCmd.Flags().String("workdir", "", "Working directory to analyze")
-	aiSuggestCmd.Flags().Int("cpu-est", 50, "CPU intensity estimate (0-100)")
-	aiSuggestCmd.Flags().Int("gpu-est", 50, "GPU intensity estimate (0-100)")
-	aiSuggestCmd.Flags().Int("ram-est", 50, "RAM intensity estimate (0-100)")
-	aiSuggestCmd.Flags().Int("net-est", 50, "Network intensity estimate (0-100)")
-	aiSuggestCmd.Flags().Int("storage-est", 50, "Storage intensity estimate (0-100)")
+	aiSuggestCmd.Flags().Int("cpu-est", 5, "CPU intensity estimate (0-100)")
+	aiSuggestCmd.Flags().Int("gpu-est", 5, "GPU intensity estimate (0-100)")
+	aiSuggestCmd.Flags().Int("ram-est", 5, "RAM intensity estimate (0-100)")
+	aiSuggestCmd.Flags().Int("net-est", 5, "Network intensity estimate (0-100)")
+	aiSuggestCmd.Flags().Int("storage-est", 5, "Storage intensity estimate (0-100)")
 	aiSuggestCmd.Flags().String("location", "Austin", "Preferred location")
+	aiSuggestCmd.Flags().String("cloud", "aws", "Cloud provider (AWS, Azure, GCP)")
 	aiSuggestCmd.Flags().String("libraries", "", "Comma-separated list of additional libraries")
 
 	return aiSuggestCmd

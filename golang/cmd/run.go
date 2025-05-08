@@ -28,17 +28,17 @@ import (
 func parseStorageSize(sizeStr string) (int64, error) {
 	// Remove any spaces
 	sizeStr = strings.ReplaceAll(sizeStr, " ", "")
-	
+
 	// Define regex patterns for different formats
 	decimalPattern := regexp.MustCompile(`^(\d+(?:\.\d+)?)(B|KB|MB|GB|TB|PB)?$`)
 	binaryPattern := regexp.MustCompile(`^(\d+(?:\.\d+)?)(KiB|MiB|GiB|TiB|PiB)?$`)
 	wordPattern := regexp.MustCompile(`^(\d+(?:\.\d+)?)(bytes?|kilobytes?|megabytes?|gigabytes?|terabytes?|petabytes?)$`)
-	
+
 	var value float64
 	var unit string
 	var err error
 	var matches []string
-	
+
 	if matches = decimalPattern.FindStringSubmatch(sizeStr); len(matches) > 0 {
 		value, err = strconv.ParseFloat(matches[1], 64)
 		unit = matches[2]
@@ -54,11 +54,11 @@ func parseStorageSize(sizeStr string) (int64, error) {
 	} else {
 		return 0, fmt.Errorf("invalid storage size format: %s", sizeStr)
 	}
-	
+
 	if err != nil {
 		return 0, err
 	}
-	
+
 	// Convert to bytes based on unit
 	switch strings.ToLower(unit) {
 	case "", "b", "byte", "bytes":
@@ -177,12 +177,12 @@ func NewRunCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("%s is not empty. Please set a valid output directory using the --mount flag.", mountDir))
 				return
 			}
-			
+
 			// Handle storage parameters
 			if storageType != "" {
 				log.Debug(fmt.Sprintf("Storage-Type of %s should be generated per node.", storageType))
 			}
-			
+
 			if storageSizeStr != "" {
 				storageBytes, err := parseStorageSize(storageSizeStr)
 				if err != nil {
