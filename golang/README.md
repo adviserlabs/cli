@@ -74,7 +74,9 @@ and ACP API URLs.
 ```bash
 LOG_LEVEL=DEBUG
 #BACKEND_URL=http://localhost:3000
-#ACP_URL=http://localhost:3030
+#ACP_URL=http://localhost:8000
+#AIML_URL=http://localhost:5019
 BACKEND_URL=https://api.adviser.sh
 ACP_URL=https://acp.adviser.sh
+AIML_URL=https://aiml.adviser.sh
 ```
