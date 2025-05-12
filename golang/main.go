@@ -12,6 +12,12 @@ import (
 )
 
 func main() {
+	// Check if UI mode is requested
+	if len(os.Args) > 1 && os.Args[1] == "ui" {
+		cmd.ExecuteUI()
+		return
+	}
+
 	// use .env file for extra environment loading - is needed
 	// before logger is set up, so cannot log error if failure
 	err := godotenv.Load()
@@ -53,6 +59,16 @@ func main() {
 	rootCmd.AddCommand(cmd.NewBillingCmd())
 	rootCmd.AddCommand(cmd.NewCliCmd())
 	rootCmd.AddCommand(cmd.NewAISuggestCmd())
+	
+	// Add UI command
+	rootCmd.AddCommand(&cobra.Command{
+		Use:   "ui",
+		Short: "Interactive UI mode",
+		Long:  "Start an interactive UI to navigate and select commands",
+		Run: func(c *cobra.Command, args []string) {
+			cmd.ExecuteUI()
+		},
+	})
 
 	// Execute the command
 	if err := rootCmd.Execute(); err != nil {

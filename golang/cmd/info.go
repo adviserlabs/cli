@@ -39,7 +39,12 @@ func GetPlatformInfo() (os string, arch string) {
 	return runtime.GOOS, runtime.GOARCH
 }
 
-// NewInfoCliCmd creates a subcommand for the cli command
+// NewInfoCmd creates a new info command
+func NewInfoCmd() *cobra.Command {
+	return NewCliInfoCmd()
+}
+
+// NewCliInfoCmd creates a subcommand for the cli command
 func NewCliInfoCmd() *cobra.Command {
 	log := logger.GetLogger()
 
