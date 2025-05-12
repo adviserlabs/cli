@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -16,6 +17,7 @@ type CommandOption struct {
 	Description string
 	SubCommands []*CommandOption
 	CobraCmd    func() *cobra.Command
+	Parent      *CommandOption // Reference to parent command
 }
 
 // UI model for BubbleTea
@@ -49,7 +51,8 @@ var (
 
 // Initialize the command tree
 func buildCommandTree() []*CommandOption {
-	return []*CommandOption{
+	// Initialize root commands
+	rootCommands := []*CommandOption{
 		{
 			Name:        "aisuggest",
 			Description: "AI suggestions for your commands",
@@ -64,11 +67,6 @@ func buildCommandTree() []*CommandOption {
 			Name:        "cluster",
 			Description: "Create and manage clusters",
 			CobraCmd:    NewClusterCmd,
-			SubCommands: []*CommandOption{
-				{Name: "list", Description: "List all clusters"},
-				{Name: "create", Description: "Create a new cluster"},
-				{Name: "delete", Description: "Delete a cluster"},
-			},
 		},
 		{
 			Name:        "info",
@@ -84,11 +82,6 @@ func buildCommandTree() []*CommandOption {
 			Name:        "job",
 			Description: "Manage jobs",
 			CobraCmd:    NewJobCmd,
-			SubCommands: []*CommandOption{
-				{Name: "list", Description: "List all jobs"},
-				{Name: "create", Description: "Create a new job"},
-				{Name: "delete", Description: "Delete a job"},
-			},
 		},
 		{
 			Name:        "login",
@@ -111,6 +104,24 @@ func buildCommandTree() []*CommandOption {
 			CobraCmd:    NewCliCmd, // The update command is part of the CLI command
 		},
 	}
+	
+	// Add subcommands by examining the actual cobra commands
+	for _, cmd := range rootCommands {
+		if cmd.CobraCmd != nil {
+			cobraCmd := cmd.CobraCmd()
+			for _, subCmd := range cobraCmd.Commands() {
+				subCommand := &CommandOption{
+					Name:        subCmd.Name(),
+					Description: subCmd.Short,
+					Parent:      cmd,
+					// Don't set CobraCmd for subcommands as we'll use the parent's CobraCmd
+				}
+				cmd.SubCommands = append(cmd.SubCommands, subCommand)
+			}
+		}
+	}
+	
+	return rootCommands
 }
 
 // Initialize the UI model
@@ -236,47 +247,78 @@ func (m uiModel) View() string {
 	if len(m.breadcrumbs) > 0 {
 		s.WriteString("← Back | ")
 	}
-	s.WriteString("↑/↓ Navigate | Enter Select | q Quit\n")
+	s.WriteString("↑↓ Navigate | Enter Select | q Quit\n")
 
 	return s.String()
 }
 
 // ExecuteUI starts the interactive UI mode
 func ExecuteUI() {
-	p := tea.NewProgram(initialModel())
-	model, err := p.Run()
+	// Load environment variables from .env file
+	err := godotenv.Load()
 	if err != nil {
-		fmt.Printf("Error running UI: %v\n", err)
-		os.Exit(1)
+		fmt.Printf("Use .env file for extra configuration environment variables.\n")
 	}
 
-	// Extract the final model to get the selected command
-	m, ok := model.(uiModel)
-	if !ok {
-		fmt.Println("Error getting model state")
-		os.Exit(1)
-	}
-
-	if m.selectedCommand != nil && m.selectedCommand.CobraCmd != nil {
-		// Build the command path based on breadcrumbs
-		var cmdPath []string
-		for _, crumb := range m.breadcrumbs {
-			cmdPath = append(cmdPath, crumb.Name)
+	// Main UI loop - continue until user explicitly quits
+	for {
+		p := tea.NewProgram(initialModel())
+		model, err := p.Run()
+		if err != nil {
+			fmt.Printf("Error running UI: %v\n", err)
+			os.Exit(1)
 		}
-		cmdPath = append(cmdPath, m.selectedCommand.Name)
-		
-		fmt.Printf("Executing: %s\n", strings.Join(cmdPath, " "))
-		
-		// Get the cobra command
-		cmd := m.selectedCommand.CobraCmd()
-		
+
+		// Extract the final model to get the selected command
+		m, ok := model.(uiModel)
+		if !ok {
+			fmt.Println("Error getting model state")
+			os.Exit(1)
+		}
+
+		// If no command was selected, user quit the UI
+		if m.selectedCommand == nil {
+			// User explicitly quit (pressed q or ctrl+c)
+			break
+		}
+
+		// Get the actual command to execute
+		var cmdToExecute *CommandOption
+		var subArgs []string
+
+		// If it's a subcommand, we need to use the parent's CobraCmd
+		if m.selectedCommand.Parent != nil {
+			cmdToExecute = m.selectedCommand.Parent
+			subArgs = []string{m.selectedCommand.Name}
+		} else {
+			cmdToExecute = m.selectedCommand
+			subArgs = []string{}
+		}
+
+		// Make sure we have a command to execute
+		if cmdToExecute.CobraCmd == nil {
+			fmt.Println("Error: No command to execute")
+			continue // Return to UI rather than exiting
+		}
+
+		// Build the full command path for display
+		var displayPath []string
+		if m.selectedCommand.Parent != nil {
+			displayPath = append(displayPath, m.selectedCommand.Parent.Name)
+		}
+		displayPath = append(displayPath, m.selectedCommand.Name)
+		fmt.Printf("\nExecuting: %s\n", strings.Join(displayPath, " "))
+
+		// Get the Cobra command
+		cmd := cmdToExecute.CobraCmd()
+
 		// Set up args for the command
-		cmd.SetArgs(cmdPath[1:]) // Skip the first element which is the command itself
-		
-		// Execute the cobra command
+		cmd.SetArgs(subArgs)
+
+		// Execute the Cobra command
 		if err := cmd.Execute(); err != nil {
 			fmt.Printf("Error executing command: %v\n", err)
-			os.Exit(1)
+			// Continue instead of exiting, so user can try another command
 		}
 	}
 }
