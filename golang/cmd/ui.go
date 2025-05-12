@@ -1,14 +1,15 @@
 package cmd
 
 import (
+	"bufio"
 	"fmt"
 	"os"
 	"strings"
 
-	"github.com/joho/godotenv"
-	"github.com/spf13/cobra"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/joho/godotenv"
+	"github.com/spf13/cobra"
 )
 
 // Command structure for UI navigation
@@ -32,21 +33,21 @@ type uiModel struct {
 // Styling
 var (
 	titleStyle = lipgloss.NewStyle().
-		Bold(true).
-		Foreground(lipgloss.Color("#FAFAFA")).
-		Background(lipgloss.Color("#7D56F4")).
-		Padding(0, 1)
+			Bold(true).
+			Foreground(lipgloss.Color("#FAFAFA")).
+			Background(lipgloss.Color("#7D56F4")).
+			Padding(0, 1)
 
 	selectedStyle = lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#FFFFFF")).
-		Background(lipgloss.Color("#383838")).
-		Padding(0, 0, 0, 1)
+			Foreground(lipgloss.Color("#FFFFFF")).
+			Background(lipgloss.Color("#383838")).
+			Padding(0, 0, 0, 1)
 
 	normalStyle = lipgloss.NewStyle().
-		Padding(0, 0, 0, 2)
+			Padding(0, 0, 0, 2)
 
 	breadcrumbStyle = lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#7D56F4"))
+			Foreground(lipgloss.Color("#7D56F4"))
 )
 
 // Initialize the command tree
@@ -104,7 +105,7 @@ func buildCommandTree() []*CommandOption {
 			CobraCmd:    NewCliCmd, // The update command is part of the CLI command
 		},
 	}
-	
+
 	// Add subcommands by examining the actual cobra commands
 	for _, cmd := range rootCommands {
 		if cmd.CobraCmd != nil {
@@ -120,7 +121,7 @@ func buildCommandTree() []*CommandOption {
 			}
 		}
 	}
-	
+
 	return rootCommands
 }
 
@@ -159,7 +160,7 @@ func (m uiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		case "enter", " ":
 			selected := m.commands[m.cursor]
-			
+
 			// If there are subcommands, navigate to them
 			if len(selected.SubCommands) > 0 {
 				m.breadcrumbs = append(m.breadcrumbs, selected)
@@ -167,7 +168,7 @@ func (m uiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.cursor = 0
 				return m, nil
 			}
-			
+
 			// Otherwise, select the command for execution
 			m.selectedCommand = selected
 			return m, tea.Quit
@@ -177,7 +178,7 @@ func (m uiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if len(m.breadcrumbs) > 0 {
 				last := len(m.breadcrumbs) - 1
 				parentCmd := m.breadcrumbs[last]
-				
+
 				// If we're at the first level, get the root commands
 				if last == 0 {
 					m.commands = buildCommandTree()
@@ -191,14 +192,14 @@ func (m uiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 						}
 					}
 				}
-				
+
 				// Update breadcrumbs and reset cursor
 				m.breadcrumbs = m.breadcrumbs[:last]
 				m.cursor = 0
 			}
 		}
 	}
-	
+
 	return m, nil
 }
 
@@ -207,7 +208,7 @@ func (m uiModel) View() string {
 	var s strings.Builder
 
 	// Render title
-	s.WriteString(titleStyle.Render(" " + m.title + " ") + "\n\n")
+	s.WriteString(titleStyle.Render(" "+m.title+" ") + "\n\n")
 
 	// Render breadcrumbs if any
 	if len(m.breadcrumbs) > 0 {
@@ -233,12 +234,12 @@ func (m uiModel) View() string {
 		} else {
 			s.WriteString(normalStyle.Render("  " + cmdText))
 		}
-		
+
 		// Show an indicator if the command has subcommands
 		if len(cmd.SubCommands) > 0 {
 			s.WriteString(" →")
 		}
-		
+
 		s.WriteString("\n")
 	}
 
@@ -250,6 +251,110 @@ func (m uiModel) View() string {
 	s.WriteString("↑↓ Navigate | Enter Select | q Quit\n")
 
 	return s.String()
+}
+
+// promptForCommandInput handles command-specific inputs
+func promptForCommandInput(cmdPath string, reader *bufio.Reader) []string {
+	var args []string
+
+	if cmdPath == "run" {
+		// First, prompt for the command to run
+		fmt.Print("Enter command to run: ")
+		cmd, _ := reader.ReadString('\n')
+		cmd = strings.TrimSpace(cmd)
+		if cmd != "" {
+			args = append(args, cmd)
+		}
+
+		// The run command requires either a cluster ID or --force-create flag
+		fmt.Println("\nDo you want to:")
+		fmt.Println("1. Use an existing cluster (--cluster)")
+		fmt.Println("2. Create a new cluster (--force-create)")
+		fmt.Print("Enter choice (1/2): ")
+		choice, _ := reader.ReadString('\n')
+		choice = strings.TrimSpace(choice)
+
+		if choice == "1" {
+			fmt.Print("Enter cluster ID: ")
+			clusterId, _ := reader.ReadString('\n')
+			clusterId = strings.TrimSpace(clusterId)
+			if clusterId != "" {
+				args = append(args, "--cluster", clusterId)
+			}
+		} else {
+			args = append(args, "--force-create")
+		}
+
+		// Ask for other useful run command flags
+		fmt.Print("Specify cloud provider (default: aws): ")
+		cloud, _ := reader.ReadString('\n')
+		cloud = strings.TrimSpace(cloud)
+		if cloud != "" {
+			args = append(args, "--cloud", cloud)
+		}
+
+		fmt.Print("Specify region (default is based on cloud): ")
+		region, _ := reader.ReadString('\n')
+		region = strings.TrimSpace(region)
+		if region != "" {
+			args = append(args, "--region", region)
+		}
+
+		fmt.Print("Clean up cluster after run? (y/n, default: n): ")
+		cleanup, _ := reader.ReadString('\n')
+		cleanup = strings.TrimSpace(strings.ToLower(cleanup))
+		if cleanup == "y" || cleanup == "yes" {
+			args = append(args, "--clean")
+		}
+
+		return args
+	} else if cmdPath == "cluster create" {
+		// Handle cluster create command
+		fmt.Print("Enter cloud provider (aws, gcp, azure): ")
+		cloud, _ := reader.ReadString('\n')
+		cloud = strings.TrimSpace(cloud)
+		if cloud != "" {
+			args = append(args, "--cloud", cloud)
+		}
+
+		fmt.Print("Enter region: ")
+		region, _ := reader.ReadString('\n')
+		region = strings.TrimSpace(region)
+		if region != "" {
+			args = append(args, "--region", region)
+		}
+
+		return args
+	}
+
+	// For other commands, use generic argument handling
+	minArgs := 1 // Default minimum
+	i := 1
+	for {
+		argumentName := fmt.Sprintf("Argument %d", i)
+		fmt.Printf("Enter %s: ", argumentName)
+		inputArg, _ := reader.ReadString('\n')
+		inputArg = strings.TrimSpace(inputArg)
+
+		if inputArg != "" {
+			args = append(args, inputArg)
+		}
+
+		// Check if we've collected the minimum required arguments
+		if i >= minArgs {
+			// Ask if the user wants to add more arguments
+			fmt.Print("Add another argument? (y/n): ")
+			answer, _ := reader.ReadString('\n')
+			answer = strings.TrimSpace(strings.ToLower(answer))
+			if answer != "y" && answer != "yes" {
+				break
+			}
+		}
+
+		i++
+	}
+
+	return args
 }
 
 // ExecuteUI starts the interactive UI mode
@@ -311,6 +416,11 @@ func ExecuteUI() {
 
 		// Get the Cobra command
 		cmd := cmdToExecute.CobraCmd()
+
+		// Always prompt for command-specific input in UI mode
+		reader := bufio.NewReader(os.Stdin)
+		additionalArgs := promptForCommandInput(strings.Join(displayPath, " "), reader)
+		subArgs = append(subArgs, additionalArgs...)
 
 		// Set up args for the command
 		cmd.SetArgs(subArgs)

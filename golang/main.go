@@ -59,7 +59,7 @@ func main() {
 	rootCmd.AddCommand(cmd.NewBillingCmd())
 	rootCmd.AddCommand(cmd.NewCliCmd())
 	rootCmd.AddCommand(cmd.NewAISuggestCmd())
-	
+
 	// Add UI command
 	rootCmd.AddCommand(&cobra.Command{
 		Use:   "ui",
