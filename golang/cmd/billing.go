@@ -43,7 +43,7 @@ type PaymentMethodResponse struct {
 }
 
 type PaymentMethodsResponse struct {
-	PaymentMethods []string `json:"payment_methods"`
+	PaymentMethods []PaymentMethod `json:"payment_methods"`
 }
 
 func NewBillingCmd() *cobra.Command {
@@ -330,11 +330,16 @@ func getPaymentMethods() ([]PaymentMethod, error) {
 		return nil, fmt.Errorf("Failed to get payment methods: Status code %d", resp.StatusCode)
 	}
 
-	var paymentMethods []PaymentMethod
-	if err := json.NewDecoder(resp.Body).Decode(&paymentMethods); err != nil {
+	var response PaymentMethodsResponse
+	if err := json.NewDecoder(resp.Body).Decode(&response); err != nil {
+		// If we fail to decode as a response with an array, try decoding as an empty object
+		// This handles the case when there are no payment methods
+		if err.Error() == "json: cannot unmarshal object into Go value of type cmd.PaymentMethodsResponse" {
+			return []PaymentMethod{}, nil
+		}
 		return nil, fmt.Errorf("Error decoding payment methods: %v", err)
 	}
 
-	return paymentMethods, nil
+	return response.PaymentMethods, nil
 }
 
