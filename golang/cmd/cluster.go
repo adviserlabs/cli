@@ -513,7 +513,7 @@ func NewClusterCmd() *cobra.Command {
 			instanceType, _ := cmd.Flags().GetString("instance-type")
 			instanceCount, _ := cmd.Flags().GetInt("instance-count")
 			region, _ := cmd.Flags().GetString("region")
-			cloudProvider, _ := cmd.Flags().GetString("cloud-provider")
+			cloudProvider, _ := cmd.Flags().GetString("cloud")
 			statusFilter, _ := cmd.Flags().GetString("status")
 			
 			// Parse status filter into a slice if provided
@@ -521,7 +521,7 @@ func NewClusterCmd() *cobra.Command {
 			var showingDefaultFilter bool
 			if statusFilter != "" {
 				// Check for special "all" value
-				if strings.ToLower(statusFilter) == "all" or strings.ToLower(statusFilter) == "any" {
+				if strings.ToLower(statusFilter) == "all" || strings.ToLower(statusFilter) == "any" {
 					// Don't set any status filters to show all statuses
 					statusFilters = []string{}
 				} else {
@@ -662,7 +662,7 @@ func NewClusterCmd() *cobra.Command {
 				
 				// Show info message about default filtering if applicable
 				if showingDefaultFilter {
-					log.Info("Since no cluster statuses were specified, only READY clusters are shown. Pass --status=all to see clusters of any status.")
+					log.Info("No cluster statuses specified: only READY clusters shown. Pass --status=all to see any/all statuses.")
 				}
 			}
 		},
@@ -673,7 +673,7 @@ func NewClusterCmd() *cobra.Command {
 	listCmd.Flags().String("instance-type", "", "Filter clusters by instance type (substring match)")
 	listCmd.Flags().Int("instance-count", 0, "Filter clusters by minimum instance count")
 	listCmd.Flags().String("region", "", "Filter clusters by region (substring match)")
-	listCmd.Flags().String("cloud-provider", "", "Filter clusters by cloud provider (substring match)")
+	listCmd.Flags().String("cloud", "", "Filter clusters by cloud provider (substring match)")
 
 	// Add flags for delete command
 	deleteCmd.Flags().String("id", "", "Cluster ID to delete")
