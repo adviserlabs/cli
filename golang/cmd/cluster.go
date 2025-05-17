@@ -17,6 +17,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/adviserlabs/cli/golang/utils/cloudtypes"
+	"github.com/adviserlabs/cli/golang/utils/cloudutil"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
@@ -69,7 +70,9 @@ func NewClusterCmd() *cobra.Command {
 			}
 
 			// Get values from flags if provided
-			cloud, _ := cmd.Flags().GetString("cloud")
+			cloudRaw, _ := cmd.Flags().GetString("cloud")
+			// Normalize cloud immediately
+			cloud := cloudutil.NormalizeCloudProvider(cloudRaw)
 			region, _ := cmd.Flags().GetString("region")
 			instanceType, _ := cmd.Flags().GetString("instance-type")
 			workDir, _ := cmd.Flags().GetString("workdir")
@@ -87,8 +90,8 @@ func NewClusterCmd() *cobra.Command {
 						Key:    "cloud",
 						Prompt: "Enter the cloud provider:",
 						Validator: func(input string) bool {
-							input = strings.ToLower(input)
-							return input == "aws" || input == "azure" || input == "gcp"
+							normalized := cloudutil.NormalizeCloudProvider(input)
+							return normalized == "aws" || normalized == "azure" || normalized == "gcp"
 						},
 						Default:     "aws",
 						ErrorPrompt: "Please choose between aws, azure, and gcp.",
@@ -96,7 +99,7 @@ func NewClusterCmd() *cobra.Command {
 				}
 
 				cloudInfo := utils.CollectInputFields(cloudFields)
-				cloudValue = cloudInfo["cloud"]
+				cloudValue = cloudutil.NormalizeCloudProvider(cloudInfo["cloud"])
 			}
 
 			// Now prompt for region with appropriate default based on selected cloud provider
@@ -513,7 +516,14 @@ func NewClusterCmd() *cobra.Command {
 			instanceType, _ := cmd.Flags().GetString("instance-type")
 			instanceCount, _ := cmd.Flags().GetInt("instance-count")
 			region, _ := cmd.Flags().GetString("region")
-			cloudProvider, _ := cmd.Flags().GetString("cloud")
+			cloudRaw, _ := cmd.Flags().GetString("cloud")
+			
+			// Only normalize cloud provider if explicitly provided
+			var cloudProvider string
+			if cloudRaw != "" {
+				cloudProvider = cloudutil.NormalizeCloudProvider(cloudRaw)
+			}
+			
 			statusFilter, _ := cmd.Flags().GetString("status")
 			
 			// Parse status filter into a slice if provided

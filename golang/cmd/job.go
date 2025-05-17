@@ -18,6 +18,7 @@ import (
 	"github.com/olekukonko/tablewriter"
 	"github.com/spf13/cobra"
 
+	"github.com/adviserlabs/cli/golang/utils/cloudutil"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 
@@ -228,14 +229,17 @@ func NewJobCmd() *cobra.Command {
 			}
 
 			// Check which cloud provider was used
-			cloud, ok := job["cloud"].(string)
+			cloudRaw, ok := job["cloud"].(string)
 			if !ok {
 				log.Error("Could not determine cloud provider for job")
 				return
 			}
+			
+			// Normalize cloud provider
+			cloud := cloudutil.NormalizeCloudProvider(cloudRaw)
 
 			// Handle AWS cloud
-			if strings.ToLower(cloud) == "aws" {
+			if cloud == "aws" {
 				// Validate credentials to ensure AWS keys are available
 				valid, errMsg := credentials.ValidateCredentials()
 				if !valid {
@@ -333,7 +337,7 @@ func NewJobCmd() *cobra.Command {
 				}
 
 				log.Info(fmt.Sprintf("Successfully downloaded all files from S3 bucket %s to %s", bucketName, destination))
-			} else if strings.ToLower(cloud) == "azure" {
+			} else if cloud == "azure" {
 				// Get Azure credentials from backend
 				azureReq, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/get-azure-credential", backendURL), nil)
 				if err != nil {

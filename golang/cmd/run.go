@@ -16,6 +16,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/adviserlabs/cli/golang/utils/cloudtypes"
+	"github.com/adviserlabs/cli/golang/utils/cloudutil"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/dirutil"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
@@ -108,7 +109,9 @@ func NewRunCmd() *cobra.Command {
 			setup, _ := cmd.Flags().GetString("setup")
 			workDir, _ := cmd.Flags().GetString("workdir")
 			mountDir, _ := cmd.Flags().GetString("mount")
-			cloud, _ := cmd.Flags().GetString("cloud")
+			cloudRaw, _ := cmd.Flags().GetString("cloud")
+			// Normalize cloud provider
+			cloud := cloudutil.NormalizeCloudProvider(cloudRaw)
 			region, _ := cmd.Flags().GetString("region")
 			instanceType, _ := cmd.Flags().GetString("instance-type")
 			forceCreate, _ := cmd.Flags().GetBool("force-create")
