@@ -448,7 +448,7 @@ func NewClusterCmd() *cobra.Command {
 	listCmd := &cobra.Command{
 		Use:   "list",
 		Short: "List clusters",
-		Long:  "List all clusters, optionally including deleted/used ones",
+		Long:  "List all clusters, optionally including deleted/used ones, with filtering options",
 		Run: func(cmd *cobra.Command, args []string) {
 			log.Debug("Running cluster list command")
 
@@ -509,44 +509,171 @@ func NewClusterCmd() *cobra.Command {
 				return
 			}
 
-			// Get the include-all flag
-			includeAll, _ := cmd.Flags().GetBool("include-all")
+			// Get the flags
+			instanceType, _ := cmd.Flags().GetString("instance-type")
+			instanceCount, _ := cmd.Flags().GetInt("instance-count")
+			region, _ := cmd.Flags().GetString("region")
+			cloudProvider, _ := cmd.Flags().GetString("cloud-provider")
+			statusFilter, _ := cmd.Flags().GetString("status")
+			
+			// Parse status filter into a slice if provided
+			var statusFilters []string
+			var showingDefaultFilter bool
+			if statusFilter != "" {
+				// Check for special "all" value
+				if strings.ToLower(statusFilter) == "all" or strings.ToLower(statusFilter) == "any" {
+					// Don't set any status filters to show all statuses
+					statusFilters = []string{}
+				} else {
+					statusFilters = strings.Split(statusFilter, ",")
+					// Trim spaces from each status
+					for i := range statusFilters {
+						statusFilters[i] = strings.TrimSpace(statusFilters[i])
+					}
+				}
+			} else {
+				// Default to showing only READY clusters
+				statusFilters = []string{"ready"}
+				showingDefaultFilter = true
+			}
 
 			// Create a table for output
 			table := tablewriter.NewWriter(os.Stdout)
-			table.SetHeader([]string{"ID", "CLUSTER NAME", "STATUS", "CLOUD", "INSTANCE_TYPE"})
+			table.SetHeader([]string{"ID", "CLUSTER NAME", "STATUS", "CLOUD", "INSTANCE_TYPE", "REGION", "INSTANCE_COUNT"})
 			table.SetBorder(false)
 
-			// Populate the table
+			// Populate the table with filtered results
 			hasRows := false
 			for _, cluster := range clusters {
-				// Skip deleted or failed clusters unless include-all flag is set
-				status := cluster["status"].(string)
-				if !includeAll && (status == "DELETED" || status == "FAILED") {
-					continue
+				// Filter by status if specified
+				if len(statusFilters) > 0 {
+					status, exists := cluster["status"]
+					if !exists {
+						log.Info("Field 'status' not returned by server for some clusters")
+						continue
+					}
+					
+					statusString := strings.ToLower(fmt.Sprintf("%v", status))
+					statusMatch := false
+					for _, filter := range statusFilters {
+						if strings.Contains(statusString, strings.ToLower(filter)) {
+							statusMatch = true
+							break
+						}
+					}
+					
+					if !statusMatch {
+						continue
+					}
+				}
+
+				// Apply filters
+				if instanceType != "" {
+					instanceTypeVal, exists := cluster["instance_type"]
+					if !exists {
+						log.Info("Field 'instance_type' not returned by server for some clusters")
+						continue
+					}
+					if !strings.Contains(strings.ToLower(fmt.Sprintf("%v", instanceTypeVal)), strings.ToLower(instanceType)) {
+						continue
+					}
+				}
+
+				if instanceCount > 0 {
+					instanceCountVal, exists := cluster["instance_count"]
+					if !exists {
+						log.Info("Field 'instance_count' not returned by server for some clusters")
+						continue
+					}
+					
+					// Try to convert to int for comparison
+					var count int
+					switch v := instanceCountVal.(type) {
+					case float64:
+						count = int(v)
+					case int:
+						count = v
+					case string:
+						parsedCount, err := fmt.Sscanf(v, "%d", &count)
+						if err != nil || parsedCount != 1 {
+							log.Info(fmt.Sprintf("Could not parse instance_count value '%v' as integer", v))
+							continue
+						}
+					default:
+						log.Info(fmt.Sprintf("Unexpected type for instance_count: %T", instanceCountVal))
+						continue
+					}
+					
+					if count < instanceCount {
+						continue
+					}
+				}
+
+				if region != "" {
+					regionVal, exists := cluster["region"]
+					if !exists {
+						log.Info("Field 'region' not returned by server for some clusters")
+						continue
+					}
+					if !strings.Contains(strings.ToLower(fmt.Sprintf("%v", regionVal)), strings.ToLower(region)) {
+						continue
+					}
+				}
+
+				if cloudProvider != "" {
+					cloudVal, exists := cluster["cloud"]
+					if !exists {
+						log.Info("Field 'cloud' not returned by server for some clusters")
+						continue
+					}
+					if !strings.Contains(strings.ToLower(fmt.Sprintf("%v", cloudVal)), strings.ToLower(cloudProvider)) {
+						continue
+					}
+				}
+
+				// Get values with safe fallbacks for table display
+				regionVal := "N/A"
+				if val, exists := cluster["region"]; exists {
+					regionVal = fmt.Sprintf("%v", val)
+				}
+				
+				instanceCountVal := "N/A"
+				if val, exists := cluster["instance_count"]; exists {
+					instanceCountVal = fmt.Sprintf("%v", val)
 				}
 
 				table.Append([]string{
 					fmt.Sprintf("%v", cluster["id"]),
 					fmt.Sprintf("%v", cluster["name"]),
-					status,
+					fmt.Sprintf("%v", cluster["status"]),
 					fmt.Sprintf("%v", cluster["cloud"]),
 					fmt.Sprintf("%v", cluster["instance_type"]),
+					regionVal,
+					instanceCountVal,
 				})
 				hasRows = true
 			}
 
 			// Display the table if there are rows
 			if !hasRows {
-				log.Info("All clusters are deleted, failed, or otherwise not available. To see them, pass --include-all.")
+				log.Info("No clusters matched your filter criteria. Try modifying your filters.")
 			} else {
 				table.Render()
+				
+				// Show info message about default filtering if applicable
+				if showingDefaultFilter {
+					log.Info("Since no cluster statuses were specified, only READY clusters are shown. Pass --status=all to see clusters of any status.")
+				}
 			}
 		},
 	}
 
 	// Add flags
-	listCmd.Flags().Bool("include-all", false, "Include deleted or unavailable clusters")
+	listCmd.Flags().String("status", "", "Filter clusters by status (comma-separated list for multiple statuses, eg 'ready,down', or 'all' to show all statuses)")
+	listCmd.Flags().String("instance-type", "", "Filter clusters by instance type (substring match)")
+	listCmd.Flags().Int("instance-count", 0, "Filter clusters by minimum instance count")
+	listCmd.Flags().String("region", "", "Filter clusters by region (substring match)")
+	listCmd.Flags().String("cloud-provider", "", "Filter clusters by cloud provider (substring match)")
 
 	// Add flags for delete command
 	deleteCmd.Flags().String("id", "", "Cluster ID to delete")

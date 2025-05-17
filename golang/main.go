@@ -41,7 +41,11 @@ func main() {
 	if acpUrl == "" {
 		acpUrl = "https://acp.adviser.sh"
 	}
-	log.Debug(fmt.Sprintf("DEBUG MODE - Backend URL=%v, ACP URL=%v", backendURL, acpUrl))
+	aimlUrl := os.Getenv("AIML_URL")
+	if acpUrl == "" {
+		acpUrl = "https://aiml.adviser.sh"
+	}
+	log.Debug(fmt.Sprintf("DEBUG MODE - Servers\n  Backend=%v,\n  ACP=%v,\n  AIML=%v", backendURL, acpUrl, aimlUrl))
 
 	// Add all subcommands
 	rootCmd.AddCommand(cmd.NewClusterCmd())
