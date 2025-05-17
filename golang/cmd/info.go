@@ -76,7 +76,7 @@ func NewCliInfoCmd() *cobra.Command {
 					defer cancel()
 
 					// Create a new request with context
-					req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/api/v1/user/profile", backendURL), nil)
+					req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/api/v1/user/profile/", backendURL), nil)
 					if err == nil {
 						req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
 

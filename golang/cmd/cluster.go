@@ -474,7 +474,7 @@ func NewClusterCmd() *cobra.Command {
 			if backendURL == "" {
 				backendURL = "https://api.adviser.sh"
 			}
-			listClustersURL := fmt.Sprintf("%s/api/v1/users/clusters", backendURL)
+			listClustersURL := fmt.Sprintf("%s/api/v1/users/clusters/", backendURL)
 
 			// Fetch the clusters from backend
 			client := &http.Client{}

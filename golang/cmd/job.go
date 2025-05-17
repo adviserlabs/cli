@@ -70,7 +70,7 @@ func NewJobCmd() *cobra.Command {
 			}
 
 			// Create request
-			req, err := http.NewRequest("GET", backendURL+"/api/v1/users/jobs", nil)
+			req, err := http.NewRequest("GET", backendURL+"/api/v1/users/jobs/", nil)
 			if err != nil {
 				log.Error(fmt.Sprintf("Failed to create request: %v", err))
 				return
@@ -185,7 +185,7 @@ func NewJobCmd() *cobra.Command {
 			}
 
 			// Verify if job_id is valid
-			req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/users/jobs/%s", backendURL, jobID), nil)
+			req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/users/jobs/%s/", backendURL, jobID), nil)
 			if err != nil {
 				log.Error(fmt.Sprintf("Failed to create request: %v", err))
 				return
@@ -339,7 +339,7 @@ func NewJobCmd() *cobra.Command {
 				log.Info(fmt.Sprintf("Successfully downloaded all files from S3 bucket %s to %s", bucketName, destination))
 			} else if cloud == "azure" {
 				// Get Azure credentials from backend
-				azureReq, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/get-azure-credential", backendURL), nil)
+				azureReq, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/get-azure-credential/", backendURL), nil)
 				if err != nil {
 					log.Error(fmt.Sprintf("Failed to create Azure credentials request: %v", err))
 					return

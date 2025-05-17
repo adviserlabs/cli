@@ -115,7 +115,7 @@ func NewInviteCmd() *cobra.Command {
 			client := &http.Client{}
 			req, err := http.NewRequest(
 				"POST",
-				fmt.Sprintf("%s/api/v1/invite", backendURL),
+				fmt.Sprintf("%s/api/v1/invite/", backendURL),
 				bytes.NewBuffer(jsonData),
 			)
 			if err != nil {

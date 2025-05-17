@@ -139,7 +139,7 @@ func NewSignupCmd() *cobra.Command {
 
 			// Send signup request
 			resp, err := http.Post(
-				fmt.Sprintf("%s/api/v1/signup", backendURL),
+				fmt.Sprintf("%s/api/v1/signup/", backendURL),
 				"application/json",
 				bytes.NewBuffer(jsonData),
 			)
@@ -156,7 +156,7 @@ func NewSignupCmd() *cobra.Command {
 				log.Info("Signup Initiated. Check your email to validate it and complete the signup process.")
 			} else {
 				log.Error("Back-end Signup Initiation Failure. Please contact your Adviser technical support team. Reference your email address.")
-				log.Debug(fmt.Sprintf("Failure on %s/api/v1/signup %d %s", backendURL, resp.StatusCode, string(body)))
+				log.Debug(fmt.Sprintf("Failure on %s/api/v1/signup/ %d %s", backendURL, resp.StatusCode, string(body)))
 			}
 		},
 	}
