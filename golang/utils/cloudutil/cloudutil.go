@@ -15,20 +15,20 @@ func NormalizeCloudProvider(cloud string) string {
 	cloud = strings.ToLower(cloud)
 
 	// AWS variations
-	if cloud == "aws" || strings.Contains(cloud, "aws") || 
-	   strings.Contains(cloud, "amazon") {
+	if cloud == "aws" || strings.Contains(cloud, "aws") ||
+		strings.Contains(cloud, "amazon") {
 		return "aws"
 	}
 
 	// Azure variations
-	if cloud == "azure" || strings.Contains(cloud, "azure") || 
-	   strings.Contains(cloud, "microsoft") {
+	if cloud == "azure" || strings.Contains(cloud, "azure") ||
+		strings.Contains(cloud, "microsoft") {
 		return "azure"
 	}
 
 	// GCP variations
-	if cloud == "gcp" || strings.Contains(cloud, "gcp") || 
-	   strings.Contains(cloud, "google") {
+	if cloud == "gcp" || strings.Contains(cloud, "gcp") ||
+		strings.Contains(cloud, "google") {
 		return "gcp"
 	}
 

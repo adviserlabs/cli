@@ -517,15 +517,15 @@ func NewClusterCmd() *cobra.Command {
 			instanceCount, _ := cmd.Flags().GetInt("instance-count")
 			region, _ := cmd.Flags().GetString("region")
 			cloudRaw, _ := cmd.Flags().GetString("cloud")
-			
+
 			// Only normalize cloud provider if explicitly provided
 			var cloudProvider string
 			if cloudRaw != "" {
 				cloudProvider = cloudutil.NormalizeCloudProvider(cloudRaw)
 			}
-			
+
 			statusFilter, _ := cmd.Flags().GetString("status")
-			
+
 			// Parse status filter into a slice if provided
 			var statusFilters []string
 			var showingDefaultFilter bool
@@ -562,7 +562,7 @@ func NewClusterCmd() *cobra.Command {
 						log.Info("Field 'status' not returned by server for some clusters")
 						continue
 					}
-					
+
 					statusString := strings.ToLower(fmt.Sprintf("%v", status))
 					statusMatch := false
 					for _, filter := range statusFilters {
@@ -571,7 +571,7 @@ func NewClusterCmd() *cobra.Command {
 							break
 						}
 					}
-					
+
 					if !statusMatch {
 						continue
 					}
@@ -595,7 +595,7 @@ func NewClusterCmd() *cobra.Command {
 						log.Info("Field 'instance_count' not returned by server for some clusters")
 						continue
 					}
-					
+
 					// Try to convert to int for comparison
 					var count int
 					switch v := instanceCountVal.(type) {
@@ -613,7 +613,7 @@ func NewClusterCmd() *cobra.Command {
 						log.Info(fmt.Sprintf("Unexpected type for instance_count: %T", instanceCountVal))
 						continue
 					}
-					
+
 					if count < instanceCount {
 						continue
 					}
@@ -646,7 +646,7 @@ func NewClusterCmd() *cobra.Command {
 				if val, exists := cluster["region"]; exists {
 					regionVal = fmt.Sprintf("%v", val)
 				}
-				
+
 				instanceCountVal := "N/A"
 				if val, exists := cluster["instance_count"]; exists {
 					instanceCountVal = fmt.Sprintf("%v", val)
@@ -669,7 +669,7 @@ func NewClusterCmd() *cobra.Command {
 				log.Info("No clusters matched your filter criteria. Try modifying your filters.")
 			} else {
 				table.Render()
-				
+
 				// Show info message about default filtering if applicable
 				if showingDefaultFilter {
 					log.Info("No cluster statuses specified: only READY clusters shown. Pass --status=all to see any/all statuses.")

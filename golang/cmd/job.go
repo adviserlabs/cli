@@ -234,7 +234,7 @@ func NewJobCmd() *cobra.Command {
 				log.Error("Could not determine cloud provider for job")
 				return
 			}
-			
+
 			// Normalize cloud provider
 			cloud := cloudutil.NormalizeCloudProvider(cloudRaw)
 
