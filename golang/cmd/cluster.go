@@ -453,7 +453,13 @@ func NewClusterCmd() *cobra.Command {
 		Short: "List clusters",
 		Long:  "List all clusters, optionally including deleted/used ones, with filtering options",
 		Run: func(cmd *cobra.Command, args []string) {
-			log.Debug("Running cluster list command")
+			"""
+			TODO: implement the capability to output JSON by way of commandline flag.
+
+			Also be sure this can be called from other parts of the CLI. For example, the
+			cmd/run.go needs to call this routine to get a list of clusters on which it may
+			schedule jobs.
+			"""
 
 			// Validate user credentials
 			isValid, errMsg := credentials.ValidateCredentials()

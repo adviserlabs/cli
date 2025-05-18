@@ -120,10 +120,32 @@ func NewRunCmd() *cobra.Command {
 			storageType, _ := cmd.Flags().GetString("storage-type")
 			storageSizeStr, _ := cmd.Flags().GetString("storage-size")
 
-			if !forceCreate && cluster == "" {
-				log.Error("Please specify a cluster ID using the --cluster flag or use --force-create to create a new cluster.")
-				return
-			}
+			"""
+			TODO: implement these Desired behaviours:
+
+			We want --cloud/--region/--instance-type/--instance-count to do
+			filtering exactly as in the 'cluster list' code (in fact, probably
+			should call out to it to have it do the work, but with a special
+			option to return the results in a JSON to use here)
+
+			Run the task on the first READY cluster that matches the filtering
+			criteria.
+
+			If --force-create passed and no cluster is found, create a cluster
+			with the required parameters. But if cluster is found, use it,
+			don’t create a cluster! Log an info saying that a cluster was
+			found, so no need to force-create one.
+
+			If not --force-create and no READY cluster is found that matches
+			the given types, abort with error and let them know about
+			--force-create.
+
+			If they pass --cluster then use that cluster but follow logic from
+			above as though only a single cluster was located. If it's READY,
+			use it, if not, abort telling them to use force-create, and if
+			force-create passed, ignore if cluster is READY or create new
+			cluster if cluster is not READY.
+			"""
 
 			if cluster != "" {
 				// Strip non-numeric characters from before the end of the string
@@ -135,8 +157,6 @@ func NewRunCmd() *cobra.Command {
 					return
 				}
 
-				region = "FromAdviserDB"
-
 				log.Debug(fmt.Sprintf("Using ClusterID=%s and Will Collect Region from AdviserDB", cluster))
 			}
 
@@ -147,17 +167,18 @@ func NewRunCmd() *cobra.Command {
 
 			if mountDir == "" {
 				mountDir = "output"
-				log.Info("Mount directory not specified. Defaulting to 'output'. Please make sure the job output is saved in this directory.")
+				log.Info("Mount directory not specified, defaulting to 'output'. Please make sure the job output is saved in this directory.")
 			}
 
 			if cloud == "" {
 				cloud = "aws"
+				log.Info("Cloud not specified, defaulting to 'AWS'")
 			}
 			cloud = strings.ToLower(cloud)
 
 			// Unlike cluster create, setup should only happen if explicitly requested
 			if setup == "" {
-				setup = "echo 'NoSetupAtRun'"
+				setup = "echo 'NO-OP'"
 			}
 
 			// Check if mount directory exists in workdir and is empty
@@ -183,7 +204,7 @@ func NewRunCmd() *cobra.Command {
 
 			// Handle storage parameters
 			if storageType != "" {
-				log.Debug(fmt.Sprintf("Storage-Type of %s should be generated per node.", storageType))
+				log.Debug(fmt.Sprintf("Storage-Type of %s generated per node.", storageType))
 			}
 
 			if storageSizeStr != "" {

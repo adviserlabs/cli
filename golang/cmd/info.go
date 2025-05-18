@@ -63,9 +63,9 @@ func NewCliInfoCmd() *cobra.Command {
 			var userName, userEmail, orgName string
 
 			// Default values in case API call fails
-			userName = "API Call Failed"
-			userEmail = "API Call Failed"
-			orgName = "API Call Failed"
+			userName = "Unknown (Not Logged In)"
+			userEmail = "Unknown (Not Logged In)"
+			orgName = "Unknown (Not Logged In)"
 
 			// Load credentials for authentication
 			credentials, err := credentials.LoadCredentials()
