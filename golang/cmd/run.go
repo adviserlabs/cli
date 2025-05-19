@@ -120,44 +120,6 @@ func NewRunCmd() *cobra.Command {
 			storageType, _ := cmd.Flags().GetString("storage-type")
 			storageSizeStr, _ := cmd.Flags().GetString("storage-size")
 
-			// TODO: implement these Desired behaviours:
-			//
-			// We want --cloud/--region/--instance-type/--instance-count to do
-			// filtering exactly as in the 'cluster list' code (in fact, probably
-			// should call out to it to have it do the work, but with a special
-			// option to return the results in a JSON to use here)
-			//
-			// Run the task on the first READY cluster that matches the filtering
-			// criteria.
-			//
-			// If --force-create passed and no cluster is found, create a cluster
-			// with the required parameters. But if cluster is found, use it,
-			// don't create a cluster! Log an info saying that a cluster was
-			// found, so no need to force-create one.
-			//
-			// If not --force-create and no READY cluster is found that matches
-			// the given types, abort with error and let them know about
-			// --force-create.
-			//
-			// If they pass --cluster then use that cluster but follow logic from
-			// above as though only a single cluster was located. If it's READY,
-			// use it, if not, abort telling them to use force-create, and if
-			// force-create passed, ignore if cluster is READY or create new
-			// cluster if cluster is not READY.
-
-			if cluster != "" {
-				// Strip non-numeric characters from before the end of the string
-				cluster = regexp.MustCompile(`[0-9]+$`).FindStringSubmatch(cluster)[0]
-
-				// Check if the resulting string is numeric
-				if !regexp.MustCompile(`^[0-9]+$`).MatchString(cluster) {
-					log.Error(fmt.Sprintf("Invalid cluster ID: %s", cluster))
-					return
-				}
-
-				log.Debug(fmt.Sprintf("Using ClusterID=%s and Will Collect Region from AdviserDB", cluster))
-			}
-
 			// Set defaults
 			if workDir == "" {
 				workDir = "."
@@ -168,15 +130,146 @@ func NewRunCmd() *cobra.Command {
 				log.Info("Mount directory not specified, defaulting to 'output'. Please make sure the job output is saved in this directory.")
 			}
 
+			// Unlike cluster create, setup should only happen if explicitly requested
+			if setup == "" {
+				setup = "echo 'NO-OP'"
+			}
+
+			// We need to find or create an appropriate cluster
+			var selectedCluster map[string]interface{}
+			var clusterID string
+			var needToCreateCluster bool
+
+			// First, handle the case where a specific cluster ID is provided
+			if cluster != "" {
+				// Strip non-numeric characters from before the end of the string
+				match := regexp.MustCompile(`[0-9]+$`).FindStringSubmatch(cluster)
+				if match == nil || len(match) == 0 {
+					log.Error(fmt.Sprintf("Invalid cluster ID format: %s", cluster))
+					return
+				}
+				
+				cluster = match[0]
+
+				// Check if the resulting string is numeric
+				if !regexp.MustCompile(`^[0-9]+$`).MatchString(cluster) {
+					log.Error(fmt.Sprintf("Invalid cluster ID: %s", cluster))
+					return
+				}
+
+				log.Debug(fmt.Sprintf("Looking up specific cluster with ID=%s", cluster))
+				
+				// Use the cluster list functionality to find the specified cluster
+				filter := ClusterFilter{
+					// Empty StatusFilters means "all statuses"
+					StatusFilters: []string{},
+				}
+				
+				clusters, err := ListClusters(filter)
+				if err != nil {
+					log.Error(fmt.Sprintf("Failed to list clusters: %v", err))
+					return
+				}
+				
+				// Find the specified cluster
+				for _, c := range clusters {
+					id := fmt.Sprintf("%v", c["id"])
+					if id == cluster {
+						selectedCluster = c
+						clusterID = id
+						break
+					}
+				}
+				
+				if selectedCluster == nil {
+					log.Error(fmt.Sprintf("Cluster with ID %s not found", cluster))
+					return
+				}
+				
+				// Check if the cluster is READY
+				status := strings.ToLower(fmt.Sprintf("%v", selectedCluster["status"]))
+				if status != "ready" {
+					if !forceCreate {
+						log.Error(fmt.Sprintf("Cluster %s is not in READY state (current state: %s). Use --force-create to create a new cluster.", clusterID, status))
+						return
+					} else {
+						log.Info(fmt.Sprintf("Cluster %s is not in READY state. Will create a new cluster as --force-create was specified.", clusterID))
+						selectedCluster = nil
+						clusterID = ""
+						needToCreateCluster = true
+					}
+				} else {
+					log.Info(fmt.Sprintf("Using existing cluster %s in READY state", clusterID))
+				}
+			} else {
+				// No specific cluster ID provided, search for a matching READY cluster
+				log.Debug("Searching for a suitable READY cluster")
+				
+				// Use the cluster list functionality to find matching clusters
+				filter := ClusterFilter{
+					StatusFilters:  []string{"ready"},
+					InstanceType:   instanceType,
+					Region:         region,
+					CloudProvider:  cloud,
+				}
+				
+				clusters, err := ListClusters(filter)
+				if err != nil {
+					log.Error(fmt.Sprintf("Failed to list clusters: %v", err))
+					return
+				}
+				
+				// Pick the first matching cluster if any
+				if len(clusters) > 0 {
+					selectedCluster = clusters[0]
+					clusterID = fmt.Sprintf("%v", selectedCluster["id"])
+					log.Info(fmt.Sprintf("Found matching READY cluster with ID %s", clusterID))
+				} else {
+					log.Debug("No matching READY clusters found")
+					if !forceCreate {
+						log.Error("No matching READY clusters found. Use --force-create to create a new cluster.")
+						return
+					}
+					needToCreateCluster = true
+				}
+			}
+
+			// If we found a cluster, try to use its attributes if we don't have them already
+			if selectedCluster != nil {
+				// Get the instance type from the selected cluster if not specified
+				if instanceType == "" {
+					if typeVal, exists := selectedCluster["instance_type"]; exists {
+						instanceType = fmt.Sprintf("%v", typeVal)
+						log.Debug(fmt.Sprintf("Using instance type %s from selected cluster", instanceType))
+					}
+				}
+				
+				// Get the region from the selected cluster if not specified
+				if region == "" {
+					if regionVal, exists := selectedCluster["region"]; exists {
+						region = fmt.Sprintf("%v", regionVal)
+						log.Debug(fmt.Sprintf("Using region %s from selected cluster", region))
+					}
+				}
+				
+				// Get the cloud provider from the selected cluster if not specified
+				if cloud == "" {
+					if cloudVal, exists := selectedCluster["cloud"]; exists {
+						cloud = cloudutil.NormalizeCloudProvider(fmt.Sprintf("%v", cloudVal))
+						log.Debug(fmt.Sprintf("Using cloud %s from selected cluster", cloud))
+					}
+				}
+			}
+			
+			// Set cloud and instance type defaults if still not specified
 			if cloud == "" {
 				cloud = "aws"
 				log.Info("Cloud not specified, defaulting to 'AWS'")
 			}
 			cloud = strings.ToLower(cloud)
-
-			// Unlike cluster create, setup should only happen if explicitly requested
-			if setup == "" {
-				setup = "echo 'NO-OP'"
+			
+			if instanceType == "" {
+				instanceType = cloudtypes.GetDefaultInstanceType(cloud)
 			}
 
 			// Check if mount directory exists in workdir and is empty
@@ -222,11 +315,6 @@ func NewRunCmd() *cobra.Command {
 			// Combine args into a single run command
 			runCommand := strings.Join(args, " ")
 
-			// Set default instance type if not specified
-			if instanceType == "" {
-				instanceType = cloudtypes.GetDefaultInstanceType(cloud)
-			}
-
 			// Create zip file in CWD for upload to ACP
 			zipPath := "Adviser-Cloudproxy-User-Workdir.zip"
 			if err := ziputil.CreateZipFile(zipPath, workDir); err != nil {
@@ -241,8 +329,7 @@ func NewRunCmd() *cobra.Command {
 			var acpRequestBody bytes.Buffer
 			writer := multipart.NewWriter(&acpRequestBody)
 
-			// Add form fields
-			// Use region from flag or prompt if it's not provided
+			// Only prompt for region if we don't have one from flags or selected cluster
 			if region == "" {
 				// If cloud is set, prompt with appropriate default
 				if cloud != "" {
@@ -263,7 +350,9 @@ func NewRunCmd() *cobra.Command {
 
 			var acpRequestFields map[string]string
 
-			if forceCreate {
+			if needToCreateCluster || (forceCreate && selectedCluster == nil) {
+				// Creating a new cluster
+				log.Info("Creating a new cluster with the specified parameters")
 				acpRequestFields = map[string]string{
 					"cloud":         cloud,
 					"region":        region,
@@ -273,17 +362,19 @@ func NewRunCmd() *cobra.Command {
 					"run":           runCommand,
 					"mount":         mountDir,
 					"clean":         fmt.Sprintf("%v", clean),
-					"force_create":  fmt.Sprintf("%v", forceCreate),
+					"force_create":  "true",
 				}
 			} else {
+				// Using existing cluster
+				log.Info(fmt.Sprintf("Using existing cluster %s", clusterID))
 				acpRequestFields = map[string]string{
-					"cluster_id":   cluster,
+					"cluster_id":   clusterID,
 					"work_dir":     workDir,
 					"setup":        setup,
 					"run":          runCommand,
 					"mount":        mountDir,
-					"clean":        "false", // Putting a false here since Skypilot doesn't allow cleanup during run
-					"force_create": fmt.Sprintf("%v", forceCreate),
+					"clean":        fmt.Sprintf("%v", clean),
+					"force_create": "false",
 				}
 			}
 

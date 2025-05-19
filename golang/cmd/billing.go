@@ -342,4 +342,3 @@ func getPaymentMethods() ([]PaymentMethod, error) {
 
 	return response.PaymentMethods, nil
 }
-

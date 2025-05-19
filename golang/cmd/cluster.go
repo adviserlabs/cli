@@ -40,19 +40,19 @@ type DeleteClusterRequest struct {
 
 // ClusterFilter contains parameters for filtering the list of clusters
 type ClusterFilter struct {
-	StatusFilters  []string
-	InstanceType   string
-	InstanceCount  int
-	Region         string
-	CloudProvider  string
-	OutputFormat   string
+	StatusFilters []string
+	InstanceType  string
+	InstanceCount int
+	Region        string
+	CloudProvider string
+	OutputFormat  string
 }
 
 // ListClusters retrieves and optionally filters clusters for the current user.
 // It can be called from other parts of the codebase.
 func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 	log := logger.GetLogger()
-	
+
 	// Validate user credentials
 	isValid, errMsg := credentials.ValidateCredentials()
 	if !isValid {
@@ -205,7 +205,7 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 // RenderClusterOutput renders the clusters list in the specified format
 func RenderClusterOutput(clusters []map[string]interface{}, format string, showingDefaultFilter bool) {
 	log := logger.GetLogger()
-	
+
 	if len(clusters) == 0 {
 		log.Info("No clusters matched your filter criteria. Try modifying your filters.")
 		return
@@ -701,7 +701,7 @@ func NewClusterCmd() *cobra.Command {
 		Long:  "List all clusters, optionally including deleted/used ones, with filtering options",
 		Run: func(cmd *cobra.Command, args []string) {
 			log := logger.GetLogger()
-			
+
 			// Get the flags
 			instanceType, _ := cmd.Flags().GetString("instance-type")
 			instanceCount, _ := cmd.Flags().GetInt("instance-count")
@@ -739,12 +739,12 @@ func NewClusterCmd() *cobra.Command {
 			}
 
 			filter := ClusterFilter{
-				StatusFilters:  statusFilters,
-				InstanceType:   instanceType,
-				InstanceCount:  instanceCount,
-				Region:         region,
-				CloudProvider:  cloudProvider,
-				OutputFormat:   outputFormat,
+				StatusFilters: statusFilters,
+				InstanceType:  instanceType,
+				InstanceCount: instanceCount,
+				Region:        region,
+				CloudProvider: cloudProvider,
+				OutputFormat:  outputFormat,
 			}
 
 			// Get filtered clusters
