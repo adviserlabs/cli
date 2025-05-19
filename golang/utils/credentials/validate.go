@@ -101,7 +101,7 @@ func getAccessKey(credentials map[string]string) (bool, error) {
 		backendURL = "https://api.adviser.sh"
 	}
 
-	req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/access-key", backendURL), nil)
+	req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/access-key/", backendURL), nil)
 	if err != nil {
 		return false, err
 	}

@@ -17,6 +17,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/adviserlabs/cli/golang/utils/cloudtypes"
+	"github.com/adviserlabs/cli/golang/utils/cloudutil"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
@@ -35,6 +36,253 @@ type DeleteClusterRequest struct {
 	ClusterName    string         `json:"cluster_name"`
 	AWSCredentials AWSCredentials `json:"aws_credentials"`
 	Cloud          string         `json:"cloud"`
+}
+
+// ClusterFilter contains parameters for filtering the list of clusters
+type ClusterFilter struct {
+	StatusFilters []string
+	InstanceType  string
+	InstanceCount int
+	Region        string
+	CloudProvider string
+	OutputFormat  string
+}
+
+// ListClusters retrieves and optionally filters clusters for the current user.
+// It can be called from other parts of the codebase.
+func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
+	log := logger.GetLogger()
+
+	// Validate user credentials
+	isValid, errMsg := credentials.ValidateCredentials()
+	if !isValid {
+		return nil, fmt.Errorf("please log in to list clusters: %s", errMsg)
+	}
+
+	// Load credentials
+	creds, err := credentials.LoadCredentials()
+	if err != nil {
+		return nil, fmt.Errorf("failed to load credentials: %v", err)
+	}
+
+	// API endpoint to list clusters
+	backendURL := os.Getenv("BACKEND_URL")
+	if backendURL == "" {
+		backendURL = "https://api.adviser.sh"
+	}
+	listClustersURL := fmt.Sprintf("%s/api/v1/users/clusters/", backendURL)
+
+	// Fetch the clusters from backend
+	client := &http.Client{}
+	req, err := http.NewRequest("GET", listClustersURL, nil)
+	if err != nil {
+		return nil, fmt.Errorf("error creating request: %v", err)
+	}
+	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("error fetching clusters: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("failed to retrieve clusters: status=%d, response=%s",
+			resp.StatusCode, string(body))
+	}
+
+	// Parse the response
+	var clusters []map[string]interface{}
+	if err := json.NewDecoder(resp.Body).Decode(&clusters); err != nil {
+		return nil, fmt.Errorf("error parsing response: %v", err)
+	}
+
+	// Check if there are clusters
+	if len(clusters) == 0 {
+		return []map[string]interface{}{}, nil
+	}
+
+	// Filter the clusters
+	filteredClusters := make([]map[string]interface{}, 0)
+	for _, cluster := range clusters {
+		// Filter by status if specified
+		if len(filter.StatusFilters) > 0 {
+			status, exists := cluster["status"]
+			if !exists {
+				log.Debug("Field 'status' not returned by server for some clusters")
+				continue
+			}
+
+			statusString := strings.ToLower(fmt.Sprintf("%v", status))
+			statusMatch := false
+			for _, statusFilter := range filter.StatusFilters {
+				if strings.Contains(statusString, strings.ToLower(statusFilter)) {
+					statusMatch = true
+					break
+				}
+			}
+
+			if !statusMatch {
+				continue
+			}
+		}
+
+		// Apply instance type filter
+		if filter.InstanceType != "" {
+			instanceTypeVal, exists := cluster["instance_type"]
+			if !exists {
+				log.Debug("Field 'instance_type' not returned by server for some clusters")
+				continue
+			}
+			if !strings.Contains(strings.ToLower(fmt.Sprintf("%v", instanceTypeVal)), strings.ToLower(filter.InstanceType)) {
+				continue
+			}
+		}
+
+		// Apply instance count filter
+		if filter.InstanceCount > 0 {
+			instanceCountVal, exists := cluster["instance_count"]
+			if !exists {
+				log.Debug("Field 'instance_count' not returned by server for some clusters")
+				continue
+			}
+
+			// Try to convert to int for comparison
+			var count int
+			switch v := instanceCountVal.(type) {
+			case float64:
+				count = int(v)
+			case int:
+				count = v
+			case string:
+				parsedCount, err := fmt.Sscanf(v, "%d", &count)
+				if err != nil || parsedCount != 1 {
+					log.Debug(fmt.Sprintf("Could not parse instance_count value '%v' as integer", v))
+					continue
+				}
+			default:
+				log.Debug(fmt.Sprintf("Unexpected type for instance_count: %T", instanceCountVal))
+				continue
+			}
+
+			if count < filter.InstanceCount {
+				continue
+			}
+		}
+
+		// Apply region filter
+		if filter.Region != "" {
+			regionVal, exists := cluster["region"]
+			if !exists {
+				log.Debug("Field 'region' not returned by server for some clusters")
+				continue
+			}
+			if !strings.Contains(strings.ToLower(fmt.Sprintf("%v", regionVal)), strings.ToLower(filter.Region)) {
+				continue
+			}
+		}
+
+		// Apply cloud provider filter
+		if filter.CloudProvider != "" {
+			cloudVal, exists := cluster["cloud"]
+			if !exists {
+				log.Debug("Field 'cloud' not returned by server for some clusters")
+				continue
+			}
+			if !strings.Contains(strings.ToLower(fmt.Sprintf("%v", cloudVal)), strings.ToLower(filter.CloudProvider)) {
+				continue
+			}
+		}
+
+		// Add cluster to filtered results
+		filteredClusters = append(filteredClusters, cluster)
+	}
+
+	return filteredClusters, nil
+}
+
+// RenderClusterOutput renders the clusters list in the specified format
+func RenderClusterOutput(clusters []map[string]interface{}, format string, showingDefaultFilter bool) {
+	log := logger.GetLogger()
+
+	if len(clusters) == 0 {
+		log.Info("No clusters matched your filter criteria. Try modifying your filters.")
+		return
+	}
+
+	switch strings.ToLower(format) {
+	case "json":
+		// Convert to JSON and print
+		jsonOutput, err := json.MarshalIndent(clusters, "", "  ")
+		if err != nil {
+			log.Error(fmt.Sprintf("Error converting to JSON: %v", err))
+			return
+		}
+		fmt.Println(string(jsonOutput))
+
+	case "csv":
+		// Print as CSV
+		fmt.Println("ID,CLUSTER NAME,STATUS,CLOUD,INSTANCE_TYPE,REGION,INSTANCE_COUNT")
+		for _, cluster := range clusters {
+			// Get values with safe fallbacks
+			regionVal := "N/A"
+			if val, exists := cluster["region"]; exists {
+				regionVal = fmt.Sprintf("%v", val)
+			}
+
+			instanceCountVal := "N/A"
+			if val, exists := cluster["instance_count"]; exists {
+				instanceCountVal = fmt.Sprintf("%v", val)
+			}
+
+			fmt.Printf("%v,%v,%v,%v,%v,%v,%v\n",
+				cluster["id"],
+				cluster["name"],
+				cluster["status"],
+				cluster["cloud"],
+				cluster["instance_type"],
+				regionVal,
+				instanceCountVal)
+		}
+
+	default: // "table" or any other unrecognized format
+		// Create a table for output
+		table := tablewriter.NewWriter(os.Stdout)
+		table.SetHeader([]string{"ID", "CLUSTER NAME", "STATUS", "CLOUD", "INSTANCE_TYPE", "REGION", "INSTANCE_COUNT"})
+		table.SetBorder(false)
+
+		// Populate the table with filtered results
+		for _, cluster := range clusters {
+			// Get values with safe fallbacks for table display
+			regionVal := "N/A"
+			if val, exists := cluster["region"]; exists {
+				regionVal = fmt.Sprintf("%v", val)
+			}
+
+			instanceCountVal := "N/A"
+			if val, exists := cluster["instance_count"]; exists {
+				instanceCountVal = fmt.Sprintf("%v", val)
+			}
+
+			table.Append([]string{
+				fmt.Sprintf("%v", cluster["id"]),
+				fmt.Sprintf("%v", cluster["name"]),
+				fmt.Sprintf("%v", cluster["status"]),
+				fmt.Sprintf("%v", cluster["cloud"]),
+				fmt.Sprintf("%v", cluster["instance_type"]),
+				regionVal,
+				instanceCountVal,
+			})
+		}
+
+		table.Render()
+
+		// Show info message about default filtering if applicable
+		if showingDefaultFilter {
+			log.Info("No cluster statuses specified: only READY clusters shown. Pass --status=all to see any/all statuses.")
+		}
+	}
 }
 
 func NewClusterCmd() *cobra.Command {
@@ -69,7 +317,9 @@ func NewClusterCmd() *cobra.Command {
 			}
 
 			// Get values from flags if provided
-			cloud, _ := cmd.Flags().GetString("cloud")
+			cloudRaw, _ := cmd.Flags().GetString("cloud")
+			// Normalize cloud immediately
+			cloud := cloudutil.NormalizeCloudProvider(cloudRaw)
 			region, _ := cmd.Flags().GetString("region")
 			instanceType, _ := cmd.Flags().GetString("instance-type")
 			workDir, _ := cmd.Flags().GetString("workdir")
@@ -87,8 +337,8 @@ func NewClusterCmd() *cobra.Command {
 						Key:    "cloud",
 						Prompt: "Enter the cloud provider:",
 						Validator: func(input string) bool {
-							input = strings.ToLower(input)
-							return input == "aws" || input == "azure" || input == "gcp"
+							normalized := cloudutil.NormalizeCloudProvider(input)
+							return normalized == "aws" || normalized == "azure" || normalized == "gcp"
 						},
 						Default:     "aws",
 						ErrorPrompt: "Please choose between aws, azure, and gcp.",
@@ -96,7 +346,7 @@ func NewClusterCmd() *cobra.Command {
 				}
 
 				cloudInfo := utils.CollectInputFields(cloudFields)
-				cloudValue = cloudInfo["cloud"]
+				cloudValue = cloudutil.NormalizeCloudProvider(cloudInfo["cloud"])
 			}
 
 			// Now prompt for region with appropriate default based on selected cloud provider
@@ -448,105 +698,74 @@ func NewClusterCmd() *cobra.Command {
 	listCmd := &cobra.Command{
 		Use:   "list",
 		Short: "List clusters",
-		Long:  "List all clusters, optionally including deleted/used ones",
+		Long:  "List all clusters, optionally including deleted/used ones, with filtering options",
 		Run: func(cmd *cobra.Command, args []string) {
-			log.Debug("Running cluster list command")
+			log := logger.GetLogger()
 
-			// Validate user credentials
-			isValid, errMsg := credentials.ValidateCredentials()
-			if !isValid {
-				log.Error("Please log in to list clusters: " + errMsg)
-				return
+			// Get the flags
+			instanceType, _ := cmd.Flags().GetString("instance-type")
+			instanceCount, _ := cmd.Flags().GetInt("instance-count")
+			region, _ := cmd.Flags().GetString("region")
+			cloudRaw, _ := cmd.Flags().GetString("cloud")
+			outputFormat, _ := cmd.Flags().GetString("output")
+
+			// Only normalize cloud provider if explicitly provided
+			var cloudProvider string
+			if cloudRaw != "" {
+				cloudProvider = cloudutil.NormalizeCloudProvider(cloudRaw)
 			}
 
-			// Load credentials
-			creds, err := credentials.LoadCredentials()
-			if err != nil {
-				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
-				return
-			}
+			statusFilter, _ := cmd.Flags().GetString("status")
 
-			// API endpoint to list clusters
-			backendURL := os.Getenv("BACKEND_URL")
-			if backendURL == "" {
-				backendURL = "https://api.adviser.sh"
-			}
-			listClustersURL := fmt.Sprintf("%s/api/v1/users/clusters", backendURL)
-
-			// Fetch the clusters from backend
-			client := &http.Client{}
-			req, err := http.NewRequest("GET", listClustersURL, nil)
-			if err != nil {
-				log.Error(fmt.Sprintf("Error creating request: %v", err))
-				return
-			}
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
-
-			resp, err := client.Do(req)
-			if err != nil {
-				log.Error(fmt.Sprintf("Error fetching clusters: %v", err))
-				return
-			}
-			defer resp.Body.Close()
-
-			if resp.StatusCode != http.StatusOK {
-				body, _ := io.ReadAll(resp.Body)
-				log.Error(fmt.Sprintf("Failed to retrieve clusters: status=%d, response=%s",
-					resp.StatusCode, string(body)))
-				return
-			}
-
-			// Parse the response
-			var clusters []map[string]interface{}
-			if err := json.NewDecoder(resp.Body).Decode(&clusters); err != nil {
-				log.Error(fmt.Sprintf("Error parsing response: %v", err))
-				return
-			}
-
-			// Check if there are clusters
-			if len(clusters) == 0 {
-				log.Info("No clusters found.")
-				return
-			}
-
-			// Get the include-all flag
-			includeAll, _ := cmd.Flags().GetBool("include-all")
-
-			// Create a table for output
-			table := tablewriter.NewWriter(os.Stdout)
-			table.SetHeader([]string{"ID", "CLUSTER NAME", "STATUS", "CLOUD", "INSTANCE_TYPE"})
-			table.SetBorder(false)
-
-			// Populate the table
-			hasRows := false
-			for _, cluster := range clusters {
-				// Skip deleted or failed clusters unless include-all flag is set
-				status := cluster["status"].(string)
-				if !includeAll && (status == "DELETED" || status == "FAILED") {
-					continue
+			// Parse status filter into a slice if provided
+			var statusFilters []string
+			var showingDefaultFilter bool
+			if statusFilter != "" {
+				// Check for special "all" value
+				if strings.ToLower(statusFilter) == "all" || strings.ToLower(statusFilter) == "any" {
+					// Don't set any status filters to show all statuses
+					statusFilters = []string{}
+				} else {
+					statusFilters = strings.Split(statusFilter, ",")
+					// Trim spaces from each status
+					for i := range statusFilters {
+						statusFilters[i] = strings.TrimSpace(statusFilters[i])
+					}
 				}
-
-				table.Append([]string{
-					fmt.Sprintf("%v", cluster["id"]),
-					fmt.Sprintf("%v", cluster["name"]),
-					status,
-					fmt.Sprintf("%v", cluster["cloud"]),
-					fmt.Sprintf("%v", cluster["instance_type"]),
-				})
-				hasRows = true
-			}
-
-			// Display the table if there are rows
-			if !hasRows {
-				log.Info("All clusters are deleted, failed, or otherwise not available. To see them, pass --include-all.")
 			} else {
-				table.Render()
+				// Default to showing only READY clusters
+				statusFilters = []string{"ready"}
+				showingDefaultFilter = true
 			}
+
+			filter := ClusterFilter{
+				StatusFilters: statusFilters,
+				InstanceType:  instanceType,
+				InstanceCount: instanceCount,
+				Region:        region,
+				CloudProvider: cloudProvider,
+				OutputFormat:  outputFormat,
+			}
+
+			// Get filtered clusters
+			clusters, err := ListClusters(filter)
+			if err != nil {
+				log.Error(err.Error())
+				return
+			}
+
+			// Render the output in the requested format
+			RenderClusterOutput(clusters, outputFormat, showingDefaultFilter)
 		},
 	}
 
-	// Add flags
-	listCmd.Flags().Bool("include-all", false, "Include deleted or unavailable clusters")
+	// Add flags for list command
+	listCmd.Flags().String("status", "", "Filter clusters by status (comma-separated list for multiple statuses, eg 'ready,down', or 'all' to show all statuses)")
+	listCmd.Flags().String("instance-type", "", "Filter clusters by instance type (substring match)")
+	listCmd.Flags().Int("instance-count", 0, "Filter clusters by minimum instance count")
+	listCmd.Flags().String("region", "", "Filter clusters by region (substring match)")
+	listCmd.Flags().String("cloud", "", "Filter clusters by cloud provider (substring match)")
+	listCmd.Flags().String("output", "table", "Output format: table, json, or csv (default: table)")
 
 	// Add flags for delete command
 	deleteCmd.Flags().String("id", "", "Cluster ID to delete")
