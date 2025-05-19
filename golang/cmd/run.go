@@ -120,32 +120,30 @@ func NewRunCmd() *cobra.Command {
 			storageType, _ := cmd.Flags().GetString("storage-type")
 			storageSizeStr, _ := cmd.Flags().GetString("storage-size")
 
-			"""
-			TODO: implement these Desired behaviours:
-
-			We want --cloud/--region/--instance-type/--instance-count to do
-			filtering exactly as in the 'cluster list' code (in fact, probably
-			should call out to it to have it do the work, but with a special
-			option to return the results in a JSON to use here)
-
-			Run the task on the first READY cluster that matches the filtering
-			criteria.
-
-			If --force-create passed and no cluster is found, create a cluster
-			with the required parameters. But if cluster is found, use it,
-			don’t create a cluster! Log an info saying that a cluster was
-			found, so no need to force-create one.
-
-			If not --force-create and no READY cluster is found that matches
-			the given types, abort with error and let them know about
-			--force-create.
-
-			If they pass --cluster then use that cluster but follow logic from
-			above as though only a single cluster was located. If it's READY,
-			use it, if not, abort telling them to use force-create, and if
-			force-create passed, ignore if cluster is READY or create new
-			cluster if cluster is not READY.
-			"""
+			// TODO: implement these Desired behaviours:
+			//
+			// We want --cloud/--region/--instance-type/--instance-count to do
+			// filtering exactly as in the 'cluster list' code (in fact, probably
+			// should call out to it to have it do the work, but with a special
+			// option to return the results in a JSON to use here)
+			//
+			// Run the task on the first READY cluster that matches the filtering
+			// criteria.
+			//
+			// If --force-create passed and no cluster is found, create a cluster
+			// with the required parameters. But if cluster is found, use it,
+			// don't create a cluster! Log an info saying that a cluster was
+			// found, so no need to force-create one.
+			//
+			// If not --force-create and no READY cluster is found that matches
+			// the given types, abort with error and let them know about
+			// --force-create.
+			//
+			// If they pass --cluster then use that cluster but follow logic from
+			// above as though only a single cluster was located. If it's READY,
+			// use it, if not, abort telling them to use force-create, and if
+			// force-create passed, ignore if cluster is READY or create new
+			// cluster if cluster is not READY.
 
 			if cluster != "" {
 				// Strip non-numeric characters from before the end of the string
