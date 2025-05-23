@@ -148,7 +148,7 @@ func NewRunCmd() *cobra.Command {
 					log.Error(fmt.Sprintf("Invalid cluster ID format: %s", cluster))
 					return
 				}
-				
+
 				cluster = match[0]
 
 				// Check if the resulting string is numeric
@@ -158,19 +158,19 @@ func NewRunCmd() *cobra.Command {
 				}
 
 				log.Debug(fmt.Sprintf("Looking up specific cluster with ID=%s", cluster))
-				
+
 				// Use the cluster list functionality to find the specified cluster
 				filter := ClusterFilter{
 					// Empty StatusFilters means "all statuses"
 					StatusFilters: []string{},
 				}
-				
+
 				clusters, err := ListClusters(filter)
 				if err != nil {
 					log.Error(fmt.Sprintf("Failed to list clusters: %v", err))
 					return
 				}
-				
+
 				// Find the specified cluster
 				for _, c := range clusters {
 					id := fmt.Sprintf("%v", c["id"])
@@ -180,12 +180,12 @@ func NewRunCmd() *cobra.Command {
 						break
 					}
 				}
-				
+
 				if selectedCluster == nil {
 					log.Error(fmt.Sprintf("Cluster with ID %s not found", cluster))
 					return
 				}
-				
+
 				// Check if the cluster is READY
 				status := strings.ToLower(fmt.Sprintf("%v", selectedCluster["status"]))
 				if status != "ready" {
@@ -204,32 +204,28 @@ func NewRunCmd() *cobra.Command {
 			} else {
 				// No specific cluster ID provided, search for a matching READY cluster
 				log.Debug("Searching for a suitable READY cluster")
-				
+
 				// Use the cluster list functionality to find matching clusters
 				filter := ClusterFilter{
-					StatusFilters:  []string{"ready"},
-					InstanceType:   instanceType,
-					Region:         region,
-					CloudProvider:  cloud,
+					StatusFilters: []string{"ready"},
+					InstanceType:  instanceType,
+					Region:        region,
+					CloudProvider: cloud,
 				}
-				
+
 				clusters, err := ListClusters(filter)
 				if err != nil {
 					log.Error(fmt.Sprintf("Failed to list clusters: %v", err))
 					return
 				}
-				
+
 				// Pick the first matching cluster if any
 				if len(clusters) > 0 {
 					selectedCluster = clusters[0]
 					clusterID = fmt.Sprintf("%v", selectedCluster["id"])
 					log.Info(fmt.Sprintf("Found matching READY cluster with ID %s", clusterID))
 				} else {
-					log.Debug("No matching READY clusters found")
-					if !forceCreate {
-						log.Error("No matching READY clusters found. Use --force-create to create a new cluster.")
-						return
-					}
+					log.Debug("No matching READY clusters found, will create a new cluster")
 					needToCreateCluster = true
 				}
 			}
@@ -243,7 +239,7 @@ func NewRunCmd() *cobra.Command {
 						log.Debug(fmt.Sprintf("Using instance type %s from selected cluster", instanceType))
 					}
 				}
-				
+
 				// Get the region from the selected cluster if not specified
 				if region == "" {
 					if regionVal, exists := selectedCluster["region"]; exists {
@@ -251,7 +247,7 @@ func NewRunCmd() *cobra.Command {
 						log.Debug(fmt.Sprintf("Using region %s from selected cluster", region))
 					}
 				}
-				
+
 				// Get the cloud provider from the selected cluster if not specified
 				if cloud == "" {
 					if cloudVal, exists := selectedCluster["cloud"]; exists {
@@ -260,14 +256,22 @@ func NewRunCmd() *cobra.Command {
 					}
 				}
 			}
-			
+
 			// Set cloud and instance type defaults if still not specified
 			if cloud == "" {
+				// TODO: other defaults depending on something? for example if
+				// they have mostly clusters in Azure? default to Azure.
 				cloud = "aws"
 				log.Info("Cloud not specified, defaulting to 'AWS'")
 			}
 			cloud = strings.ToLower(cloud)
-			
+
+			// Set region default if not specified
+			if region == "" {
+				region = regionutil.GetDefaultRegion(cloud)
+				log.Info(fmt.Sprintf("Region not specified, defaulting to '%s'", region))
+			}
+
 			if instanceType == "" {
 				instanceType = cloudtypes.GetDefaultInstanceType(cloud)
 			}

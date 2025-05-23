@@ -96,9 +96,9 @@ func getAccessKey(credentials map[string]string) (bool, error) {
 		return false, fmt.Errorf("Access token not found in credentials")
 	}
 
-	backendURL := os.Getenv("BACKEND_URL")
+	backendURL := os.Getenv("ACP_URL")
 	if backendURL == "" {
-		backendURL = "https://api.adviser.sh"
+		backendURL = "https://acp.adviser.sh"
 	}
 
 	req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/access-key/", backendURL), nil)

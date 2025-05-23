@@ -53,9 +53,9 @@ func NewCliInfoCmd() *cobra.Command {
 			log.Debug("Collecting Session/User Info from API Server")
 			// Load environment variables
 			_ = godotenv.Load()
-			backendURL := os.Getenv("BACKEND_URL")
+			backendURL := os.Getenv("ACP_URL")
 			if backendURL == "" {
-				backendURL = "https://api.adviser.sh"
+				backendURL = "https://acp.adviser.sh"
 			}
 
 			// Get user profile information

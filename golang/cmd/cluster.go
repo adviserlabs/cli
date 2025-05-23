@@ -66,9 +66,9 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 	}
 
 	// API endpoint to list clusters
-	backendURL := os.Getenv("BACKEND_URL")
+	backendURL := os.Getenv("ACP_URL")
 	if backendURL == "" {
-		backendURL = "https://api.adviser.sh"
+		backendURL = "https://acp.adviser.sh"
 	}
 	listClustersURL := fmt.Sprintf("%s/api/v1/users/clusters/", backendURL)
 
@@ -693,8 +693,6 @@ func NewClusterCmd() *cobra.Command {
 		},
 	}
 
-	// List subcommand - This will use the Adviser Legacy Backend server
-	// Use API_SERVER=api.adviser.sh
 	listCmd := &cobra.Command{
 		Use:   "list",
 		Short: "List clusters",
