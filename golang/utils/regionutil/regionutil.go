@@ -3,8 +3,7 @@ package regionutil
 // GetDefaultRegion returns the appropriate default region based on the cloud provider
 func GetDefaultRegion(cloud string) string {
 	// Default regions for different cloud providers
-	// TODO: If user is logged in, check the cluster table to see what is the most common
-	// region used, and return that. Failing that, return the values here
+	// TODO: ask AIML for a default region. fallback on these dumb values if it times out in 1s.
 	switch cloud {
 	case "aws":
 		return "us-west-2"

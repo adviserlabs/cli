@@ -259,8 +259,7 @@ func NewRunCmd() *cobra.Command {
 
 			// Set cloud and instance type defaults if still not specified
 			if cloud == "" {
-				// TODO: other defaults depending on something? for example if
-				// they have mostly clusters in Azure? default to Azure.
+				// TODO: ask AIML to suggest a region, fallback on this dumb default if timeout in 2s
 				cloud = "aws"
 				log.Info("Cloud not specified, defaulting to 'AWS'")
 			}
