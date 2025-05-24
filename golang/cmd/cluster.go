@@ -794,9 +794,15 @@ func NewClusterCmd() *cobra.Command {
 
 	// Status subcommand
 	statusCmd := &cobra.Command{
-		Use:   "status",
-		Short: "Update cluster status",
-		Long:  "Update the status of a cluster. Suggested statuses: PENDING, INUSE, DELETED, READY",
+		Use:   "status --id=N STATUS",
+		Short: "Update cluster status (PENDING, INUSE, DELETED, READY)",
+		Long:  "Update the status of a cluster.\n\nSuggested statuses: PENDING, INUSE, DELETED, READY\n\nExample: adviser cluster status --id=1234 READY",
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) != 1 {
+				return fmt.Errorf("requires exactly 1 status argument (PENDING, INUSE, DELETED, READY)")
+			}
+			return nil
+		},
 		Run: func(cmd *cobra.Command, args []string) {
 			log.Debug("Running cluster status command")
 
@@ -807,7 +813,7 @@ func NewClusterCmd() *cobra.Command {
 				return
 			}
 
-			// Get cluster ID and status from flags
+			// Get cluster ID from flag
 			clusterIDRaw, err := cmd.Flags().GetString("id")
 			if err != nil {
 				log.Error(fmt.Sprintf("Error getting cluster ID: %v", err))
@@ -820,11 +826,8 @@ func NewClusterCmd() *cobra.Command {
 				return
 			}
 
-			status, err := cmd.Flags().GetString("status")
-			if err != nil {
-				log.Error(fmt.Sprintf("Error getting status: %v", err))
-				return
-			}
+			// Get status from first argument and convert to uppercase
+			status := strings.ToUpper(args[0])
 
 			// API endpoint
 			acpURL := os.Getenv("ACP_URL")
@@ -875,9 +878,7 @@ func NewClusterCmd() *cobra.Command {
 
 	// Add flags for status command
 	statusCmd.Flags().String("id", "", "Cluster ID to update")
-	statusCmd.Flags().String("status", "", "Status to set (suggested: PENDING, INUSE, DELETED, READY)")
 	_ = statusCmd.MarkFlagRequired("id")
-	_ = statusCmd.MarkFlagRequired("status")
 
 	// Add all subcommands to the cluster command
 	clusterCmd.AddCommand(createCmd)
