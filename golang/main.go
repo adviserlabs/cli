@@ -33,10 +33,6 @@ func main() {
 	}
 
 	// Print debug info if environment variable is set
-	backendURL := os.Getenv("BACKEND_URL")
-	if backendURL == "" {
-		backendURL = "https://api.adviser.sh"
-	}
 	acpUrl := os.Getenv("ACP_URL")
 	if acpUrl == "" {
 		acpUrl = "https://acp.adviser.sh"
@@ -45,7 +41,7 @@ func main() {
 	if acpUrl == "" {
 		acpUrl = "https://aiml.adviser.sh"
 	}
-	log.Debug(fmt.Sprintf("DEBUG MODE - Servers\n  Backend=%v,\n  ACP=%v,\n  AIML=%v", backendURL, acpUrl, aimlUrl))
+	log.Debug(fmt.Sprintf("DEBUG MODE - Servers\n  ACP=%v,\n  AIML=%v", acpUrl, aimlUrl))
 
 	// Add all subcommands
 	rootCmd.AddCommand(cmd.NewClusterCmd())

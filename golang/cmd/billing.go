@@ -278,9 +278,9 @@ func fetchAPIWithAuth(method, endpoint string, body []byte) (*http.Response, err
 	}
 
 	// Get backend URL from environment or use default
-	backendURL := os.Getenv("BACKEND_URL")
+	backendURL := os.Getenv("ACP_URL")
 	if backendURL == "" {
-		backendURL = "https://api.adviser.sh"
+		backendURL = "https://acp.adviser.sh"
 	}
 
 	// Load credentials

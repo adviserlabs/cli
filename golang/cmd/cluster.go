@@ -25,6 +25,27 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
+// validateAndExtractClusterID extracts numeric cluster ID from input and validates it
+func validateAndExtractClusterID(input string) (string, error) {
+	if input == "" {
+		return "", fmt.Errorf("cluster ID cannot be empty")
+	}
+
+	// Strip non-numeric characters from before the end of the string
+	matches := regexp.MustCompile(`[0-9]+$`).FindStringSubmatch(input)
+	if len(matches) == 0 {
+		return "", fmt.Errorf("no numeric cluster ID found in: %s", input)
+	}
+	clusterID := matches[0]
+
+	// Check if the resulting string is numeric
+	if !regexp.MustCompile(`^[0-9]+$`).MatchString(clusterID) {
+		return "", fmt.Errorf("invalid cluster ID: %s", clusterID)
+	}
+
+	return clusterID, nil
+}
+
 type AWSCredentials struct {
 	AwsAccessKeyID     string `json:"aws_access_key_id"`
 	AwsSecretAccessKey string `json:"aws_secret_access_key"`
@@ -66,9 +87,9 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 	}
 
 	// API endpoint to list clusters
-	backendURL := os.Getenv("BACKEND_URL")
+	backendURL := os.Getenv("ACP_URL")
 	if backendURL == "" {
-		backendURL = "https://api.adviser.sh"
+		backendURL = "https://acp.adviser.sh"
 	}
 	listClustersURL := fmt.Sprintf("%s/api/v1/users/clusters/", backendURL)
 
@@ -645,24 +666,19 @@ func NewClusterCmd() *cobra.Command {
 			}
 
 			// Get cluster ID from --id flag
-			clusterID, err := cmd.Flags().GetString("id")
+			clusterIDRaw, err := cmd.Flags().GetString("id")
 			if err != nil {
 				log.Error(fmt.Sprintf("Error getting cluster ID: %v", err))
 				return
 			}
 
-			if clusterID != "" {
-				// Strip non-numeric characters from before the end of the string
-				clusterID = regexp.MustCompile(`[0-9]+$`).FindStringSubmatch(clusterID)[0]
-
-				// Check if the resulting string is numeric
-				if !regexp.MustCompile(`^[0-9]+$`).MatchString(clusterID) {
-					log.Error(fmt.Sprintf("Invalid cluster ID: %s", clusterID))
-					return
-				}
-
-				log.Debug(fmt.Sprintf("Using ClusterID=%s", clusterID))
+			clusterID, err := validateAndExtractClusterID(clusterIDRaw)
+			if err != nil {
+				log.Error(err.Error())
+				return
 			}
+
+			log.Debug(fmt.Sprintf("Using ClusterID=%s", clusterID))
 
 			// Delete cluster using ACP
 			req, err := http.NewRequest("DELETE", fmt.Sprintf("%s/api/v1/cluster/delete/%s/", acpURL, clusterID), nil)
@@ -693,8 +709,6 @@ func NewClusterCmd() *cobra.Command {
 		},
 	}
 
-	// List subcommand - This will use the Adviser Legacy Backend server
-	// Use API_SERVER=api.adviser.sh
 	listCmd := &cobra.Command{
 		Use:   "list",
 		Short: "List clusters",
@@ -778,10 +792,99 @@ func NewClusterCmd() *cobra.Command {
 	createCmd.Flags().String("workdir", "", "Working directory to upload to the cluster")
 	createCmd.Flags().String("setup", "", "Setup command to run in the cluster")
 
+	// Status subcommand
+	statusCmd := &cobra.Command{
+		Use:   "status --id=N STATUS",
+		Short: "Update cluster status (PENDING, INUSE, DELETED, READY)",
+		Long:  "Update the status of a cluster.\n\nSuggested statuses: PENDING, INUSE, DELETED, READY\n\nExample: adviser cluster status --id=1234 READY",
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) != 1 {
+				return fmt.Errorf("requires exactly 1 status argument (PENDING, INUSE, DELETED, READY)")
+			}
+			return nil
+		},
+		Run: func(cmd *cobra.Command, args []string) {
+			log.Debug("Running cluster status command")
+
+			// Load credentials
+			creds, err := credentials.LoadCredentials()
+			if err != nil {
+				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
+				return
+			}
+
+			// Get cluster ID from flag
+			clusterIDRaw, err := cmd.Flags().GetString("id")
+			if err != nil {
+				log.Error(fmt.Sprintf("Error getting cluster ID: %v", err))
+				return
+			}
+
+			clusterID, err := validateAndExtractClusterID(clusterIDRaw)
+			if err != nil {
+				log.Error(err.Error())
+				return
+			}
+
+			// Get status from first argument and convert to uppercase
+			status := strings.ToUpper(args[0])
+
+			// API endpoint
+			acpURL := os.Getenv("ACP_URL")
+			if acpURL == "" {
+				acpURL = "https://acp.adviser.sh"
+			}
+
+			// Create request body
+			requestBody := map[string]string{
+				"status": status,
+			}
+			jsonBody, err := json.Marshal(requestBody)
+			if err != nil {
+				log.Error(fmt.Sprintf("Error marshaling request body: %v", err))
+				return
+			}
+
+			// Create and send request
+			req, err := http.NewRequest("PATCH", fmt.Sprintf("%s/api/v1/clusters/%s/status/", acpURL, clusterID), bytes.NewBuffer(jsonBody))
+			if err != nil {
+				log.Error(fmt.Sprintf("Error creating request: %v", err))
+				return
+			}
+			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+			req.Header.Set("Content-Type", "application/json")
+
+			client := &http.Client{}
+			resp, err := client.Do(req)
+			if err != nil {
+				log.Error(fmt.Sprintf("Error sending request: %v", err))
+				return
+			}
+			defer resp.Body.Close()
+
+			if resp.StatusCode != http.StatusOK {
+				body, _ := io.ReadAll(resp.Body)
+				log.Error(fmt.Sprintf("Failed to update cluster status: status=%d, response=%s",
+					resp.StatusCode, string(body)))
+				if resp.StatusCode == 403 {
+					log.Error("You probably need to login again.")
+				}
+				return
+			}
+
+			log.Info(fmt.Sprintf("Cluster %s status updated to %s", clusterID, status))
+		},
+	}
+
+	// Add flags for status command
+	statusCmd.Flags().String("id", "", "Cluster ID to update")
+	_ = statusCmd.MarkFlagRequired("id")
+
 	// Add all subcommands to the cluster command
 	clusterCmd.AddCommand(createCmd)
 	clusterCmd.AddCommand(listCmd)
 	clusterCmd.AddCommand(deleteCmd)
+	clusterCmd.AddCommand(statusCmd)
 
 	return clusterCmd
 }

@@ -68,15 +68,12 @@ make deploy
 
 ## Development
 
-You can set debug mode by editing .env. This is also where you can specify the legacy API
-and ACP API URLs.
+You can set debug mode by editing .env. Also for ACP/AIML API URLs.
 
 ```bash
 LOG_LEVEL=DEBUG
-#BACKEND_URL=http://localhost:3000
-#ACP_URL=http://localhost:8000
+#ACP_URL=http://localhost:3000
 #AIML_URL=http://localhost:5019
-BACKEND_URL=https://api.adviser.sh
-ACP_URL=https://acp.adviser.sh
-AIML_URL=https://aiml.adviser.sh
+ACP_URL=https://acp.prod.adviser.sh
+AIML_URL=https://aiml.prod.adviser.sh
 ```
