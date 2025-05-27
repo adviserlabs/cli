@@ -121,6 +121,14 @@ sign: sign-darwin
 
 .PHONY: sign-darwin
 sign-darwin:
+	@if [ -z "${AC_USERNAME}" ] ; then \
+		echo "AC_USERNAME environment variable not set.  See README for setup instructions."; \
+		exit 1 ; \
+	fi
+	@if [ -z "${AC_PASSWORD}" ] ; then \
+		echo "AC_PASSWORD environment variable not set.  See README for setup instructions."; \
+		exit 1; \
+	fi
 	@for arch in arm64 amd64; do \
 		echo "Performing codesigning and notarization for (darwin, $$arch)"; \
 		codesign -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
