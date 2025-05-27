@@ -1,5 +1,8 @@
 # Golang CLI Makefile
 
+# Environment Settings
+SHELL := /bin/bash
+
 # Variables
 BINARY_NAME=adviser
 BUILD_DIR=build
@@ -16,6 +19,7 @@ help:
 	@echo ""
 	@echo "Usage:"
 	@echo "  make build    - Build the application"
+	@echo "  make sign     - Sign generated binaries"
 	@echo "  make clean    - Remove build artifacts"
 	@echo "  make test     - Run tests"
 	@echo "  make lint     - Run linting checks"
@@ -111,6 +115,37 @@ fmt:
 	@echo "Removing errant whitespace..."
 	@find . -name '*.go' -exec sed -i '' 's/ $$//g' {} \;
 	@echo "Do \`git diff\` to understand any changes fmt did."
+
+.PHONY: sign
+sign: sign-darwin
+
+.PHONY: sign-darwin
+sign-darwin:
+	@for arch in arm64 amd64; do \
+		echo "Performing codesigning and notarization for (darwin, $$arch)"; \
+		codesign -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
+		if [ $$? != 0 ]; then \
+			echo "Signing binary..."; \
+			codesign -s "Developer ID Application: Adviser Labs Inc." -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch --options=runtime ; \
+			echo "Creating archive to notarize..."; \
+			zip "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
+		else \
+			echo "Binary was already signed [or a codesign error occurred, be careful]; skipping signing and zipping..." ; \
+		fi; \
+		if [ ! -f "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" ]; then \
+			echo "Creating archive to notarize..."; \
+			zip "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
+		fi; \
+		spctl -at install $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
+		if [ $$? != 0 ]; then \
+			echo "Submitting archive for Apple notarization (this can take a few minutes)..." ; \
+			xcrun notarytool submit "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" --apple-id ${AC_USERNAME} --password ${AC_PASSWORD} --team-id 7SJSP86HCT --wait ; \
+		else \
+			echo "Binary already appears to be notarized, skipping notarization..."; \
+		fi; \
+		rm -f "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip"; \
+		echo ""; \
+	done
 
 # Run all tasks
 .PHONY: all
