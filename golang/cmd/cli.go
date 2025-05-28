@@ -21,6 +21,7 @@ func NewCliCmd() *cobra.Command {
 	// Add subcommands
 	cliCmd.AddCommand(NewCliInfoCmd())
 	cliCmd.AddCommand(NewCliUpdateCmd())
+	cliCmd.AddCommand(NewCliDocsCmd())
 
 	return cliCmd
 }
