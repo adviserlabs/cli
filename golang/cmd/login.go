@@ -36,9 +36,9 @@ func NewLoginCmd() *cobra.Command {
 
 			// Load environment variables
 			_ = godotenv.Load()
-			backendURL := os.Getenv("BACKEND_URL")
+			backendURL := os.Getenv("ACP_URL")
 			if backendURL == "" {
-				backendURL = "https://api.adviser.sh"
+				backendURL = "https://acp.adviser.sh"
 			}
 
 			// Get email with validation
@@ -80,7 +80,7 @@ func NewLoginCmd() *cobra.Command {
 
 			// Send login request
 			resp, err := http.Post(
-				fmt.Sprintf("%s/api/v1/login", backendURL),
+				fmt.Sprintf("%s/api/v1/login/", backendURL),
 				"application/json",
 				bytes.NewBuffer(jsonData),
 			)
@@ -114,7 +114,7 @@ func NewLoginCmd() *cobra.Command {
 						revokeJSON, _ := json.Marshal(revokeData)
 
 						response, err := http.Post(
-							fmt.Sprintf("%s/api/v1/revoke-refresh-token", backendURL),
+							fmt.Sprintf("%s/api/v1/revoke-refresh-token/", backendURL),
 							"application/json",
 							bytes.NewBuffer(revokeJSON),
 						)
@@ -151,7 +151,7 @@ func NewLoginCmd() *cobra.Command {
 				// Update DB with AWS account info
 				log.Debug("Updating DB with AWS account info")
 				client := &http.Client{}
-				req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/users/clusters", backendURL), nil)
+				req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/users/clusters/", backendURL), nil)
 				if err != nil {
 					log.Error(fmt.Sprintf("Error creating request: %v", err))
 					return

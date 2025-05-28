@@ -20,11 +20,13 @@ import (
 )
 
 type PaymentMethod struct {
+	ID       string `json:"id"`
+	Last4    string `json:"last4"`
+	Brand    string `json:"brand"`
+	ExpMonth string `json:"exp_month"`
+	ExpYear  string `json:"exp_year"`
 	Name     string `json:"name"`
 	Email    string `json:"email"`
-	Last4    string `json:"last4"`
-	ExpMonth string `json:"expMonth"`
-	ExpYear  string `json:"expYear"`
 }
 
 type PaymentMethodRequest struct {
@@ -38,6 +40,10 @@ type PaymentMethodRequest struct {
 
 type PaymentMethodResponse struct {
 	PaymentMethod PaymentMethod `json:"paymentMethod"`
+}
+
+type PaymentMethodsResponse struct {
+	PaymentMethods []PaymentMethod `json:"payment_methods"`
 }
 
 func NewBillingCmd() *cobra.Command {
@@ -60,51 +66,10 @@ func NewBillingCmd() *cobra.Command {
 		Run: func(cmd *cobra.Command, args []string) {
 			log.Debug("Running billing create command")
 
-			// Validate credentials
-			valid, errMsg := credentials.ValidateCredentials()
-			if !valid {
-				log.Error("Please log in to run this command: " + errMsg)
-				return
-			}
-
-			// Get backend URL from environment or use default
-			backendURL := os.Getenv("BACKEND_URL")
-			if backendURL == "" {
-				backendURL = "https://api.adviser.sh"
-			}
-
-			// Load credentials
-			creds, err := credentials.LoadCredentials()
-			if err != nil {
-				log.Error(fmt.Sprintf("Error loading credentials: %v", err))
-				return
-			}
-
 			// Check existing payment methods
-			req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/payment/org", backendURL), nil)
+			paymentMethods, err := getPaymentMethods()
 			if err != nil {
-				log.Error(fmt.Sprintf("Error creating request: %v", err))
-				return
-			}
-
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
-
-			client := &http.Client{}
-			resp, err := client.Do(req)
-			if err != nil {
-				log.Error(fmt.Sprintf("Error fetching payment methods: %v", err))
-				return
-			}
-			defer resp.Body.Close()
-
-			if resp.StatusCode != http.StatusOK {
-				log.Error(fmt.Sprintf("Failed to get payment methods: Status code %d", resp.StatusCode))
-				return
-			}
-
-			var paymentMethods []PaymentMethod
-			if err := json.NewDecoder(resp.Body).Decode(&paymentMethods); err != nil {
-				log.Error(fmt.Sprintf("Error decoding payment methods: %v", err))
+				log.Error(err.Error())
 				return
 			}
 
@@ -115,7 +80,6 @@ func NewBillingCmd() *cobra.Command {
 
 				table := tablewriter.NewWriter(os.Stdout)
 				table.SetHeader([]string{"NAME", "EMAIL", "LAST FOUR NUMBER OF CARD", "EXP MONTH", "EXP YEAR"})
-
 				for _, pm := range paymentMethods {
 					table.Append([]string{pm.Name, pm.Email, pm.Last4, pm.ExpMonth, pm.ExpYear})
 				}
@@ -145,18 +109,9 @@ func NewBillingCmd() *cobra.Command {
 				return
 			}
 
-			req, err = http.NewRequest("POST", fmt.Sprintf("%s/api/v1/payment/org", backendURL), bytes.NewBuffer(reqBody))
+			resp, err := fetchAPIWithAuth("POST", "/api/v1/payment/org/", reqBody)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error creating request: %v", err))
-				return
-			}
-
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
-			req.Header.Set("Content-Type", "application/json")
-
-			resp, err = client.Do(req)
-			if err != nil {
-				log.Error(fmt.Sprintf("Error sending payment method: %v", err))
+				log.Error(err.Error())
 				return
 			}
 			defer resp.Body.Close()
@@ -177,8 +132,40 @@ func NewBillingCmd() *cobra.Command {
 		},
 	}
 
+	// List subcommand
+	listCmd := &cobra.Command{
+		Use:   "list",
+		Short: "List payment methods",
+		Long:  "Display all payment methods associated with your account",
+		Run: func(cmd *cobra.Command, args []string) {
+			log.Debug("Running billing list command")
+
+			// Check existing payment methods
+			paymentMethods, err := getPaymentMethods()
+			if err != nil {
+				log.Error(err.Error())
+				return
+			}
+
+			// Display payment methods
+			if len(paymentMethods) == 0 {
+				fmt.Println("You don't have any payment methods set up.")
+				fmt.Println("Use 'billing create' to add a payment method.")
+				return
+			}
+
+			table := tablewriter.NewWriter(os.Stdout)
+			table.SetHeader([]string{"NAME", "EMAIL", "LAST FOUR NUMBER OF CARD", "EXP MONTH", "EXP YEAR"})
+			for _, pm := range paymentMethods {
+				table.Append([]string{pm.Name, pm.Email, pm.Last4, pm.ExpMonth, pm.ExpYear})
+			}
+			table.Render()
+		},
+	}
+
 	// Add all subcommands to the billing command
 	billingCmd.AddCommand(createCmd)
+	billingCmd.AddCommand(listCmd)
 
 	return billingCmd
 }
@@ -281,4 +268,77 @@ func isValidCVC(cvc string) bool {
 func isValidEmail(email string) bool {
 	match, _ := regexp.MatchString(`^[^@\s]+@[^@\s]+\.[^@\s]+$`, email)
 	return match
+}
+
+func fetchAPIWithAuth(method, endpoint string, body []byte) (*http.Response, error) {
+	// Validate credentials
+	valid, errMsg := credentials.ValidateCredentials()
+	if !valid {
+		return nil, fmt.Errorf("Please log in to run this command: %s", errMsg)
+	}
+
+	// Get backend URL from environment or use default
+	backendURL := os.Getenv("ACP_URL")
+	if backendURL == "" {
+		backendURL = "https://acp.adviser.sh"
+	}
+
+	// Load credentials
+	creds, err := credentials.LoadCredentials()
+	if err != nil {
+		return nil, fmt.Errorf("Error loading credentials: %v", err)
+	}
+
+	// Create request
+	url := fmt.Sprintf("%s%s", backendURL, endpoint)
+	req, err := http.NewRequest(method, url, bytes.NewBuffer(body))
+	if err != nil {
+		return nil, fmt.Errorf("Error creating request: %v", err)
+	}
+
+	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+	if len(body) > 0 {
+		req.Header.Set("Content-Type", "application/json")
+	}
+
+	client := &http.Client{}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("Error making request: %v", err)
+	}
+
+	return resp, nil
+}
+
+func getPaymentMethods() ([]PaymentMethod, error) {
+	resp, err := fetchAPIWithAuth("GET", "/api/v1/payment/org/", nil)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	switch resp.StatusCode {
+	case http.StatusOK:
+		// Continue processing
+	case http.StatusForbidden:
+		return nil, fmt.Errorf("You are not logged in as an organization admin")
+	case http.StatusNotFound:
+		return nil, fmt.Errorf("You appear to have no organization with billing methods")
+	case http.StatusInternalServerError:
+		return nil, fmt.Errorf("Unknown error occurred. Please contact support@adviser.sh")
+	default:
+		return nil, fmt.Errorf("Failed to get payment methods: Status code %d", resp.StatusCode)
+	}
+
+	var response PaymentMethodsResponse
+	if err := json.NewDecoder(resp.Body).Decode(&response); err != nil {
+		// If we fail to decode as a response with an array, try decoding as an empty object
+		// This handles the case when there are no payment methods
+		if err.Error() == "json: cannot unmarshal object into Go value of type cmd.PaymentMethodsResponse" {
+			return []PaymentMethod{}, nil
+		}
+		return nil, fmt.Errorf("Error decoding payment methods: %v", err)
+	}
+
+	return response.PaymentMethods, nil
 }

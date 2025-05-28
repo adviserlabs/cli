@@ -20,15 +20,17 @@ go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
 Use the provided Makefile to build the CLI:
 
 ```bash
-make fmt        # Format the code
-make lint       # Run linting
-make test       # Run tests
-make build      # Build the binary
-  make mac        # Build only Mac binaries
-  make linux      # Build only Linux binaries
-  make win        # Build only Windows binaries
-make clean      # Clean build artifacts
-make all        # Run all tasks
+make fmt           # Format the code
+make lint          # Run linting
+make test          # Run tests
+make build         # Build the binary
+  make mac         # Build only Mac binaries
+  make linux       # Build only Linux binaries
+  make win         # Build only Windows binaries
+make sign          # Sign the built binaries
+  make sign-darwin # Sign the Mac binaries
+make clean         # Clean build artifacts
+make all           # Run all tasks
 ```
 
 The binary will be built in the `build/` directory. To run it:
@@ -36,6 +38,29 @@ The binary will be built in the `build/` directory. To run it:
 ```bash
 ./build/adviser-<yourOwnArch>
 ```
+
+## Signing
+
+In order to sign the binaries, you need some extra setup on your laptop.
+After completing this setup, you should be able to sign binaries using `make sign`
+after `make build`.
+
+### Setup for MacOS Signing and Notarization
+
+1. Download this certificate from Apple and add it to the `system` keychain on your
+    laptop: https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+2. Download and install the Adviser CLI Developer ID certificate and add it to the
+    `login` keychain on your laptop.  Ask a manager for this certificate.
+3. Generate an app-specific password for your Apple account on 
+    https://account.apple.com/account/manage.  A reasonable name is "Adviser
+    CLI Code Signing".
+4. Edit your `~/.zshenv` and add the following:
+```bash
+export AC_USERNAME=$(echo "<your base64 encoded apple id>" | base64 -d)
+export AC_PASSWORD=$(echo "<your base64 encoded app-specific password>" | base64 -d)
+```
+where you can generate the encoded versions via e.g. `echo "raw string" | base64`
+5. (Don't forget to `source ~/.zshenv` afterwards)
 
 ## Deploying to S3 for Public Downloads
 
@@ -48,7 +73,7 @@ make deploy
 
 ## Development
 
-You can set debug mode by editing .env.
+Setup .env:
 
 ```bash
 # this client

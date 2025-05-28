@@ -14,6 +14,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/adviserlabs/cli/golang/utils/cloudutil"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 )
@@ -278,13 +279,8 @@ func NewAISuggestCmd() *cobra.Command {
 				location = "Austin"
 			}
 
-			// Validate and normalize cloud provider
-			if cloud == "" {
-				cloud = "aws" // Default to AWS
-			} else {
-				// we can pass anything to the backend, so don't validate this
-				cloud = strings.ToLower(cloud)
-			}
+			// Normalize cloud provider using the utility function
+			cloud = cloudutil.NormalizeCloudProvider(cloud)
 
 			// Analyze workdir to get sizes and detect libraries
 			workdirSize, datasetSize, codeSize, detectedLibraries, err := analyzeWorkdir(workDir)

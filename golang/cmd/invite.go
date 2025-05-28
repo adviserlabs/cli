@@ -40,9 +40,9 @@ func NewInviteCmd() *cobra.Command {
 
 			// Load environment variables
 			_ = godotenv.Load()
-			backendURL := os.Getenv("BACKEND_URL")
+			backendURL := os.Getenv("ACP_URL")
 			if backendURL == "" {
-				backendURL = "https://api.adviser.sh"
+				backendURL = "https://acp.adviser.sh"
 			}
 
 			// Validate user credentials
@@ -115,7 +115,7 @@ func NewInviteCmd() *cobra.Command {
 			client := &http.Client{}
 			req, err := http.NewRequest(
 				"POST",
-				fmt.Sprintf("%s/api/v1/invite", backendURL),
+				fmt.Sprintf("%s/api/v1/invite/", backendURL),
 				bytes.NewBuffer(jsonData),
 			)
 			if err != nil {
