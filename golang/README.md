@@ -6,26 +6,7 @@ structure as the Python version.
 ## Structure
 
 The Go implementation uses the [Cobra](https://github.com/spf13/cobra) library
-for command-line interfaces, providing a similar structure to the Python
-version but with idiomatic Go patterns.
-
-## Commands
-
-The CLI supports the following commands:
-
-- `adviser cluster` - Create, list, or delete clusters
-  - `adviser cluster create` - Create a new cluster
-  - `adviser cluster list` - List all clusters
-  - `adviser cluster delete` - Delete a cluster by ID
-- `adviser job` - Commands related to jobs
-  - `adviser job ls` - List all jobs
-  - `adviser job download` - Download results from a job
-- `adviser run` - Run a job on a cluster
-- `adviser login` - Log in to the Adviser platform
-- `adviser signup` - Create an account on the Adviser platform
-- `adviser invite` - Invite users to your organization
-- `adviser billing` - Commands related to billing
-  - `adviser billing create` - Add a payment method
+for command-line interfaces.
 
 ## Building
 
@@ -33,7 +14,6 @@ Prerequisites:
 
 ```bash
 go get github.com/adviserlabs/cli/golang
-
 go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
 ```
 
@@ -54,7 +34,7 @@ make all        # Run all tasks
 The binary will be built in the `build/` directory. To run it:
 
 ```bash
-./build/adviser [cmd]
+./build/adviser-<yourOwnArch>
 ```
 
 ## Deploying to S3 for Public Downloads
@@ -68,17 +48,23 @@ make deploy
 
 ## Development
 
-You can set debug mode by editing .env. This is also where you can specify the legacy API
-and ACP API URLs.
+You can set debug mode by editing .env.
 
 ```bash
+# this client
 LOG_LEVEL=DEBUG
-#BACKEND_URL=http://localhost:3000
+
+## localdev
 #ACP_URL=http://localhost:8000
 #AIML_URL=http://localhost:5019
-BACKEND_URL=https://api.adviser.sh
-ACP_URL=https://acp.adviser.sh
-AIML_URL=https://aiml.adviser.sh
+
+## stage
+#ACP_URL=https://acp.stage.adviser.sh
+#AIML_URL=https://aiml.stage.adviser.sh
+
+# prod
+ACP_URL=https://acp.prod.adviser.sh
+AIML_URL=https://aiml.prod.adviser.sh
 ```
 
 # CLI Documentation
