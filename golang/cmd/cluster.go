@@ -109,8 +109,16 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("failed to retrieve clusters: status=%d, response=%s",
-			resp.StatusCode, string(body))
+		if resp.StatusCode >= 400 && resp.StatusCode < 500 {
+		  log.Info("You probably need to login again or sign up first.")
+		  log.Debug(fmt.Sprintf("4xx error: status=%d, response=%s", resp.StatusCode, string(body)))
+		} else if resp.StatusCode >= 500 {
+		  log.Error("An uncertain error occurred on the server, contact support@adviser.sh.")
+		  log.Debug(fmt.Sprintf("5xx error: status=%d, response=%s", resp.StatusCode, string(body)))
+		} else {
+		  fmt.Printf("Non-OK response: %s\n%s\n", resp.Status, string(body))
+		}
+		return nil, fmt.Errorf("Failed to retrieve clusters: status=%d, response=%s", resp.StatusCode, string(body))
 	}
 
 	// Parse the response
@@ -617,7 +625,15 @@ func NewClusterCmd() *cobra.Command {
 			defer resp.Body.Close()
 			if resp.StatusCode != http.StatusOK {
 				body, _ := io.ReadAll(resp.Body)
-				fmt.Printf("Non-OK response: %s\n%s\n", resp.Status, string(body))
+				if resp.StatusCode >= 400 && resp.StatusCode < 500 {
+					log.Info("You probably need to login again or sign up first.")
+					log.Debug(fmt.Sprintf("4xx error: status=%d, response=%s", resp.StatusCode, string(body)))
+				} else if resp.StatusCode >= 500 {
+					log.Error("An uncertain error occurred on the server, contact support@adviser.sh.")
+					log.Debug(fmt.Sprintf("5xx error: status=%d, response=%s", resp.StatusCode, string(body)))
+				} else {
+					log.Error(fmt.Sprintf("Failed to retrieve clusters: status=%d, response=%s", resp.StatusCode, string(body)))
+				}
 				os.Remove(zipPath)
 				return
 			}
