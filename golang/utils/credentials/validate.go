@@ -98,7 +98,7 @@ func getAccessKey(credentials map[string]string) (bool, error) {
 
 	backendURL := os.Getenv("ACP_URL")
 	if backendURL == "" {
-		backendURL = "https://acp.adviser.sh"
+		backendURL = "https://acp.prod.adviser.sh"
 	}
 
 	req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/access-key/", backendURL), nil)

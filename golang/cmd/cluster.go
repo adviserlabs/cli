@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/olekukonko/tablewriter"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/adviserlabs/cli/golang/utils/cloudtypes"
 	"github.com/adviserlabs/cli/golang/utils/cloudutil"
+	"github.com/adviserlabs/cli/golang/utils/clusterutil"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
@@ -25,26 +25,6 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
-// validateAndExtractClusterID extracts numeric cluster ID from input and validates it
-func validateAndExtractClusterID(input string) (string, error) {
-	if input == "" {
-		return "", fmt.Errorf("cluster ID cannot be empty")
-	}
-
-	// Strip non-numeric characters from before the end of the string
-	matches := regexp.MustCompile(`[0-9]+$`).FindStringSubmatch(input)
-	if len(matches) == 0 {
-		return "", fmt.Errorf("no numeric cluster ID found in: %s", input)
-	}
-	clusterID := matches[0]
-
-	// Check if the resulting string is numeric
-	if !regexp.MustCompile(`^[0-9]+$`).MatchString(clusterID) {
-		return "", fmt.Errorf("invalid cluster ID: %s", clusterID)
-	}
-
-	return clusterID, nil
-}
 
 type AWSCredentials struct {
 	AwsAccessKeyID     string `json:"aws_access_key_id"`
@@ -89,7 +69,7 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 	// API endpoint to list clusters
 	backendURL := os.Getenv("ACP_URL")
 	if backendURL == "" {
-		backendURL = "https://acp.adviser.sh"
+		backendURL = "https://acp.prod.adviser.sh"
 	}
 	listClustersURL := fmt.Sprintf("%s/api/v1/users/clusters/", backendURL)
 
@@ -326,7 +306,7 @@ func NewClusterCmd() *cobra.Command {
 		},
 	}
 
-	// Create subcommand - This will use the Adviser CloudProxy (ACP) server at ACP_URL=acp.adviser.sh
+	// Create subcommand - This will use the Adviser CloudProxy (ACP) server at ACP_URL=acp.prod.adviser.sh
 	createCmd := &cobra.Command{
 		Use:   "create",
 		Short: "Create a cluster",
@@ -342,7 +322,7 @@ func NewClusterCmd() *cobra.Command {
 			// API endpoint to create clusters
 			acpURL := os.Getenv("ACP_URL")
 			if acpURL == "" {
-				acpURL = "https://acp.adviser.sh"
+				acpURL = "https://acp.prod.adviser.sh"
 			}
 
 			// Get values from flags if provided
@@ -660,26 +640,13 @@ func NewClusterCmd() *cobra.Command {
 		},
 	}
 
-	// Delete subcommand - This will use the Adviser CloudProxy (ACP) server at ACP_URL=acp.adviser.sh
+	// Delete subcommand - This will use the Adviser CloudProxy (ACP) server at ACP_URL=acp.prod.adviser.sh
 	deleteCmd := &cobra.Command{
 		Use:   "delete",
 		Short: "Delete a cluster",
 		Long:  "Delete a cluster by ID",
 		Run: func(cmd *cobra.Command, args []string) {
 			log.Debug("Running cluster delete command")
-
-			// Load credentials
-			creds, err := credentials.LoadCredentials()
-			if err != nil {
-				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
-				return
-			}
-
-			// API endpoint to delete clusters
-			acpURL := os.Getenv("ACP_URL")
-			if acpURL == "" {
-				acpURL = "https://acp.adviser.sh"
-			}
 
 			// Get cluster ID from --id flag
 			clusterIDRaw, err := cmd.Flags().GetString("id")
@@ -688,39 +655,12 @@ func NewClusterCmd() *cobra.Command {
 				return
 			}
 
-			clusterID, err := validateAndExtractClusterID(clusterIDRaw)
-			if err != nil {
+			// Delete cluster using utility function
+			if err := clusterutil.DeleteCluster(clusterIDRaw); err != nil {
 				log.Error(err.Error())
 				return
 			}
 
-			log.Debug(fmt.Sprintf("Using ClusterID=%s", clusterID))
-
-			// Delete cluster using ACP
-			req, err := http.NewRequest("DELETE", fmt.Sprintf("%s/api/v1/cluster/delete/%s/", acpURL, clusterID), nil)
-			if err != nil {
-				log.Error(fmt.Sprintf("Error creating request: %v", err))
-				return
-			}
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
-			req.Header.Set("Content-Type", "application/json")
-			client := &http.Client{}
-			resp, err := client.Do(req)
-			if err != nil {
-				log.Error(fmt.Sprintf("Error getting Access Token. You probably need to login again. Detail: %v", err))
-				return
-			}
-			defer resp.Body.Close()
-			if resp.StatusCode != http.StatusOK {
-				body, _ := io.ReadAll(resp.Body)
-				log.Error(fmt.Sprintf("Failed to delete cluster: status=%d, response=%s",
-					resp.StatusCode, string(body)))
-				if resp.StatusCode == 403 {
-					log.Error("You probably need to login again.")
-				}
-				return
-			}
-			log.Info("Cluster deleted successfully")
 
 		},
 	}
@@ -836,7 +776,7 @@ func NewClusterCmd() *cobra.Command {
 				return
 			}
 
-			clusterID, err := validateAndExtractClusterID(clusterIDRaw)
+			clusterID, err := clusterutil.ValidateAndExtractClusterID(clusterIDRaw)
 			if err != nil {
 				log.Error(err.Error())
 				return
@@ -848,7 +788,7 @@ func NewClusterCmd() *cobra.Command {
 			// API endpoint
 			acpURL := os.Getenv("ACP_URL")
 			if acpURL == "" {
-				acpURL = "https://acp.adviser.sh"
+				acpURL = "https://acp.prod.adviser.sh"
 			}
 
 			// Create request body

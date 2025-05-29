@@ -35,7 +35,7 @@ func main() {
 	// Print debug info if environment variable is set
 	acpUrl := os.Getenv("ACP_URL")
 	if acpUrl == "" {
-		acpUrl = "https://acp.adviser.sh"
+		acpUrl = "https://acp.prod.adviser.sh"
 	}
 	aimlUrl := os.Getenv("AIML_URL")
 	if acpUrl == "" {
