@@ -42,7 +42,7 @@ func NewInviteCmd() *cobra.Command {
 			_ = godotenv.Load()
 			backendURL := os.Getenv("ACP_URL")
 			if backendURL == "" {
-				backendURL = "https://acp.adviser.sh"
+				backendURL = "https://acp.prod.adviser.sh"
 			}
 
 			// Validate user credentials

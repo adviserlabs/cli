@@ -17,6 +17,7 @@ import (
 
 	"github.com/adviserlabs/cli/golang/utils/cloudtypes"
 	"github.com/adviserlabs/cli/golang/utils/cloudutil"
+	"github.com/adviserlabs/cli/golang/utils/clusterutil"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/dirutil"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
@@ -116,7 +117,7 @@ func NewRunCmd() *cobra.Command {
 			instanceType, _ := cmd.Flags().GetString("instance-type")
 			forceCreate, _ := cmd.Flags().GetBool("force-create")
 			clean, _ := cmd.Flags().GetBool("clean")
-			cluster, _ := cmd.Flags().GetString("cluster")
+			cluster, _ := cmd.Flags().GetString("id")
 			storageType, _ := cmd.Flags().GetString("storage-type")
 			storageSizeStr, _ := cmd.Flags().GetString("storage-size")
 
@@ -312,7 +313,7 @@ func NewRunCmd() *cobra.Command {
 
 			acpURL := os.Getenv("ACP_URL")
 			if acpURL == "" {
-				acpURL = "https://acp.adviser.sh"
+				acpURL = "https://acp.prod.adviser.sh"
 			}
 
 			// Combine args into a single run command
@@ -431,6 +432,9 @@ func NewRunCmd() *cobra.Command {
 			}
 			defer runResp.Body.Close()
 
+			// Track job success for cleanup decision
+			jobSuccessful := false
+
 			if runResp.StatusCode != http.StatusOK {
 				body, _ := io.ReadAll(runResp.Body)
 				fmt.Printf("Non-OK response: %s\n%s\n", runResp.Status, string(body))
@@ -448,6 +452,8 @@ func NewRunCmd() *cobra.Command {
 				line, err := reader.ReadString('\n')
 				if err != nil {
 					if err == io.EOF {
+						// Reached end of stream successfully
+						jobSuccessful = true
 						break
 					}
 					log.Error("Job execution failed! Contact Adviser Support.")
@@ -458,8 +464,20 @@ func NewRunCmd() *cobra.Command {
 				fmt.Print(line)
 			}
 
-			// Clean up cluster if requested
-			if !clean {
+			// Clean up cluster if requested and job was successful
+			if clean {
+				if !jobSuccessful {
+					log.Info("Job failed - cluster will not be deleted despite --clean flag. You can manually delete it with 'adviser cluster delete'")
+				} else if clusterID != "" {
+					log.Info(fmt.Sprintf("Cleaning up cluster %s as --clean flag was passed and job completed successfully", clusterID))
+					if err := clusterutil.DeleteCluster(clusterID); err != nil {
+						log.Error(fmt.Sprintf("Failed to delete cluster %s: %v", clusterID, err))
+						log.Info("You may need to manually delete the cluster with 'adviser cluster delete'")
+					}
+				} else {
+					log.Info("No cluster to clean up (cluster was created and managed by the backend)")
+				}
+			} else {
 				log.Info("Cluster has been left running, since no --clean flag was passed. You can manually delete it with 'adviser cluster delete'")
 			}
 		},
@@ -472,7 +490,7 @@ func NewRunCmd() *cobra.Command {
 	runCmd.Flags().String("cloud", "", "Cloud provider (AWS, GCP, Azure)")
 	runCmd.Flags().String("region", "", "Region to use for cloud provider")
 	runCmd.Flags().String("instance-type", "", "Instance type to use if creating a cluster")
-	runCmd.Flags().String("cluster", "", "Cluster ID of already-running cluster; without this a cluster will be chosen, or created if force-create was passed")
+	runCmd.Flags().String("id", "", "Cluster ID of already-running cluster; without this a cluster will be chosen, or created if force-create was passed")
 	runCmd.Flags().BoolP("clean", "c", false, "Clean up (shut down) the cluster when job finishes")
 	runCmd.Flags().BoolP("force-create", "f", false, "If existing clusters are all already in-use, create a new cluster")
 	runCmd.Flags().String("storage-type", "", "Type of storage to provision")
