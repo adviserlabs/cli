@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/olekukonko/tablewriter"
 	"github.com/spf13/cobra"
@@ -47,6 +48,102 @@ type ClusterFilter struct {
 	Region        string
 	CloudProvider string
 	OutputFormat  string
+}
+
+// calculateUptime computes the uptime string from created_at and deleted_at timestamps
+func calculateUptime(createdAtVal, deletedAtVal interface{}) string {
+	log := logger.GetLogger()
+	
+	// Parse created_at timestamp
+	var createdAt time.Time
+	var err error
+	
+	switch v := createdAtVal.(type) {
+	case string:
+		if v == "" {
+			return "N/A"
+		}
+		// Try parsing common timestamp formats
+		formats := []string{
+			time.RFC3339,
+			"2006-01-02T15:04:05.000Z",
+			"2006-01-02T15:04:05Z",
+			"2006-01-02T15:04:05",
+			"2006-01-02 15:04:05",
+		}
+		for _, format := range formats {
+			createdAt, err = time.Parse(format, v)
+			if err == nil {
+				break
+			}
+		}
+		if err != nil {
+			log.Debug(fmt.Sprintf("Could not parse created_at timestamp '%v': %v", v, err))
+			return "N/A"
+		}
+	default:
+		log.Debug(fmt.Sprintf("Unexpected type for created_at: %T", createdAtVal))
+		return "N/A"
+	}
+	
+	// Determine end time (deleted_at or current time)
+	var endTime time.Time
+	if deletedAtVal == nil {
+		endTime = time.Now()
+	} else {
+		switch v := deletedAtVal.(type) {
+		case string:
+			if v == "" || v == "null" {
+				endTime = time.Now()
+			} else {
+				// Try parsing deleted_at timestamp
+				formats := []string{
+					time.RFC3339,
+					"2006-01-02T15:04:05.000Z",
+					"2006-01-02T15:04:05Z",
+					"2006-01-02T15:04:05",
+					"2006-01-02 15:04:05",
+				}
+				for _, format := range formats {
+					endTime, err = time.Parse(format, v)
+					if err == nil {
+						break
+					}
+				}
+				if err != nil {
+					log.Debug(fmt.Sprintf("Could not parse deleted_at timestamp '%v': %v", v, err))
+					endTime = time.Now()
+				}
+			}
+		default:
+			endTime = time.Now()
+		}
+	}
+	
+	// Calculate duration
+	duration := endTime.Sub(createdAt)
+	if duration < 0 {
+		return "N/A"
+	}
+	
+	// Format duration based on requirements
+	totalMinutes := int(duration.Minutes())
+	
+	if totalMinutes < 60 {
+		return fmt.Sprintf("%dm", totalMinutes)
+	}
+	
+	totalHours := totalMinutes / 60
+	remainingMinutes := totalMinutes % 60
+	
+	if totalHours < 24 {
+		return fmt.Sprintf("%dh %dm", totalHours, remainingMinutes)
+	}
+	
+	totalDays := totalHours / 24
+	remainingHours := totalHours % 24
+	
+	return fmt.Sprintf("%dd %dh %dm", totalDays, remainingHours, remainingMinutes)
 }
 
 // ListClusters retrieves and optionally filters clusters for the current user.
@@ -232,7 +329,7 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 
 	case "csv":
 		// Print as CSV
-		fmt.Println("ID,CLUSTER NAME,STATUS,CLOUD,INSTANCE_TYPE,REGION,INSTANCE_COUNT")
+		fmt.Println("ID,CLUSTER NAME,STATUS,CLOUD,INSTANCE_TYPE,INSTANCES,REGION,UPTIME")
 		for _, cluster := range clusters {
 			// Get values with safe fallbacks
 			regionVal := "N/A"
@@ -245,20 +342,24 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 				instanceCountVal = fmt.Sprintf("%v", val)
 			}
 
-			fmt.Printf("%v,%v,%v,%v,%v,%v,%v\n",
+			// Calculate uptime
+			uptimeVal := calculateUptime(cluster["created_at"], cluster["deleted_at"])
+
+			fmt.Printf("%v,%v,%v,%v,%v,%v,%v,%v\n",
 				cluster["id"],
 				cluster["name"],
 				cluster["status"],
 				cluster["cloud"],
 				cluster["instance_type"],
+				instanceCountVal,
 				regionVal,
-				instanceCountVal)
+				uptimeVal)
 		}
 
 	default: // "table" or any other unrecognized format
 		// Create a table for output
 		table := tablewriter.NewWriter(os.Stdout)
-		table.SetHeader([]string{"ID", "CLUSTER NAME", "STATUS", "CLOUD", "INSTANCE_TYPE", "REGION", "INSTANCE_COUNT"})
+		table.SetHeader([]string{"ID", "CLUSTER NAME", "STATUS", "CLOUD", "INSTANCE_TYPE", "INSTANCES", "REGION", "UPTIME"})
 		table.SetBorder(false)
 
 		// Populate the table with filtered results
@@ -274,14 +375,18 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 				instanceCountVal = fmt.Sprintf("%v", val)
 			}
 
+			// Calculate uptime
+			uptimeVal := calculateUptime(cluster["created_at"], cluster["deleted_at"])
+
 			table.Append([]string{
 				fmt.Sprintf("%v", cluster["id"]),
 				fmt.Sprintf("%v", cluster["name"]),
 				fmt.Sprintf("%v", cluster["status"]),
 				fmt.Sprintf("%v", cluster["cloud"]),
 				fmt.Sprintf("%v", cluster["instance_type"]),
-				regionVal,
 				instanceCountVal,
+				regionVal,
+				uptimeVal,
 			})
 		}
 
