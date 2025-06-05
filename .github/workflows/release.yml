@@ -33,10 +33,11 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.22'
-
-      - name: Install dependencies (optional)
+      
+      - name: Install certificates
         run: |
-          brew install make || true  # only if make isn't preinstalled
+          echo "${{ secrets.ADVISER_DEVELOPER_CERTIFICATE_B64 }}" | base64 -d > adviser_developer_certificate.cer
+          sudo security add-trusted-cert -d -r trustAsRoot -k /Library/Keychains/System.keychain adviser_developer_certificate.cer
 
       - name: Run make test
         run: make test
