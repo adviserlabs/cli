@@ -119,9 +119,6 @@ fmt:
 
 .PHONY: sign
 sign:
-	security unlock-keychain -p "${KEYCHAIN_PASSWORD}" "${KEYCHAIN_NAME}"
-	security find-identity -v -p codesigning "${KEYCHAIN_NAME}"
-	security dump-keychain "${KEYCHAIN_NAME}" | grep 'key=' || echo "Private key not visible"
 	codesign --verbose=4 --keychain build.keychain -s "Developer ID Application: Adviser Labs Inc. (7SJSP86HCT)" -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-arm64 --options=runtime
 	spctl -at install $(BUILD_DIR)/$(BINARY_NAME)-darwin-arm64
 
