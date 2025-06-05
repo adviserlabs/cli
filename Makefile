@@ -118,9 +118,7 @@ fmt:
 	@echo "Do \`git diff\` to understand any changes fmt did."
 
 .PHONY: sign
-sign:
-	codesign --verbose=4 -s "Developer ID Application: Adviser Labs Inc. (7SJSP86HCT)" -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-arm64 --options=runtime
-	codesign -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-arm64
+sign: sign-darwin sign-windows
 
 .PHONY: sign-darwin
 sign-darwin:
