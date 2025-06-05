@@ -14,6 +14,8 @@ jobs:
       SSLCOM_USERNAME: ${{ secrets.SSLCOM_USERNAME }}
       SSLCOM_PASSWORD: ${{ secrets.SSLCOM_PASSWORD }}
       SSLCOM_TOTP_SECRET: ${{ secrets.SSLCOM_TOTP_SECRET }}
+      KEYCHAIN_NAME: 'build.keychain'
+      KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
 
     steps:
       - uses: actions/checkout@v4
@@ -38,9 +40,6 @@ jobs:
         run: |
           wget https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
           echo "${{ secrets.ADVISER_DEVELOPER_CERTIFICATE_B64 }}" | base64 -d > adviser_developer_certificate.p12
-          
-          KEYCHAIN_NAME=build.keychain
-          KEYCHAIN_PASSWORD=${{ secrets.KEYCHAIN_PASSWORD }}
 
           # Create keychain
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"
