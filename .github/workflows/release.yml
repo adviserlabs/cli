@@ -1,0 +1,46 @@
+name: Release a new CLI Version
+
+# Manually trigger workflow from GH GUI or CLI
+on:
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: macos-latest
+
+    env:
+      AC_USERNAME: ${{ secrets.AC_USERNAME }}
+      AC_PASSWORD: ${{ secrets.AC_PASSWORD }}
+      SSLCOM_USERNAME: ${{ secrets.SSLCOM_USERNAME }}
+      SSLCOM_PASSWORD: ${{ secrets.SSLCOM_PASSWORD }}
+      SSLCOM_TOTP_SECRET: ${{ secrets.SSLCOM_TOTP_SECRET }}
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-2  # or your region
+
+      - name: Install dependencies (optional)
+        run: |
+          brew install make || true  # only if make isn't preinstalled
+
+      - name: Run make test
+        run: make test
+
+      - name: Run make build
+        run: make build
+
+      - name: Run make sign
+        run: make sign
+
+      - name: Run make deploy
+        run: make deploy
