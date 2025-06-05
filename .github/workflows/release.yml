@@ -63,7 +63,8 @@ jobs:
           echo "here4"
           security find-identity -v -p codesigning "$KEYCHAIN_NAME"
           echo "here5"
-          security dump-keychain "$KEYCHAIN_NAME" | grep 'key='
+        	security dump-keychain "${KEYCHAIN_NAME}" | grep 'key=' || echo "Private key not visible"
+          echo "here6"
 
       - name: Run make test
         run: make test
