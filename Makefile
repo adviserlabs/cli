@@ -8,7 +8,7 @@ BINARY_NAME=adviser
 BUILD_DIR=build
 SRC_DIR=.
 PACKAGE_PATH=github.com/adviserlabs/cli/golang
-CODE_SIGN_TOOL=./lib/jar/code_sign_tool-1.3.2.jar
+CODE_SIGN_TOOL=./lib/code_sign_tool-1.3.2.jar
 
 # Set the default goal when make is run without arguments
 .DEFAULT_GOAL := help
@@ -135,7 +135,7 @@ sign-darwin:
 		codesign -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
 		if [ $$? != 0 ]; then \
 			echo "Signing binary..."; \
-			codesign --keychain build.keychain -s "Developer ID Application: Adviser Labs Inc. (7SJSP86HCT)" -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch --options=runtime ; \
+			codesign -s "Developer ID Application: Adviser Labs Inc. (7SJSP86HCT)" -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch --options=runtime ; \
 			echo "Creating archive to notarize..."; \
 			zip "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
 		else \
