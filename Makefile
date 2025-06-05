@@ -120,7 +120,7 @@ fmt:
 .PHONY: sign
 sign:
 	codesign --verbose=4 -s "Developer ID Application: Adviser Labs Inc. (7SJSP86HCT)" -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-arm64 --options=runtime
-	spctl -at install $(BUILD_DIR)/$(BINARY_NAME)-darwin-arm64
+	codesign -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-arm64
 
 .PHONY: sign-darwin
 sign-darwin:
