@@ -119,7 +119,7 @@ fmt:
 
 .PHONY: sign
 sign:
-	codesign -s "Developer ID Application: Adviser Labs Inc." -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch --options=runtime
+	codesign --keychain build.keychain -s "Developer ID Application: Adviser Labs Inc." -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch --options=runtime
 
 .PHONY: sign-darwin
 sign-darwin:
@@ -136,7 +136,7 @@ sign-darwin:
 		codesign -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
 		if [ $$? != 0 ]; then \
 			echo "Signing binary..."; \
-			codesign -s "Developer ID Application: Adviser Labs Inc." -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch --options=runtime ; \
+			codesign --keychain build.keychain -s "Developer ID Application: Adviser Labs Inc." -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch --options=runtime ; \
 			echo "Creating archive to notarize..."; \
 			zip "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
 		else \
