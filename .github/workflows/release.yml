@@ -37,7 +37,7 @@ jobs:
       - name: Install certificates
         run: |
           wget https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
-          echo "${{ secrets.ADVISER_DEVELOPER_CERTIFICATE_B64 }}" | base64 -d > adviser_developer_certificate.cer
+          echo "${{ secrets.ADVISER_DEVELOPER_CERTIFICATE_B64 }}" | base64 -d > adviser_developer_certificate.p12
           
           KEYCHAIN_NAME=build.keychain
           KEYCHAIN_PASSWORD=${{ secrets.KEYCHAIN_PASSWORD }}
@@ -49,7 +49,7 @@ jobs:
 
           # Import certificate
           security import DeveloperIDG2CA.cer -k "$KEYCHAIN_NAME" -T /usr/bin/codesign
-          security import adviser_developer_certificate.cer -k "$KEYCHAIN_NAME" -T /usr/bin/codesign
+          security import adviser_developer_certificate.p12 -k "$KEYCHAIN_NAME" -P "${{ secrets.CERT_PASSWORD }}" -T /usr/bin/codesign
 
           # Make sure the cert is trusted
           security list-keychains -s "$KEYCHAIN_NAME"
