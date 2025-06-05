@@ -52,12 +52,17 @@ jobs:
           security default-keychain -s "$KEYCHAIN_NAME"
 
           # Import certificate
+          echo "here1"
           security import DeveloperIDG2CA.cer -k "$KEYCHAIN_NAME" -A -T /usr/bin/codesign
+          echo "here2"
           security import adviser_developer_certificate.p12 -k "$KEYCHAIN_NAME" -P "${{ secrets.CERT_PASSWORD }}" -A -T /usr/bin/codesign
 
+          echo "here3"
+
           # Make sure the cert is trusted
-          security list-keychains -s "$KEYCHAIN_NAME"
-          security find-identity -v "$KEYCHAIN_NAME"
+          echo "here4"
+          security find-identity -v -p codesigning "$KEYCHAIN_NAME"
+          echo "here5"
           security dump-keychain "$KEYCHAIN_NAME" | grep 'key='
 
       - name: Run make test
