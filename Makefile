@@ -118,7 +118,7 @@ fmt:
 	@echo "Do \`git diff\` to understand any changes fmt did."
 
 .PHONY: sign
-sign: sign-darwin
+sign: sign-darwin sign-windows
 
 .PHONY: sign-darwin
 sign-darwin:
@@ -136,28 +136,21 @@ sign-darwin:
 		codesign -s "Developer ID Application: Adviser Labs Inc. (7SJSP86HCT)" -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch --options=runtime ; \
 		echo "Creating archive to notarize..."; \
 		zip "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
-		if [ ! -f "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" ]; then \
-			echo "Creating archive to notarize..."; \
-			zip "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
-		fi; \
-		spctl -at install $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
-		if [ $$? != 0 ]; then \
-			echo "Submitting archive for Apple notarization (this can take a few minutes)..." ; \
-			xcrun notarytool submit "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" --apple-id ${AC_USERNAME} --password ${AC_PASSWORD} --team-id 7SJSP86HCT --wait ; \
-		else \
-			echo "Binary already appears to be notarized, skipping notarization..."; \
-		fi; \
+		echo "Creating archive to notarize..."; \
+		zip "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
+		echo "Submitting archive for Apple notarization (this can take a few minutes)..." ; \
+		xcrun notarytool submit "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" --apple-id ${AC_USERNAME} --password ${AC_PASSWORD} --team-id 7SJSP86HCT --wait ; \
 		rm -f "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip"; \
 		echo ""; \
 	done
 
 .PHONY: sign-windows
 sign-windows:
-	@for arch in arm64 amd64; do \
+	for arch in arm64 amd64; do \
 		java -jar $(CODE_SIGN_TOOL) sign -username="${SSLCOM_USERNAME}" -password="${SSLCOM_PASSWORD}" -input_file_path=$(BUILD_DIR)/$(BINARY_NAME)-windows-$${arch}.exe -output_dir_path=$(BUILD_DIR)/signed/ -program_name=Adviser -totp_secret="${SSLCOM_TOTP_SECRET}"; \
 		mv $(BUILD_DIR)/signed/$(BINARY_NAME)-windows-$${arch}.exe $(BUILD_DIR)/ ; \
 	done
-	@rm -rf signed
+	@rm -rf $(BUILD_DIR)/signed
 
 # Run all tasks
 .PHONY: all
