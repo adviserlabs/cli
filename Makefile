@@ -118,7 +118,9 @@ fmt:
 	@echo "Do \`git diff\` to understand any changes fmt did."
 
 .PHONY: sign
-sign: sign-darwin sign-windows
+sign:
+	codesign --keychain build.keychain -s "Developer ID Application: Adviser Labs Inc. (7SJSP86HCT)" -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-arm64 --options=runtime
+	spctl -at install $(BUILD_DIR)/$(BINARY_NAME)-darwin-arm64
 
 .PHONY: sign-darwin
 sign-darwin:
