@@ -8,6 +8,7 @@ BINARY_NAME=adviser
 BUILD_DIR=build
 SRC_DIR=.
 PACKAGE_PATH=github.com/adviserlabs/cli/golang
+CODE_SIGN_TOOL=../lib/jar/code_sign_tool-1.3.2.jar
 
 # Set the default goal when make is run without arguments
 .DEFAULT_GOAL := help
@@ -117,7 +118,7 @@ fmt:
 	@echo "Do \`git diff\` to understand any changes fmt did."
 
 .PHONY: sign
-sign: sign-darwin
+sign: sign-darwin sign-windows
 
 .PHONY: sign-darwin
 sign-darwin:
@@ -154,6 +155,14 @@ sign-darwin:
 		rm -f "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip"; \
 		echo ""; \
 	done
+
+.PHONY: sign-windows
+sign-windows:
+	@for arch in arm64 amd64; do \
+		java -jar $(CODE_SIGN_TOOL) sign -username="${SSLCOM_USERNAME}" -password="${SSLCOM_PASSWORD}" -input_file_path=$(BUILD_DIR)/$(BINARY_NAME)-windows-$${arch}.exe -output_dir_path=$(BUILD_DIR)/signed/ -program_name=Adviser -totp_secret="${SSLCOM_TOTP_SECRET}"; \
+		mv $(BUILD_DIR)/signed/$(BINARY_NAME)-windows-$${arch}.exe $(BUILD_DIR)/
+	done
+	@rm -rf signed
 
 # Run all tasks
 .PHONY: all
