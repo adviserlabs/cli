@@ -55,6 +55,9 @@ jobs:
           security list-keychains -s "$KEYCHAIN_NAME"
           security find-identity -v "$KEYCHAIN_NAME"
 
+          security list-keychains
+          security find-identity
+
       - name: Run make test
         run: make test
 
