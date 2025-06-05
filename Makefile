@@ -118,7 +118,7 @@ fmt:
 	@echo "Do \`git diff\` to understand any changes fmt did."
 
 .PHONY: sign
-sign: sign-windows
+sign: sign-darwin sign-windows
 
 .PHONY: sign-darwin
 sign-darwin:
