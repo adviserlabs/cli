@@ -8,7 +8,7 @@ BINARY_NAME=adviser
 BUILD_DIR=build
 SRC_DIR=.
 PACKAGE_PATH=github.com/adviserlabs/cli/golang
-CODE_SIGN_TOOL=../lib/jar/code_sign_tool-1.3.2.jar
+CODE_SIGN_TOOL=./lib/jar/code_sign_tool-1.3.2.jar
 
 # Set the default goal when make is run without arguments
 .DEFAULT_GOAL := help
