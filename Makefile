@@ -118,8 +118,7 @@ fmt:
 	@echo "Do \`git diff\` to understand any changes fmt did."
 
 .PHONY: sign
-sign:
-	codesign --keychain build.keychain -s "Developer ID Application: Adviser Labs Inc. (7SJSP86HCT)" -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch --options=runtime
+sign: sign-darwin sign-windows
 
 .PHONY: sign-darwin
 sign-darwin:
@@ -136,7 +135,7 @@ sign-darwin:
 		codesign -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
 		if [ $$? != 0 ]; then \
 			echo "Signing binary..."; \
-			codesign --keychain build.keychain -s "Developer ID Application: Adviser Labs Inc. (7SJSP86HCT)" -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch --options=runtime ; \
+			codesign -s "Developer ID Application: Adviser Labs Inc. (7SJSP86HCT)" -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch --options=runtime ; \
 			echo "Creating archive to notarize..."; \
 			zip "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
 		else \
