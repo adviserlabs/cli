@@ -118,7 +118,7 @@ fmt:
 	@echo "Do \`git diff\` to understand any changes fmt did."
 
 .PHONY: sign
-sign: sign-darwin sign-windows
+sign: sign-darwin
 
 .PHONY: sign-darwin
 sign-darwin:
@@ -132,15 +132,10 @@ sign-darwin:
 	fi
 	@for arch in arm64 amd64; do \
 		echo "Performing codesigning and notarization for (darwin, $$arch)"; \
-		codesign -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
-		if [ $$? != 0 ]; then \
-			echo "Signing binary..."; \
-			codesign -s "Developer ID Application: Adviser Labs Inc. (7SJSP86HCT)" -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch --options=runtime ; \
-			echo "Creating archive to notarize..."; \
-			zip "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
-		else \
-			echo "Binary was already signed [or a codesign error occurred, be careful]; skipping signing and zipping..." ; \
-		fi; \
+		echo "Signing binary..."; \
+		codesign -s "Developer ID Application: Adviser Labs Inc. (7SJSP86HCT)" -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch --options=runtime ; \
+		echo "Creating archive to notarize..."; \
+		zip "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
 		if [ ! -f "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" ]; then \
 			echo "Creating archive to notarize..."; \
 			zip "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
