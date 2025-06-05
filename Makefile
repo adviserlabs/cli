@@ -146,8 +146,8 @@ sign-darwin:
 
 .PHONY: sign-windows
 sign-windows:
-    mkdir $(BUILD_DIR)/signed
-	for arch in arm64 amd64; do \
+	@mkdir -p $(BUILD_DIR)/signed
+	@for arch in arm64 amd64; do \
 		java -jar $(CODE_SIGN_TOOL) sign -username="${SSLCOM_USERNAME}" -password="${SSLCOM_PASSWORD}" -input_file_path=$(BUILD_DIR)/$(BINARY_NAME)-windows-$${arch}.exe -output_dir_path=$(BUILD_DIR)/signed/ -program_name=Adviser -totp_secret="${SSLCOM_TOTP_SECRET}"; \
 		mv $(BUILD_DIR)/signed/$(BINARY_NAME)-windows-$${arch}.exe $(BUILD_DIR)/ ; \
 	done
