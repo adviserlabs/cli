@@ -6,7 +6,7 @@ on:
 
 jobs:
   release:
-    runs-on: macos-latest
+    runs-on: macos-13
     defaults:
       run:
         shell: bash
@@ -17,8 +17,6 @@ jobs:
       SSLCOM_USERNAME: ${{ secrets.SSLCOM_USERNAME }}
       SSLCOM_PASSWORD: ${{ secrets.SSLCOM_PASSWORD }}
       SSLCOM_TOTP_SECRET: ${{ secrets.SSLCOM_TOTP_SECRET }}
-      KEYCHAIN_NAME: 'build.keychain'
-      KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
 
     steps:
       - uses: actions/checkout@v4
@@ -42,34 +40,6 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.22'
-      
-      - name: Install certificates
-        run: |
-          # wget https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
-          # echo "${{ secrets.ADVISER_DEVELOPER_CERTIFICATE_B64 }}" | base64 -d > adviser_developer_certificate.p12
-
-          # # Create keychain
-          # security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"
-          # security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"
-          # security set-keychain-settings -lut 21600 "$KEYCHAIN_NAME"
-          # security list-keychains -s "$KEYCHAIN_NAME"
-          # security default-keychain -s "$KEYCHAIN_NAME"
-
-          # # Import certificate
-          # echo "here1"
-          # security import DeveloperIDG2CA.cer -k "$KEYCHAIN_NAME" -A -T /usr/bin/codesign
-          # echo "here2"
-          # security import adviser_developer_certificate.p12 -k "$KEYCHAIN_NAME" -P "${{ secrets.CERT_PASSWORD }}" -A -T /usr/bin/codesign
-
-          # echo "here3"
-
-          # # Make sure the cert is trusted
-          # echo "here4"
-          # security find-identity -v -p codesigning "$KEYCHAIN_NAME"
-           echo "here5"
-          # security dump-keychain "${KEYCHAIN_NAME}" | grep 'key=' || echo "Private key not visible"
-          security find-identity -v -p codesigning
-          echo "here6"
 
       - name: Run make test
         run: make test
