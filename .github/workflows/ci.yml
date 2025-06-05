@@ -1,41 +1,31 @@
-name: CLI CI Tests
+name: CLI Tests
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [main]
   pull_request:
-    branches: [ "main" ]
+    branches: [main]
+  workflow_dispatch:
 
 jobs:
-  build-and-test:
-    name: Build and Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
+  build:
     runs-on: ${{ matrix.os }}
+
     strategy:
-      fail-fast: true
       matrix:
-        os: ["macos-latest"] #, "ubuntu-latest", "windows-latest"]
-        python-version: ["3.10"]
+        os: [macos-latest] # only need to build on mac since make build will cross-compile
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
         with:
-          submodules: recursive
-          token: ${{ secrets.GH_PAT }}
-      - uses: conda-incubator/setup-miniconda@v3
-        with:
-          miniconda-version: "latest"
-          activate-environment: sky
-          auto-activate-base: false
-          auto-update-conda: true
-          python-version: ${{ matrix.python-version }}
-      
-      - name: Install Dependencies
-        shell: bash -el {0} # Ensures we use a shell with right Conda env activated
-        run: |
-          pip install -r requirements.txt
-          cd private_skypilot
-          pip install -e ".[aws]"
-          pip install -e ".[azure]"
+          go-version: '1.22'
+
+      - name: Install dependencies
+        run: go mod tidy
 
       - name: Build the CLI
-        shell: bash -el {0}
-        run: make
+        run: make build
