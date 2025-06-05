@@ -37,7 +37,21 @@ jobs:
       - name: Install certificates
         run: |
           echo "${{ secrets.ADVISER_DEVELOPER_CERTIFICATE_B64 }}" | base64 -d > adviser_developer_certificate.cer
-          sudo security add-trusted-cert -d -r trustAsRoot -k /Library/Keychains/System.keychain adviser_developer_certificate.cer
+          
+          KEYCHAIN_NAME=build.keychain
+          KEYCHAIN_PASSWORD=${{ secrets.KEYCHAIN_PASSWORD }}
+
+          # Create keychain
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_NAME"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"
+
+          # Import certificate
+          security import adviser_developer_certificate.cer -k "$KEYCHAIN_NAME" -P "${{ secrets.CERT_PASSWORD }}" -T /usr/bin/codesign
+
+          # Make sure the cert is trusted
+          security list-keychains -s "$KEYCHAIN_NAME"
+          security find-identity -v "$KEYCHAIN_NAME"
 
       - name: Run make test
         run: make test
