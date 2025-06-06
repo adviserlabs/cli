@@ -28,7 +28,7 @@ func main() {
 	// before logger is set up, so cannot log error if failure
 	err := godotenv.Load()
 	if err != nil {
-		fmt.Printf("Use .env file for extra configuration environment variables.\n")
+		fmt.Printf("Could not load cached config.\n")
 	}
 
 	log := logger.GetLogger()

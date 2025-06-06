@@ -23,8 +23,9 @@ import (
 type LoginResponse struct {
 	AccessToken  string `json:"accessToken"`
 	RefreshToken string `json:"refreshToken"`
+	Error        string `json:"error,omitempty"`
+	Message      string `json:"message,omitempty"`
 }
-
 
 func NewLoginCmd() *cobra.Command {
 	log := logger.GetLogger()
@@ -103,31 +104,35 @@ func NewLoginCmd() *cobra.Command {
 					return
 				}
 
+				log.Debug(fmt.Sprintf("Login API response body: %s", string(body)))
+
 				if err := json.Unmarshal(body, &loginResp); err != nil {
 					log.Error(fmt.Sprintf("Error parsing response: %v", err))
 					return
 				}
 
-				// Revoke previous refresh token if it exists
+				log.Debug(fmt.Sprintf("Login API response: AccessToken length=%d, RefreshToken length=%d", len(loginResp.AccessToken), len(loginResp.RefreshToken)))
+
+				// Check if the response contains an error
+				if loginResp.Error != "" {
+					log.Error("Failed to login. Invalid Credentials supplied. Check email and password, or contact support.")
+					log.Debug(fmt.Sprintf("Login API returned error: %s", loginResp.Error))
+					return
+				}
+
+				// Check if we received valid tokens
+				if loginResp.AccessToken == "" || loginResp.RefreshToken == "" {
+					log.Error("Failed to login. Invalid Credentials supplied. Check email and password, or contact support.")
+					log.Debug("Login API returned empty tokens, indicating invalid credentials")
+					return
+				}
+
+				// Load existing credentials before saving new ones (for token revocation later)
+				var existingRefreshToken string
 				existingCreds, err := credentials.LoadCredentials()
 				if err == nil && existingCreds != nil {
 					if refreshToken, exists := existingCreds["refreshToken"]; exists {
-						revokeData := map[string]string{"refreshToken": refreshToken}
-						revokeJSON, _ := json.Marshal(revokeData)
-
-						response, err := http.Post(
-							fmt.Sprintf("%s/api/v1/revoke-refresh-token/", backendURL),
-							"application/json",
-							bytes.NewBuffer(revokeJSON),
-						)
-
-						if err != nil {
-							log.Error("Error revoking refresh token!")
-						}
-
-						if response != nil {
-							log.Debug("Revocation of token was successful.")
-						}
+						existingRefreshToken = refreshToken
 					}
 				}
 
@@ -145,9 +150,28 @@ func NewLoginCmd() *cobra.Command {
 				// Validate credentials
 				valid, errMsg := credentials.ValidateCredentials()
 				if !valid {
-					log.Error("Identity provider login succeeded, but Adviser backend infra failed. Contact support for help.")
+					log.Error("Login succeeded, but credential validation failed. Contact support for help.")
 					log.Debug(fmt.Sprintf("Validation error: %s", errMsg))
 					return
+				}
+
+				// Now that login is successful, revoke previous refresh token if it exists
+				// (We do this after validation to avoid revoking old tokens when login fails)
+				if existingRefreshToken != "" && existingRefreshToken != loginResp.RefreshToken {
+					revokeData := map[string]string{"refreshToken": existingRefreshToken}
+					revokeJSON, _ := json.Marshal(revokeData)
+
+					response, err := http.Post(
+						fmt.Sprintf("%s/api/v1/revoke-refresh-token/", backendURL),
+						"application/json",
+						bytes.NewBuffer(revokeJSON),
+					)
+
+					if err != nil {
+						log.Debug("Error revoking old refresh token (non-critical)")
+					} else if response != nil {
+						log.Debug("Revocation of old token was successful.")
+					}
 				}
 
 				// Update DB with AWS account info
