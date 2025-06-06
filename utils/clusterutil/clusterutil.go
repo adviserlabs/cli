@@ -35,7 +35,7 @@ func ValidateAndExtractClusterID(input string) (string, error) {
 // DeleteCluster deletes a cluster by its ID
 func DeleteCluster(clusterID string) error {
 	log := logger.GetLogger()
-	
+
 	// Load credentials
 	creds, err := credentials.LoadCredentials()
 	if err != nil {
@@ -63,14 +63,14 @@ func DeleteCluster(clusterID string) error {
 	}
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
 	req.Header.Set("Content-Type", "application/json")
-	
+
 	client := &http.Client{}
 	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("error sending delete request: %v", err)
 	}
 	defer resp.Body.Close()
-	
+
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
 		if resp.StatusCode == 403 {
@@ -78,7 +78,7 @@ func DeleteCluster(clusterID string) error {
 		}
 		return fmt.Errorf("failed to delete cluster: status=%d, response=%s", resp.StatusCode, string(body))
 	}
-	
+
 	log.Info("Cluster deleted successfully")
 	return nil
 }

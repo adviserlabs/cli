@@ -18,7 +18,7 @@ func NewCliDocsCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// Get the root command
 			rootCmd := cmd.Root()
-			
+
 			// Generate comprehensive documentation
 			return generateComprehensiveDocs(rootCmd, os.Stdout)
 		},
@@ -35,14 +35,14 @@ func generateComprehensiveDocs(rootCmd *cobra.Command, writer *os.File) error {
 	if err != nil {
 		return err
 	}
-	
+
 	// Remove "SEE ALSO" section and write cleaned content
 	cleanedContent := removeSeeAlsoSection(buf.String())
 	fmt.Fprint(writer, cleanedContent)
-	
+
 	// Add separator
 	fmt.Fprintf(writer, "\n---\n\n")
-	
+
 	// Recursively generate docs for all subcommands
 	return generateSubcommandDocs(rootCmd, writer, "")
 }
@@ -53,11 +53,11 @@ func generateSubcommandDocs(cmd *cobra.Command, writer *os.File, prefix string) 
 		if subCmd.Name() == "help" {
 			continue
 		}
-		
+
 		// Generate header with full command path
 		fullPath := prefix + subCmd.Name()
 		fmt.Fprintf(writer, "## %s\n\n", fullPath)
-		
+
 		// Generate markdown for this subcommand with empty link handler to disable "SEE ALSO"
 		var buf strings.Builder
 		emptyLinkHandler := func(name string) string { return "" }
@@ -65,24 +65,24 @@ func generateSubcommandDocs(cmd *cobra.Command, writer *os.File, prefix string) 
 		if err != nil {
 			return err
 		}
-		
+
 		// Remove "SEE ALSO" section and write cleaned content, skip the first line (title)
 		cleanedContent := removeSeeAlsoSection(buf.String())
 		lines := strings.Split(cleanedContent, "\n")
 		if len(lines) > 1 {
 			fmt.Fprintf(writer, "%s\n", strings.Join(lines[1:], "\n"))
 		}
-		
+
 		// Add separator
 		fmt.Fprintf(writer, "\n---\n\n")
-		
+
 		// Recursively process subcommands
 		err = generateSubcommandDocs(subCmd, writer, fullPath+" ")
 		if err != nil {
 			return err
 		}
 	}
-	
+
 	return nil
 }
 

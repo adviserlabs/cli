@@ -26,7 +26,6 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
-
 type AWSCredentials struct {
 	AwsAccessKeyID     string `json:"aws_access_key_id"`
 	AwsSecretAccessKey string `json:"aws_secret_access_key"`
@@ -53,11 +52,11 @@ type ClusterFilter struct {
 // calculateUptime computes the uptime string from created_at and deleted_at timestamps
 func calculateUptime(createdAtVal, deletedAtVal interface{}) string {
 	log := logger.GetLogger()
-	
+
 	// Parse created_at timestamp
 	var createdAt time.Time
 	var err error
-	
+
 	switch v := createdAtVal.(type) {
 	case string:
 		if v == "" {
@@ -85,7 +84,7 @@ func calculateUptime(createdAtVal, deletedAtVal interface{}) string {
 		log.Debug(fmt.Sprintf("Unexpected type for created_at: %T", createdAtVal))
 		return "N/A"
 	}
-	
+
 	// Determine end time (deleted_at or current time)
 	var endTime time.Time
 	if deletedAtVal == nil {
@@ -119,30 +118,30 @@ func calculateUptime(createdAtVal, deletedAtVal interface{}) string {
 			endTime = time.Now()
 		}
 	}
-	
+
 	// Calculate duration
 	duration := endTime.Sub(createdAt)
 	if duration < 0 {
 		return "N/A"
 	}
-	
+
 	// Format duration based on requirements
 	totalMinutes := int(duration.Minutes())
-	
+
 	if totalMinutes < 60 {
 		return fmt.Sprintf("%dm", totalMinutes)
 	}
-	
+
 	totalHours := totalMinutes / 60
 	remainingMinutes := totalMinutes % 60
-	
+
 	if totalHours < 24 {
 		return fmt.Sprintf("%dh %dm", totalHours, remainingMinutes)
 	}
-	
+
 	totalDays := totalHours / 24
 	remainingHours := totalHours % 24
-	
+
 	return fmt.Sprintf("%dd %dh %dm", totalDays, remainingHours, remainingMinutes)
 }
 
@@ -187,13 +186,13 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
 		if resp.StatusCode >= 400 && resp.StatusCode < 500 {
-		  log.Info("You probably need to login again or sign up first.")
-		  log.Debug(fmt.Sprintf("4xx error: status=%d, response=%s", resp.StatusCode, string(body)))
+			log.Info("You probably need to login again or sign up first.")
+			log.Debug(fmt.Sprintf("4xx error: status=%d, response=%s", resp.StatusCode, string(body)))
 		} else if resp.StatusCode >= 500 {
-		  log.Error("An uncertain error occurred on the server, contact support@adviser.sh.")
-		  log.Debug(fmt.Sprintf("5xx error: status=%d, response=%s", resp.StatusCode, string(body)))
+			log.Error("An uncertain error occurred on the server, contact support@adviser.sh.")
+			log.Debug(fmt.Sprintf("5xx error: status=%d, response=%s", resp.StatusCode, string(body)))
 		} else {
-		  fmt.Printf("Non-OK response: %s\n%s\n", resp.Status, string(body))
+			fmt.Printf("Non-OK response: %s\n%s\n", resp.Status, string(body))
 		}
 		return nil, fmt.Errorf("Failed to retrieve clusters: status=%d, response=%s", resp.StatusCode, string(body))
 	}
@@ -765,7 +764,6 @@ func NewClusterCmd() *cobra.Command {
 				log.Error(err.Error())
 				return
 			}
-
 
 		},
 	}

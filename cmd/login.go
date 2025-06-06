@@ -15,6 +15,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/adviserlabs/cli/golang/utils/credentials"
+	"github.com/adviserlabs/cli/golang/utils/envutil"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/validation"
 )
@@ -23,6 +24,7 @@ type LoginResponse struct {
 	AccessToken  string `json:"accessToken"`
 	RefreshToken string `json:"refreshToken"`
 }
+
 
 func NewLoginCmd() *cobra.Command {
 	log := logger.GetLogger()
@@ -163,6 +165,28 @@ func NewLoginCmd() *cobra.Command {
 				if err != nil {
 					log.Error(fmt.Sprintf("Error updating DB with AWS account info: %v", err))
 					return
+				}
+
+				// Fetch and cache user profile information
+				profileReq, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/user/profile/", backendURL), nil)
+				if err == nil {
+					profileReq.Header.Set("Authorization", fmt.Sprintf("Bearer %s", loginResp.AccessToken))
+					profileResp, err := client.Do(profileReq)
+					if err == nil && profileResp != nil {
+						defer profileResp.Body.Close()
+						if profileResp.StatusCode == http.StatusOK {
+							profileBody, err := io.ReadAll(profileResp.Body)
+							if err == nil {
+								var userProfile UserProfile
+								if err := json.Unmarshal(profileBody, &userProfile); err == nil {
+									// Cache user information in .env file
+									envutil.UpdateEnvValue("DEFAULT_CUST_NAME", userProfile.Name)
+									envutil.UpdateEnvValue("DEFAULT_CUST_EMAIL", userProfile.Email)
+									envutil.UpdateEnvValue("DEFAULT_CUST_ORGANIZATION", userProfile.Organization.Name)
+								}
+							}
+						}
+					}
 				}
 
 				log.Info("Successfully logged in.")
