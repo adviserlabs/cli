@@ -140,6 +140,7 @@ func NewRunCmd() *cobra.Command {
 			var selectedCluster map[string]interface{}
 			var clusterID string
 			var needToCreateCluster bool
+			var autoCreatedCluster bool // Track if we automatically created a cluster
 
 			// First, handle the case where a specific cluster ID is provided
 			if cluster != "" {
@@ -228,6 +229,7 @@ func NewRunCmd() *cobra.Command {
 				} else {
 					log.Debug("No matching READY clusters found, will create a new cluster")
 					needToCreateCluster = true
+					autoCreatedCluster = true // This cluster will be auto-created since no cluster ID was specified
 				}
 			}
 
@@ -357,6 +359,10 @@ func NewRunCmd() *cobra.Command {
 			if needToCreateCluster || (forceCreate && selectedCluster == nil) {
 				// Creating a new cluster
 				log.Info("Creating a new cluster with the specified parameters")
+
+				// If cluster was auto-created (no cluster ID specified), always clean up
+				shouldAutoCleanup := clean || autoCreatedCluster
+
 				acpRequestFields = map[string]string{
 					"cloud":         cloud,
 					"region":        region,
@@ -365,7 +371,7 @@ func NewRunCmd() *cobra.Command {
 					"setup":         setup,
 					"run":           runCommand,
 					"mount":         mountDir,
-					"clean":         fmt.Sprintf("%v", clean),
+					"clean":         fmt.Sprintf("%v", shouldAutoCleanup),
 					"force_create":  "true",
 				}
 			} else {
@@ -464,8 +470,15 @@ func NewRunCmd() *cobra.Command {
 				fmt.Print(line)
 			}
 
-			// Clean up cluster if requested and job was successful
-			if clean {
+			// Handle cleanup messaging based on whether cluster was auto-created or explicitly managed
+			if autoCreatedCluster {
+				if jobSuccessful {
+					log.Info("Automatically created cluster has been cleaned up by the backend since job completed successfully")
+				} else {
+					log.Info("Job failed - automatically created cluster cleanup was handled by the backend")
+				}
+			} else if clean {
+				// Manual cleanup for existing clusters when --clean flag was passed
 				if !jobSuccessful {
 					log.Info("Job failed - cluster will not be deleted despite --clean flag. You can manually delete it with 'adviser cluster delete'")
 				} else if clusterID != "" {
