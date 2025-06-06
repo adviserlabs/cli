@@ -48,10 +48,24 @@ func NewLoginCmd() *cobra.Command {
 			userLoginInfo := make(map[string]string)
 			reader := bufio.NewReader(os.Stdin)
 
+			// Check for cached email
+			cachedEmail := envutil.GetEnvValue("DEFAULT_CUST_EMAIL")
+
 			for {
-				fmt.Print("Enter your email: ")
+				if cachedEmail != "" {
+					fmt.Printf("Enter your email (leave blank for %s): ", cachedEmail)
+				} else {
+					fmt.Print("Enter your email: ")
+				}
+
 				email, _ := reader.ReadString('\n')
 				email = strings.TrimSpace(email)
+
+				// If email is blank and we have a cached email, use the cached one
+				if email == "" && cachedEmail != "" {
+					email = cachedEmail
+					fmt.Printf("Using cached email: %s\n", email)
+				}
 
 				emailInfo, err := validation.ValidateEmail(email)
 				if err != nil {
@@ -115,14 +129,14 @@ func NewLoginCmd() *cobra.Command {
 
 				// Check if the response contains an error
 				if loginResp.Error != "" {
-					log.Error("Failed to login. Invalid Credentials supplied. Check email and password, or contact support.")
+					log.Error("Failed to login. Invalid Credentials supplied. Check email and password, contact your admin, or support.")
 					log.Debug(fmt.Sprintf("Login API returned error: %s", loginResp.Error))
 					return
 				}
 
 				// Check if we received valid tokens
 				if loginResp.AccessToken == "" || loginResp.RefreshToken == "" {
-					log.Error("Failed to login. Invalid Credentials supplied. Check email and password, or contact support.")
+					log.Error("Failed to login. Invalid Credentials supplied. Check email and password, contact your admin, or support.")
 					log.Debug("Login API returned empty tokens, indicating invalid credentials")
 					return
 				}
@@ -150,7 +164,7 @@ func NewLoginCmd() *cobra.Command {
 				// Validate credentials
 				valid, errMsg := credentials.ValidateCredentials()
 				if !valid {
-					log.Error("Login succeeded, but credential validation failed. Contact support for help.")
+					log.Error("Login succeeded, but credential validation failed. Contact your admin or support for help.")
 					log.Debug(fmt.Sprintf("Validation error: %s", errMsg))
 					return
 				}
@@ -217,12 +231,14 @@ func NewLoginCmd() *cobra.Command {
 			} else if resp.StatusCode == http.StatusNotFound {
 				log.Debug(fmt.Sprintf("Tried login with %v", userLoginInfo))
 				log.Error("Failed to login. Invalid Credentials supplied. Perhaps you need to sign up first?")
+			} else if resp.StatusCode == http.StatusUnauthorized {
+				log.Error("Invalid email or password. Check email and password, contact your admin, or contact support.")
 			} else if resp.StatusCode == http.StatusForbidden {
-				log.Error("Failed to login. Invalid Credentials supplied. Check email and password, or contact support.")
+				log.Error("Invalid email or password. Check email and password, contact your admin, or contact support.")
 			} else if resp.StatusCode == http.StatusInternalServerError {
 				log.Error("Failed to login, but due to Adviser back-end server failure. Please try again in a few minutes, or contact support.")
 			} else {
-				log.Error(fmt.Sprintf("Failed to login, due to unknown server failure %d. Please try again in a few minutes, or contact support.", resp.StatusCode))
+				log.Error(fmt.Sprintf("Failed to login due to server failure %d. Please try again in a few minutes, or contact support.", resp.StatusCode))
 			}
 		},
 	}
