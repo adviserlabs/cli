@@ -230,15 +230,15 @@ func NewLoginCmd() *cobra.Command {
 				log.Info("Successfully logged in.")
 			} else if resp.StatusCode == http.StatusNotFound {
 				log.Debug(fmt.Sprintf("Tried login with %v", userLoginInfo))
-				log.Error("Failed to login. Invalid Credentials supplied. Perhaps you need to sign up first?")
+				log.Error("Invalid email or password. Check email and password. Probably you need to sign up first.")
 			} else if resp.StatusCode == http.StatusUnauthorized {
-				log.Error("Invalid email or password. Check email and password, contact your admin, or contact support.")
+				log.Error("Unauthorized email or password. Contact your admin or support.")
 			} else if resp.StatusCode == http.StatusForbidden {
-				log.Error("Invalid email or password. Check email and password, contact your admin, or contact support.")
+				log.Error("Disallowed email or password. Contact your admin or support.")
 			} else if resp.StatusCode == http.StatusInternalServerError {
-				log.Error("Failed to login, but due to Adviser back-end server failure. Please try again in a few minutes, or contact support.")
+				log.Error("System overload. Please try again shortly or contact support.")
 			} else {
-				log.Error(fmt.Sprintf("Failed to login due to server failure %d. Please try again in a few minutes, or contact support.", resp.StatusCode))
+				log.Error(fmt.Sprintf("Failed to login. Cause=%d. Please try again shortly or contact support.", resp.StatusCode))
 			}
 		},
 	}
