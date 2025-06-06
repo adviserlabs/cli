@@ -39,37 +39,13 @@ The binary will be built in the `build/` directory. To run it:
 ./build/adviser-<yourOwnArch>
 ```
 
-## Signing
-
-In order to sign the binaries, you need some extra setup on your laptop.
-After completing this setup, you should be able to sign binaries using `make sign`
-after `make build`.
-
-### Setup for MacOS Signing and Notarization
-
-1. Download this certificate from Apple and add it to the `system` keychain on your
-    laptop: https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
-2. Download and install the Adviser CLI Developer ID certificate and add it to the
-    `login` keychain on your laptop.  Ask a manager for this certificate.
-3. Generate an app-specific password for your Apple account on 
-    https://account.apple.com/account/manage.  A reasonable name is "Adviser
-    CLI Code Signing".
-4. Edit your `~/.zshenv` and add the following:
-```bash
-export AC_USERNAME=$(echo "<your base64 encoded apple id>" | base64 -d)
-export AC_PASSWORD=$(echo "<your base64 encoded app-specific password>" | base64 -d)
-```
-where you can generate the encoded versions via e.g. `echo "raw string" | base64`
-5. (Don't forget to `source ~/.zshenv` afterwards)
-
 ## Deploying to S3 for Public Downloads
 
-Will copy all Darwin/Linux/Windows binaries to s3://adviser-public-bucket/
+From the main webpage for the repository in GitHub, navigate to
+Actions -> Release a new CLI Version ->
+Run workflow -> Run workflow.
 
-```bash
-# make sure you first did `make build`
-make deploy
-```
+One-click deploy! 🚀
 
 ## Development
 
