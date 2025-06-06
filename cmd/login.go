@@ -232,9 +232,9 @@ func NewLoginCmd() *cobra.Command {
 				log.Debug(fmt.Sprintf("Tried login with %v", userLoginInfo))
 				log.Error("Invalid email or password. Check email and password. Probably you need to sign up first.")
 			} else if resp.StatusCode == http.StatusUnauthorized {
-				log.Error("Unauthorized email or password. Contact your admin or support.")
+				log.Error("Invalid email or password. Potentially a typo. Contact your admin or support if you're certain it's correct.")
 			} else if resp.StatusCode == http.StatusForbidden {
-				log.Error("Disallowed email or password. Contact your admin or support.")
+				log.Error("Disallowed email or password. Contact your admin or support if you're certain they're correct.")
 			} else if resp.StatusCode == http.StatusInternalServerError {
 				log.Error("System overload. Please try again shortly or contact support.")
 			} else {
