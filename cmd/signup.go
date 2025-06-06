@@ -15,6 +15,7 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
+	"github.com/adviserlabs/cli/golang/utils/envutil"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/validation"
 )
@@ -153,6 +154,11 @@ func NewSignupCmd() *cobra.Command {
 			body, _ := io.ReadAll(resp.Body)
 
 			if resp.StatusCode == http.StatusOK {
+				// Cache the user information from signup form
+				envutil.UpdateEnvValue("DEFAULT_CUST_NAME", userSignupInfo["name"])
+				envutil.UpdateEnvValue("DEFAULT_CUST_EMAIL", userSignupInfo["email"])
+				envutil.UpdateEnvValue("DEFAULT_CUST_ORGANIZATION", userSignupInfo["organization"])
+
 				log.Info("Signup Initiated. Check your email to validate it and complete the signup process.")
 			} else {
 				log.Error("Back-end Signup Initiation Failure. Please contact your Adviser technical support team. Reference your email address.")

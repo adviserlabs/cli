@@ -1,0 +1,61 @@
+package envutil
+
+import (
+	"bufio"
+	"fmt"
+	"os"
+	"strings"
+)
+
+// UpdateEnvValue updates or adds a key-value pair in the .env file
+func UpdateEnvValue(key, value string) error {
+	envFile := ".env"
+
+	// Read existing content
+	var lines []string
+	if file, err := os.Open(envFile); err == nil {
+		defer file.Close()
+		scanner := bufio.NewScanner(file)
+		for scanner.Scan() {
+			lines = append(lines, scanner.Text())
+		}
+	}
+
+	// Look for existing key and update it, or track if we need to add it
+	keyFound := false
+	keyPrefix := key + "="
+
+	for i, line := range lines {
+		if strings.HasPrefix(line, keyPrefix) {
+			lines[i] = fmt.Sprintf("%s=%s", key, value)
+			keyFound = true
+			break
+		}
+	}
+
+	// If key wasn't found, add it
+	if !keyFound {
+		lines = append(lines, fmt.Sprintf("%s=%s", key, value))
+	}
+
+	// Write back to file
+	file, err := os.Create(envFile)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	for _, line := range lines {
+		_, err := file.WriteString(line + "\n")
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// GetEnvValue gets a value from the .env file
+func GetEnvValue(key string) string {
+	return os.Getenv(key)
+}

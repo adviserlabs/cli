@@ -15,6 +15,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/adviserlabs/cli/golang/utils/credentials"
+	"github.com/adviserlabs/cli/golang/utils/envutil"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 )
 
@@ -61,6 +62,7 @@ func NewCliInfoCmd() *cobra.Command {
 			// Get user profile information
 			var userProfile UserProfile
 			var userName, userEmail, orgName string
+			var apiCallSuccessful bool
 
 			// Default values in case API call fails
 			userName = "Unknown (Not Logged In)"
@@ -94,6 +96,7 @@ func NewCliInfoCmd() *cobra.Command {
 										userName = userProfile.Name
 										userEmail = userProfile.Email
 										orgName = userProfile.Organization.Name
+										apiCallSuccessful = true
 									}
 								}
 							}
@@ -102,9 +105,28 @@ func NewCliInfoCmd() *cobra.Command {
 				}
 			}
 
+			// If API call failed, try to use cached values but retain "not logged in" verbiage
+			if !apiCallSuccessful {
+				cachedName := envutil.GetEnvValue("DEFAULT_CUST_NAME")
+				cachedEmail := envutil.GetEnvValue("DEFAULT_CUST_EMAIL")
+				cachedOrg := envutil.GetEnvValue("DEFAULT_CUST_ORGANIZATION")
+
+				if cachedName != "" {
+					userName = fmt.Sprintf("%s (Not Logged In)", cachedName)
+				}
+				if cachedEmail != "" {
+					userEmail = fmt.Sprintf("%s (Not Logged In)", cachedEmail)
+				}
+				if cachedOrg != "" {
+					orgName = fmt.Sprintf("%s (Not Logged In)", cachedOrg)
+				}
+			}
+
 			table := tablewriter.NewWriter(os.Stdout)
 			table.SetHeader([]string{"Info Type", "Info Value"})
 			table.SetBorder(false)
+			table.SetAutoWrapText(false)
+			table.SetColWidth(80)
 
 			// Get the platform (OS/Arch)
 			compiledOS, compiledArch := GetPlatformInfo()

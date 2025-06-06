@@ -15,6 +15,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/adviserlabs/cli/golang/utils/credentials"
+	"github.com/adviserlabs/cli/golang/utils/envutil"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/validation"
 )
@@ -22,6 +23,8 @@ import (
 type LoginResponse struct {
 	AccessToken  string `json:"accessToken"`
 	RefreshToken string `json:"refreshToken"`
+	Error        string `json:"error,omitempty"`
+	Message      string `json:"message,omitempty"`
 }
 
 func NewLoginCmd() *cobra.Command {
@@ -45,10 +48,24 @@ func NewLoginCmd() *cobra.Command {
 			userLoginInfo := make(map[string]string)
 			reader := bufio.NewReader(os.Stdin)
 
+			// Check for cached email
+			cachedEmail := envutil.GetEnvValue("DEFAULT_CUST_EMAIL")
+
 			for {
-				fmt.Print("Enter your email: ")
+				if cachedEmail != "" {
+					fmt.Printf("Enter your email (leave blank for %s): ", cachedEmail)
+				} else {
+					fmt.Print("Enter your email: ")
+				}
+
 				email, _ := reader.ReadString('\n')
 				email = strings.TrimSpace(email)
+
+				// If email is blank and we have a cached email, use the cached one
+				if email == "" && cachedEmail != "" {
+					email = cachedEmail
+					fmt.Printf("Using cached email: %s\n", email)
+				}
 
 				emailInfo, err := validation.ValidateEmail(email)
 				if err != nil {
@@ -101,31 +118,35 @@ func NewLoginCmd() *cobra.Command {
 					return
 				}
 
+				log.Debug(fmt.Sprintf("Login API response body: %s", string(body)))
+
 				if err := json.Unmarshal(body, &loginResp); err != nil {
 					log.Error(fmt.Sprintf("Error parsing response: %v", err))
 					return
 				}
 
-				// Revoke previous refresh token if it exists
+				log.Debug(fmt.Sprintf("Login API response: AccessToken length=%d, RefreshToken length=%d", len(loginResp.AccessToken), len(loginResp.RefreshToken)))
+
+				// Check if the response contains an error
+				if loginResp.Error != "" {
+					log.Error("Failed to login. Invalid Credentials supplied. Check email and password, contact your admin, or support.")
+					log.Debug(fmt.Sprintf("Login API returned error: %s", loginResp.Error))
+					return
+				}
+
+				// Check if we received valid tokens
+				if loginResp.AccessToken == "" || loginResp.RefreshToken == "" {
+					log.Error("Failed to login. Invalid Credentials supplied. Check email and password, contact your admin, or support.")
+					log.Debug("Login API returned empty tokens, indicating invalid credentials")
+					return
+				}
+
+				// Load existing credentials before saving new ones (for token revocation later)
+				var existingRefreshToken string
 				existingCreds, err := credentials.LoadCredentials()
 				if err == nil && existingCreds != nil {
 					if refreshToken, exists := existingCreds["refreshToken"]; exists {
-						revokeData := map[string]string{"refreshToken": refreshToken}
-						revokeJSON, _ := json.Marshal(revokeData)
-
-						response, err := http.Post(
-							fmt.Sprintf("%s/api/v1/revoke-refresh-token/", backendURL),
-							"application/json",
-							bytes.NewBuffer(revokeJSON),
-						)
-
-						if err != nil {
-							log.Error("Error revoking refresh token!")
-						}
-
-						if response != nil {
-							log.Debug("Revocation of token was successful.")
-						}
+						existingRefreshToken = refreshToken
 					}
 				}
 
@@ -143,9 +164,28 @@ func NewLoginCmd() *cobra.Command {
 				// Validate credentials
 				valid, errMsg := credentials.ValidateCredentials()
 				if !valid {
-					log.Error("Identity provider login succeeded, but Adviser backend infra failed. Contact support for help.")
+					log.Error("Login succeeded, but credential validation failed. Contact your admin or support for help.")
 					log.Debug(fmt.Sprintf("Validation error: %s", errMsg))
 					return
+				}
+
+				// Now that login is successful, revoke previous refresh token if it exists
+				// (We do this after validation to avoid revoking old tokens when login fails)
+				if existingRefreshToken != "" && existingRefreshToken != loginResp.RefreshToken {
+					revokeData := map[string]string{"refreshToken": existingRefreshToken}
+					revokeJSON, _ := json.Marshal(revokeData)
+
+					response, err := http.Post(
+						fmt.Sprintf("%s/api/v1/revoke-refresh-token/", backendURL),
+						"application/json",
+						bytes.NewBuffer(revokeJSON),
+					)
+
+					if err != nil {
+						log.Debug("Error revoking old refresh token (non-critical)")
+					} else if response != nil {
+						log.Debug("Revocation of old token was successful.")
+					}
 				}
 
 				// Update DB with AWS account info
@@ -165,16 +205,40 @@ func NewLoginCmd() *cobra.Command {
 					return
 				}
 
+				// Fetch and cache user profile information
+				profileReq, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/user/profile/", backendURL), nil)
+				if err == nil {
+					profileReq.Header.Set("Authorization", fmt.Sprintf("Bearer %s", loginResp.AccessToken))
+					profileResp, err := client.Do(profileReq)
+					if err == nil && profileResp != nil {
+						defer profileResp.Body.Close()
+						if profileResp.StatusCode == http.StatusOK {
+							profileBody, err := io.ReadAll(profileResp.Body)
+							if err == nil {
+								var userProfile UserProfile
+								if err := json.Unmarshal(profileBody, &userProfile); err == nil {
+									// Cache user information in .env file
+									envutil.UpdateEnvValue("DEFAULT_CUST_NAME", userProfile.Name)
+									envutil.UpdateEnvValue("DEFAULT_CUST_EMAIL", userProfile.Email)
+									envutil.UpdateEnvValue("DEFAULT_CUST_ORGANIZATION", userProfile.Organization.Name)
+								}
+							}
+						}
+					}
+				}
+
 				log.Info("Successfully logged in.")
 			} else if resp.StatusCode == http.StatusNotFound {
 				log.Debug(fmt.Sprintf("Tried login with %v", userLoginInfo))
-				log.Error("Failed to login. Invalid Credentials supplied. Perhaps you need to sign up first?")
+				log.Error("Invalid email or password. Check email and password. Probably you need to sign up first.")
+			} else if resp.StatusCode == http.StatusUnauthorized {
+				log.Error("Invalid email or password. Potentially a typo. Contact your admin or support if you're certain it's correct.")
 			} else if resp.StatusCode == http.StatusForbidden {
-				log.Error("Failed to login. Invalid Credentials supplied. Check email and password, or contact support.")
+				log.Error("Disallowed email or password. Contact your admin or support if you're certain they're correct.")
 			} else if resp.StatusCode == http.StatusInternalServerError {
-				log.Error("Failed to login, but due to Adviser back-end server failure. Please try again in a few minutes, or contact support.")
+				log.Error("System overload. Please try again shortly or contact support.")
 			} else {
-				log.Error(fmt.Sprintf("Failed to login, due to unknown server failure %d. Please try again in a few minutes, or contact support.", resp.StatusCode))
+				log.Error(fmt.Sprintf("Failed to login. Cause=%d. Please try again shortly or contact support.", resp.StatusCode))
 			}
 		},
 	}

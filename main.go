@@ -12,11 +12,23 @@ import (
 )
 
 func main() {
+	// Ensure .env file exists, create if it doesn't
+	envFile := ".env"
+	if _, err := os.Stat(envFile); os.IsNotExist(err) {
+		// Create .env file with basic structure
+		file, err := os.Create(envFile)
+		if err == nil {
+			file.WriteString("# Adviser CLI Configuration\n")
+			file.WriteString("# This file stores cached user information\n\n")
+			file.Close()
+		}
+	}
+
 	// use .env file for extra environment loading - is needed
 	// before logger is set up, so cannot log error if failure
 	err := godotenv.Load()
 	if err != nil {
-		fmt.Printf("Use .env file for extra configuration environment variables.\n")
+		fmt.Printf("Could not load cached config.\n")
 	}
 
 	log := logger.GetLogger()
