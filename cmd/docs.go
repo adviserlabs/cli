@@ -12,9 +12,10 @@ import (
 
 func NewCliDocsCmd() *cobra.Command {
 	docsCmd := &cobra.Command{
-		Use:   "docs",
-		Short: "Generate documentation for all commands in Markdown format",
-		Long:  "Generate comprehensive documentation for all commands and subcommands in Markdown format",
+		Use:    "docs",
+		Short:  "Generate documentation for all commands in Markdown format",
+		Long:   "Generate comprehensive documentation for all commands and subcommands in Markdown format",
+		Hidden: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// Get the root command
 			rootCmd := cmd.Root()
