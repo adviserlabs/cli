@@ -726,15 +726,15 @@ func NewClusterCmd() *cobra.Command {
 			// Delete the created zip file
 			os.Remove(zipPath)
 
-			// Stream response with rich formatting
+			// Stream response with rich formatting in real-time
 			log.Info("Creating cluster...")
-			log.Debug("About to call richstreamer.StreamSimple")
-			err = richstreamer.StreamSimple(resp.Body)
-			log.Debug("richstreamer.StreamSimple completed")
+			log.Debug("About to call real-time rich streamer")
+			err = richstreamer.StreamRealtime(resp.Body)
 			if err != nil {
 				log.Error("Cluster Creation Failed! Contact Adviser Support.")
 				log.Error(fmt.Sprintf("Failure Detail: %v\n", err))
 			}
+			log.Debug("Real-time rich streamer completed")
 		},
 	}
 

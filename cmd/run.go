@@ -451,9 +451,9 @@ func NewRunCmd() *cobra.Command {
 			// Delete the created zip file
 			os.Remove(zipPath)
 
-			// Stream response with rich formatting
+			// Stream response with rich formatting in real-time
 			log.Info("Streaming job output:")
-			err = richstreamer.StreamSimple(runResp.Body)
+			err = richstreamer.StreamRealtime(runResp.Body)
 			if err != nil {
 				log.Error("Job execution failed! Contact Adviser Support.")
 				log.Error(fmt.Sprintf("Failure Detail: %v\n", err))

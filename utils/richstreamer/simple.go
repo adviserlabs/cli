@@ -97,16 +97,16 @@ func displayLine(line string) {
 	if strings.Contains(strings.ToLower(line), "error") ||
 	   strings.Contains(strings.ToLower(line), "failed") ||
 	   strings.Contains(strings.ToLower(line), "exception") {
-		fmt.Println(simpleErrorStyle.Render("❌ " + trimmed))
+		fmt.Println(simpleErrorStyle.Render("! " + trimmed))
 	} else if strings.Contains(line, "✓") || 
 	          strings.Contains(strings.ToLower(line), "success") ||
 	          strings.Contains(strings.ToLower(line), "completed") {
-		fmt.Println(simpleSuccessStyle.Render("✅ " + trimmed))
+		fmt.Println(simpleSuccessStyle.Render("✓ " + trimmed))
 	} else if strings.HasPrefix(trimmed, "INFO:") {
 		// Style INFO logs differently
-		fmt.Println(simpleInfoStyle.Render("ℹ️  " + strings.TrimPrefix(trimmed, "INFO:")))
+		fmt.Println(simpleInfoStyle.Render("I " + strings.TrimPrefix(trimmed, "INFO:")))
 	} else if strings.HasPrefix(trimmed, "WARNING:") || strings.HasPrefix(trimmed, "WARN:") {
-		fmt.Println(lipgloss.NewStyle().Foreground(lipgloss.Color("3")).Render("⚠️  " + trimmed))
+		fmt.Println(lipgloss.NewStyle().Foreground(lipgloss.Color("3")).Render("W " + trimmed))
 	} else {
 		// Regular line, just print with slight styling
 		fmt.Println(trimmed)
