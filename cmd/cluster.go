@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -23,6 +22,7 @@ import (
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/regionutil"
+	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
@@ -707,6 +707,7 @@ func NewClusterCmd() *cobra.Command {
 				return
 			}
 			defer resp.Body.Close()
+			log.Debug(fmt.Sprintf("HTTP response status: %d", resp.StatusCode))
 			if resp.StatusCode != http.StatusOK {
 				body, _ := io.ReadAll(resp.Body)
 				if resp.StatusCode >= 400 && resp.StatusCode < 500 {
@@ -725,21 +726,14 @@ func NewClusterCmd() *cobra.Command {
 			// Delete the created zip file
 			os.Remove(zipPath)
 
-			// Stream response line by line
-			log.Info("Streaming response:")
-			reader := bufio.NewReader(resp.Body)
-			for {
-				line, err := reader.ReadString('\n')
-				if err != nil {
-					if err == io.EOF {
-						break
-					}
-					log.Error("Cluster Creation Failed! Contact Adviser Support.")
-					log.Error(fmt.Sprintf("Failure Detail: %v\n", err))
-					break
-				}
-
-				fmt.Print(line)
+			// Stream response with rich formatting
+			log.Info("Creating cluster...")
+			log.Debug("About to call richstreamer.StreamSimple")
+			err = richstreamer.StreamSimple(resp.Body)
+			log.Debug("richstreamer.StreamSimple completed")
+			if err != nil {
+				log.Error("Cluster Creation Failed! Contact Adviser Support.")
+				log.Error(fmt.Sprintf("Failure Detail: %v\n", err))
 			}
 		},
 	}

@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"bufio"
 	"bytes"
 	"fmt"
 	"io"
@@ -23,6 +22,7 @@ import (
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/regionutil"
+	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
@@ -451,23 +451,15 @@ func NewRunCmd() *cobra.Command {
 			// Delete the created zip file
 			os.Remove(zipPath)
 
-			// Stream response line by line
+			// Stream response with rich formatting
 			log.Info("Streaming job output:")
-			reader := bufio.NewReader(runResp.Body)
-			for {
-				line, err := reader.ReadString('\n')
-				if err != nil {
-					if err == io.EOF {
-						// Reached end of stream successfully
-						jobSuccessful = true
-						break
-					}
-					log.Error("Job execution failed! Contact Adviser Support.")
-					log.Error(fmt.Sprintf("Failure Detail: %v\n", err))
-					break
-				}
-
-				fmt.Print(line)
+			err = richstreamer.StreamSimple(runResp.Body)
+			if err != nil {
+				log.Error("Job execution failed! Contact Adviser Support.")
+				log.Error(fmt.Sprintf("Failure Detail: %v\n", err))
+			} else {
+				// Reached end of stream successfully
+				jobSuccessful = true
 			}
 
 			// Handle cleanup messaging based on whether cluster was auto-created or explicitly managed
