@@ -111,17 +111,28 @@ func NewJobCmd() *cobra.Command {
 				return
 			}
 
-			// Display jobs, include all if --include-all
-			includeAll, _ := cmd.Flags().GetBool("include-all")
+			// Display jobs, filter by status
+			statusFilter, _ := cmd.Flags().GetString("status")
 
 			table := tablewriter.NewWriter(os.Stdout)
 			table.SetHeader([]string{"Job ID", "Status", "Created At"})
 			table.SetBorder(false)
 
+			// Determine which jobs to show based on status filter
+			var showingDefaultFilter bool
+			var showAllJobs bool
+			if statusFilter != "" {
+				showAllJobs = (strings.ToLower(statusFilter) == "all" || strings.ToLower(statusFilter) == "any")
+			} else {
+				// Default: don't show completed/failed jobs
+				showAllJobs = false
+				showingDefaultFilter = true
+			}
+
 			// Populate the table
 			hasRows := false
 			for _, job := range jobs {
-				if !includeAll && (job.Status == "COMPLETED" || job.Status == "FAILED") {
+				if !showAllJobs && (job.Status == "COMPLETED" || job.Status == "FAILED") {
 					continue
 				}
 				table.Append([]string{
@@ -134,7 +145,11 @@ func NewJobCmd() *cobra.Command {
 
 			// Display the table if there are rows
 			if !hasRows {
-				log.Info("You have no jobs outstanding. To see all, including failed and completed, pass --include-all.")
+				if showingDefaultFilter {
+					log.Info("You have no jobs outstanding. To see all, including failed and completed, pass --status=all.")
+				} else {
+					log.Info("No jobs matched your filter criteria.")
+				}
 			} else {
 				log.Info("These are the current jobs:")
 				table.Render()
@@ -409,7 +424,7 @@ func NewJobCmd() *cobra.Command {
 	}
 
 	// Add flags
-	listCmd.Flags().Bool("include-all", false, "Include completed or failed jobs")
+	listCmd.Flags().String("status", "", "Filter jobs by status ('all' or 'any' to show all statuses)")
 	downloadCmd.Flags().String("destination", "", "Destination directory to save downloaded files")
 
 	// Add all subcommands to the job command
