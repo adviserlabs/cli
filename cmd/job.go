@@ -39,7 +39,7 @@ func formatRelativeTime(timestamp string) string {
 	t, err := time.Parse(time.RFC3339, timestamp)
 	if err != nil {
 		// If parsing fails, return the original timestamp without milliseconds but with timezone
-		return formatTimestamp(timestamp, false)
+		return formatTimestamp(timestamp, false, "")
 	}
 	
 	// Calculate the duration since the timestamp
@@ -74,33 +74,80 @@ func formatRelativeTime(timestamp string) string {
 }
 
 // formatTimestamp formats a timestamp, removing milliseconds and optionally showing relative time
-func formatTimestamp(timestamp string, useRelativeTime bool) string {
+func formatTimestamp(timestamp string, useRelativeTime bool, timezoneOffset string) string {
 	if useRelativeTime {
 		return formatRelativeTime(timestamp)
 	}
-	// Remove milliseconds from timestamp while preserving timezone
-	if strings.Contains(timestamp, ".") {
-		// Split on the decimal point
-		parts := strings.Split(timestamp, ".")
-		if len(parts) == 2 {
-			// Find timezone indicator (+, -, or Z)
-			timezoneStart := -1
-			for i, char := range parts[1] {
-				if char == '+' || char == '-' || char == 'Z' {
-					timezoneStart = i
-					break
+	
+	// Parse the timestamp
+	t, err := time.Parse(time.RFC3339, timestamp)
+	if err != nil {
+		// If parsing fails, fallback to original logic
+		if strings.Contains(timestamp, ".") {
+			parts := strings.Split(timestamp, ".")
+			if len(parts) == 2 {
+				timezoneStart := -1
+				for i, char := range parts[1] {
+					if char == '+' || char == '-' || char == 'Z' {
+						timezoneStart = i
+						break
+					}
+				}
+				if timezoneStart >= 0 {
+					return parts[0] + parts[1][timezoneStart:]
 				}
 			}
-			if timezoneStart >= 0 {
-				// Reconstruct with timezone
-				return parts[0] + parts[1][timezoneStart:]
+			return parts[0]
+		}
+		return timestamp
+	}
+	
+	var targetTime time.Time
+	
+	if timezoneOffset == "" {
+		// Default: use local timezone
+		targetTime = t.Local()
+	} else {
+		// Parse the timezone offset (e.g., "+02:30", "-06:00", "00:00")
+		var offsetHours, offsetMinutes int
+		var sign int = 1
+		
+		if timezoneOffset == "00:00" || timezoneOffset == "+00:00" {
+			// UTC
+			targetTime = t.UTC()
+		} else {
+			// Parse custom offset
+			if len(timezoneOffset) >= 1 && (timezoneOffset[0] == '+' || timezoneOffset[0] == '-') {
+				if timezoneOffset[0] == '-' {
+					sign = -1
+				}
+				timezoneOffset = timezoneOffset[1:]
+			}
+			
+			parts := strings.Split(timezoneOffset, ":")
+			if len(parts) == 2 {
+				if h, err := fmt.Sscanf(parts[0], "%d", &offsetHours); h == 1 && err == nil {
+					if m, err := fmt.Sscanf(parts[1], "%d", &offsetMinutes); m == 1 && err == nil {
+						totalOffset := sign * (offsetHours*3600 + offsetMinutes*60)
+						loc := time.FixedZone("Custom", totalOffset)
+						targetTime = t.In(loc)
+					} else {
+						// Invalid format, use local
+						targetTime = t.Local()
+					}
+				} else {
+					// Invalid format, use local
+					targetTime = t.Local()
+				}
+			} else {
+				// Invalid format, use local
+				targetTime = t.Local()
 			}
 		}
-		// If no timezone found, just return the part before the decimal
-		return parts[0]
 	}
-	// No milliseconds to remove
-	return timestamp
+	
+	// Format without milliseconds
+	return targetTime.Format("2006-01-02T15:04:05-07:00")
 }
 
 func NewJobCmd() *cobra.Command {
@@ -182,6 +229,12 @@ func NewJobCmd() *cobra.Command {
 			// Display jobs, filter by status
 			statusFilter, _ := cmd.Flags().GetString("status")
 			useTimestamps, _ := cmd.Flags().GetBool("timestamps")
+			timezoneOffset, _ := cmd.Flags().GetString("timezone")
+			
+			// If timezone flag was used without a value, it gets "local" from NoOptDefVal
+			if timezoneOffset == "local" {
+				timezoneOffset = ""
+			}
 
 			table := tablewriter.NewWriter(os.Stdout)
 			table.SetHeader([]string{"Job ID", "Status", "Created At"})
@@ -207,7 +260,7 @@ func NewJobCmd() *cobra.Command {
 				table.Append([]string{
 					fmt.Sprintf("%v", job.ID),
 					fmt.Sprintf("%v", job.Status),
-					formatTimestamp(job.CreatedAt, !useTimestamps),
+					formatTimestamp(job.CreatedAt, !useTimestamps, timezoneOffset),
 				})
 				hasRows = true
 			}
@@ -495,6 +548,11 @@ func NewJobCmd() *cobra.Command {
 	// Add flags
 	listCmd.Flags().String("status", "", "Filter jobs by status ('all' or 'any' to show all statuses)")
 	listCmd.Flags().Bool("timestamps", false, "Show raw timestamps instead of relative time")
+	listCmd.Flags().StringP("timezone", "z", "", "Timezone offset for timestamps (e.g., '+02:30', '-06:00'). Defaults to local timezone if flag is used without value")
+	
+	// Make timezone flag optional by allowing it to be called without a value (defaults to local)
+	listCmd.Flags().Lookup("timezone").NoOptDefVal = "local"
+	
 	downloadCmd.Flags().String("destination", "", "Destination directory to save downloaded files")
 
 	// Add all subcommands to the job command
