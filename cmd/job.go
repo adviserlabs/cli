@@ -227,8 +227,6 @@ func NewJobCmd() *cobra.Command {
 		Short: "List jobs",
 		Long:  "List all jobs",
 		Run: func(cmd *cobra.Command, args []string) {
-			log.Debug("Running job list command")
-
 			// Load credentials
 			creds, err := credentials.LoadCredentials()
 			if err != nil {
@@ -252,6 +250,10 @@ func NewJobCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Failed to create request: %v", err))
 				return
 			}
+
+			// TODO: When server supports SINCE parameter, pass it in the API call
+			// req.parameter.Add(since...)
+			log.Debug("API parameter 'since=...' not supported, getting all jobs.")
 
 			// Add authorization header
 			req.Header.Add("Authorization", "Bearer "+creds["accessToken"])
@@ -333,7 +335,6 @@ func NewJobCmd() *cobra.Command {
 				}
 				
 				// Parse job creation time and filter by since parameter
-				// TODO: When server supports SINCE parameter, pass it in the API call
 				jobTime, err := time.Parse(time.RFC3339, job.CreatedAt)
 				if err != nil {
 					// If we can't parse the time, include the job to be safe
