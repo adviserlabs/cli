@@ -248,6 +248,20 @@ func NewJobCmd() *cobra.Command {
 				backendURL = "https://acp.prod.adviser.sh"
 			}
 
+			// Get the since filter flag value
+			sinceFilter, _ := cmd.Flags().GetString("since")
+			
+			// Parse the since duration and calculate cutoff time first
+			sinceDuration, err := parseSinceTimeString(sinceFilter)
+			if err != nil {
+				log.Error(fmt.Sprintf("Invalid --since format: %v", err))
+				return
+			}
+			
+			// Calculate the cutoff time and format as UTC timestamp
+			cutoffTime := time.Now().UTC().Add(-sinceDuration)
+			sinceTimestamp := cutoffTime.Format("2006-01-02T15:04:05.000Z")
+
 			// Create request
 			req, err := http.NewRequest("GET", backendURL+"/api/v1/users/jobs/", nil)
 			if err != nil {
@@ -255,9 +269,12 @@ func NewJobCmd() *cobra.Command {
 				return
 			}
 
-			// TODO: When server supports SINCE parameter, pass it in the API call
-			// req.parameter.Add(since...)
-			log.Debug("API parameter 'since=...' not supported, getting all jobs.")
+			// Add since parameter to the API call
+			q := req.URL.Query()
+			q.Add("since", sinceTimestamp)
+			req.URL.RawQuery = q.Encode()
+			
+			log.Debug(fmt.Sprintf("API request with since parameter: %s (translated to %s)", sinceFilter, sinceTimestamp))
 
 			// Add authorization header
 			req.Header.Add("Authorization", "Bearer "+creds["accessToken"])
@@ -291,29 +308,20 @@ func NewJobCmd() *cobra.Command {
 				return
 			}
 
-			// Display jobs, filter by status and time
+			// Display jobs, filter by status and other criteria
 			statusFilter, _ := cmd.Flags().GetString("status")
+			clusterFilter, _ := cmd.Flags().GetString("cluster")
+			regionFilter, _ := cmd.Flags().GetString("region")
 			useTimestamps, _ := cmd.Flags().GetBool("timestamps")
 			timezoneOffset, _ := cmd.Flags().GetString("timezone")
-			sinceFilter, _ := cmd.Flags().GetString("since")
 			
 			// If timezone flag was used without a value, it gets "local" from NoOptDefVal
 			if timezoneOffset == "local" {
 				timezoneOffset = ""
 			}
-			
-			// Parse the since duration
-			sinceDuration, err := parseSinceTimeString(sinceFilter)
-			if err != nil {
-				log.Error(fmt.Sprintf("Invalid --since format: %v", err))
-				return
-			}
-			
-			// Calculate the cutoff time
-			cutoffTime := time.Now().Add(-sinceDuration)
 
 			table := tablewriter.NewWriter(os.Stdout)
-			table.SetHeader([]string{"Job ID", "Status", "Region", "Cluster Name", "Created At", "Duration"})
+			table.SetHeader([]string{"Job ID", "Status", "Region", "Cluster", "Created At", "Duration"})
 			table.SetBorder(false)
 
 			// Determine which jobs to show based on status filter
@@ -338,14 +346,18 @@ func NewJobCmd() *cobra.Command {
 					}
 				}
 				
-				// Parse job creation time and filter by since parameter
-				jobTime, err := time.Parse(time.RFC3339, job.CreatedAt)
-				if err != nil {
-					// If we can't parse the time, include the job to be safe
-					log.Debug(fmt.Sprintf("Failed to parse job time %s: %v", job.CreatedAt, err))
-				} else if jobTime.Before(cutoffTime) {
-					// Skip jobs older than the cutoff time
-					continue
+				// Apply cluster name filtering
+				if clusterFilter != "" {
+					if !strings.Contains(strings.ToLower(job.ClusterName), strings.ToLower(clusterFilter)) {
+						continue
+					}
+				}
+				
+				// Apply region filtering
+				if regionFilter != "" {
+					if !strings.Contains(strings.ToLower(job.Region), strings.ToLower(regionFilter)) {
+						continue
+					}
 				}
 				
 				// Calculate job duration
@@ -374,7 +386,15 @@ func NewJobCmd() *cobra.Command {
 				var filterParts []string
 				
 				if statusFilterActive && !showAllJobs {
-					filterParts = append(filterParts, fmt.Sprintf("where status has '%s'", statusFilter))
+					filterParts = append(filterParts, fmt.Sprintf("status has '%s'", statusFilter))
+				}
+				
+				if clusterFilter != "" {
+					filterParts = append(filterParts, fmt.Sprintf("cluster has '%s'", clusterFilter))
+				}
+				
+				if regionFilter != "" {
+					filterParts = append(filterParts, fmt.Sprintf("region has '%s'", regionFilter))
 				}
 				
 				if sinceFilter != "" {
@@ -385,7 +405,7 @@ func NewJobCmd() *cobra.Command {
 				
 				var message string
 				if len(filterParts) > 0 {
-					message = fmt.Sprintf("Jobs %s:", strings.Join(filterParts, ", "))
+					message = fmt.Sprintf("Jobs (%s):", strings.Join(filterParts, ", "))
 				} else {
 					message = "Here is your jobs list:"
 				}
@@ -752,6 +772,8 @@ func NewJobCmd() *cobra.Command {
 
 	// Add flags
 	listCmd.Flags().String("status", "", "Filter jobs by status ('all' or 'any' to show all statuses)")
+	listCmd.Flags().String("cluster", "", "Filter jobs by cluster name (substring match)")
+	listCmd.Flags().String("region", "", "Filter jobs by region (substring match)")
 	listCmd.Flags().Bool("timestamps", false, "Show raw timestamps instead of relative time")
 	listCmd.Flags().StringP("timezone", "z", "", "Timezone offset for timestamps (e.g., '+02:30', '-06:00'). Defaults to local timezone if flag is used without value")
 	listCmd.Flags().String("since", "", "Show jobs from this far back (e.g., '8h30m', '1d16h', '2 days 18 hours'). Defaults to 24h if not specified")
