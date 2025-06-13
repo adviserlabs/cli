@@ -12,37 +12,37 @@ import (
 
 var (
 	simpleInfoStyle = lipgloss.NewStyle().
-		Foreground(lipgloss.Color("4")) // Blue
+			Foreground(lipgloss.Color("4")) // Blue
 
 	simpleSuccessStyle = lipgloss.NewStyle().
-		Foreground(lipgloss.Color("2")) // Green
+				Foreground(lipgloss.Color("2")) // Green
 
 	simpleErrorStyle = lipgloss.NewStyle().
-		Foreground(lipgloss.Color("1")) // Red
+				Foreground(lipgloss.Color("1")) // Red
 
 	simpleTitleStyle = lipgloss.NewStyle().
-		Bold(true).
-		Foreground(lipgloss.Color("6")) // Cyan
+				Bold(true).
+				Foreground(lipgloss.Color("6")) // Cyan
 )
 
 // StreamSimple provides a simple streaming solution that processes lines immediately
 // This is better for mixed content streams that have both regular logs and rich payloads
 func StreamSimple(reader io.Reader) error {
 	scanner := bufio.NewScanner(reader)
-	
+
 	var lastProgressEmoji string
 	var hasProgressLine bool
-	
+
 	for scanner.Scan() {
 		line := scanner.Text()
-		
+
 		if simpleContainsRichPayload(line) {
 			// Parse and display rich content
 			parsed := simpleParseRichPayload(line)
 			if parsed.display != "" {
 				// Check if this is a progress update (same emoji as last line)
 				emoji := getEmojiFromParsed(parsed)
-				
+
 				if hasProgressLine && emoji == lastProgressEmoji && isProgressEmoji(emoji) {
 					// Overwrite the previous line
 					fmt.Printf("\r%s", parsed.display)
@@ -54,7 +54,7 @@ func StreamSimple(reader io.Reader) error {
 						fmt.Println() // Complete the previous progress line
 					}
 					fmt.Print(parsed.display)
-					
+
 					// If this is a progress emoji, don't add newline yet
 					if isProgressEmoji(emoji) {
 						hasProgressLine = true
@@ -77,26 +77,26 @@ func StreamSimple(reader io.Reader) error {
 			displayLine(line)
 		}
 	}
-	
+
 	// Complete any pending progress line
 	if hasProgressLine {
 		fmt.Println()
 	}
-	
+
 	if err := scanner.Err(); err != nil {
 		return fmt.Errorf("error reading stream: %w", err)
 	}
-	
+
 	return nil
 }
 
 func displayLine(line string) {
 	trimmed := strings.TrimSpace(line)
-	
+
 	// Check for common patterns and style accordingly
 	if strings.Contains(strings.ToLower(line), "error") ||
-	   strings.Contains(strings.ToLower(line), "failed") ||
-	   strings.Contains(strings.ToLower(line), "exception") {
+		strings.Contains(strings.ToLower(line), "failed") ||
+		strings.Contains(strings.ToLower(line), "exception") {
 		fmt.Println(simpleErrorStyle.Render("! " + trimmed))
 	} else if strings.HasPrefix(strings.TrimSpace(line), "✓") {
 		fmt.Println(simpleSuccessStyle.Render(trimmed))
@@ -116,7 +116,7 @@ func ParseRichLine(line string) string {
 	if !simpleContainsRichPayload(line) {
 		return ""
 	}
-	
+
 	parsed := simpleParseRichPayload(line)
 	return parsed.display
 }
@@ -137,7 +137,7 @@ func getEmojiFromParsed(parsed simpleParsedRich) string {
 	if parsed.display == "" {
 		return ""
 	}
-	
+
 	// Extract the first emoji from the display string
 	// The format is typically "emoji text"
 	if len(parsed.display) > 0 {
@@ -152,7 +152,7 @@ func getEmojiFromParsed(parsed simpleParsedRich) string {
 			return "✓"
 		}
 	}
-	
+
 	return ""
 }
 

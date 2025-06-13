@@ -34,14 +34,14 @@ Setup completed successfully.
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		
+
 		// Process this single line
 		reader := strings.NewReader(line)
 		err := richstreamer.StreamSimple(reader)
 		if err != nil {
 			println("Error:", err.Error())
 		}
-		
+
 		// Add a small delay to see the overwriting effect
 		if i < len(lines)-1 && strings.Contains(line, "rich_update") {
 			time.Sleep(800 * time.Millisecond)

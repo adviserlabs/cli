@@ -50,7 +50,6 @@ type ClusterFilter struct {
 	OutputFormat  string
 }
 
-
 // ListClusters retrieves and optionally filters clusters for the current user.
 // It can be called from other parts of the codebase.
 func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
@@ -571,7 +570,7 @@ func NewClusterCmd() *cobra.Command {
 				"work_dir":      clusterCreateInfo["workDir"],
 				"setup":         clusterCreateInfo["setup"],
 			}
-			
+
 			// Add storage size if provided (in GiB)
 			if storageSizeStr != "" {
 				acpRequestFields["storage_size_gib"] = fmt.Sprintf("%d", storageSizeGiB)

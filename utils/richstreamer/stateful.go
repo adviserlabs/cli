@@ -39,7 +39,7 @@ func (s *StatefulStreamer) ProcessLine(line string) {
 		if richType != "" {
 			char := richTagMapping[richType]
 			display := fmt.Sprintf("%s %s", char, simpleTitleStyle.Render(message))
-			
+
 			// Check if this should overwrite previous progress
 			if s.hasProgressLine && progressChars[char] && progressChars[s.lastProgressChar] {
 				// Overwrite the previous line
@@ -52,10 +52,10 @@ func (s *StatefulStreamer) ProcessLine(line string) {
 				if s.hasProgressLine {
 					fmt.Println() // Complete the previous progress line
 				}
-				
+
 				// Output the new content
 				fmt.Print(display)
-				
+
 				// If this is a progress character, don't add newline yet
 				if progressChars[char] {
 					s.hasProgressLine = true

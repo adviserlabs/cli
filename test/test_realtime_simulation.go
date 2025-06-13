@@ -28,7 +28,7 @@ func (sr *SlowReader) Read(p []byte) (n int, err error) {
 
 	// Get the current line with newline
 	currentLine := sr.lines[sr.current] + "\n"
-	
+
 	// If we're starting a new line, add a delay to simulate network
 	if sr.position == 0 {
 		time.Sleep(500 * time.Millisecond)

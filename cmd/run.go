@@ -26,7 +26,6 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
-
 func NewRunCmd() *cobra.Command {
 	log := logger.GetLogger()
 
@@ -314,7 +313,7 @@ func NewRunCmd() *cobra.Command {
 					"clean":         fmt.Sprintf("%v", shouldAutoCleanup),
 					"force_create":  "true",
 				}
-				
+
 				// Add storage parameters if provided
 				if storageType != "" {
 					acpRequestFields["storage_type"] = storageType
@@ -334,7 +333,7 @@ func NewRunCmd() *cobra.Command {
 					"clean":        fmt.Sprintf("%v", clean),
 					"force_create": "false",
 				}
-				
+
 				// Add storage parameters if provided
 				if storageType != "" {
 					acpRequestFields["storage_type"] = storageType

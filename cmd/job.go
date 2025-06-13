@@ -47,17 +47,17 @@ func formatRelativeTime(timestamp string) string {
 		// If parsing fails, return the original timestamp without milliseconds but with timezone
 		return formatTimestamp(timestamp, false, "")
 	}
-	
+
 	// Calculate the duration since the timestamp
 	now := time.Now()
 	duration := now.Sub(t)
-	
+
 	// Convert to total seconds, minutes, hours, days
 	totalSeconds := int(duration.Seconds())
 	totalMinutes := totalSeconds / 60
 	totalHours := totalMinutes / 60
 	totalDays := totalHours / 24
-	
+
 	if totalDays > 0 {
 		remainingHours := totalHours % 24
 		if remainingHours > 0 {
@@ -84,7 +84,7 @@ func formatTimestamp(timestamp string, useRelativeTime bool, timezoneOffset stri
 	if useRelativeTime {
 		return formatRelativeTime(timestamp)
 	}
-	
+
 	// Parse the timestamp
 	t, err := time.Parse(time.RFC3339, timestamp)
 	if err != nil {
@@ -107,9 +107,9 @@ func formatTimestamp(timestamp string, useRelativeTime bool, timezoneOffset stri
 		}
 		return timestamp
 	}
-	
+
 	var targetTime time.Time
-	
+
 	if timezoneOffset == "" {
 		// Default: use local timezone
 		targetTime = t.Local()
@@ -117,7 +117,7 @@ func formatTimestamp(timestamp string, useRelativeTime bool, timezoneOffset stri
 		// Parse the timezone offset (e.g., "+02:30", "-06:00", "00:00")
 		var offsetHours, offsetMinutes int
 		var sign int = 1
-		
+
 		if timezoneOffset == "00:00" || timezoneOffset == "+00:00" {
 			// UTC
 			targetTime = t.UTC()
@@ -129,7 +129,7 @@ func formatTimestamp(timestamp string, useRelativeTime bool, timezoneOffset stri
 				}
 				timezoneOffset = timezoneOffset[1:]
 			}
-			
+
 			parts := strings.Split(timezoneOffset, ":")
 			if len(parts) == 2 {
 				if h, err := fmt.Sscanf(parts[0], "%d", &offsetHours); h == 1 && err == nil {
@@ -151,7 +151,7 @@ func formatTimestamp(timestamp string, useRelativeTime bool, timezoneOffset stri
 			}
 		}
 	}
-	
+
 	// Format without milliseconds
 	return targetTime.Format("2006-01-02T15:04:05-07:00")
 }
@@ -164,32 +164,32 @@ func parseSinceTimeString(since string) (time.Duration, error) {
 
 	// Normalize the input by removing extra spaces and converting to lowercase
 	since = strings.ToLower(strings.TrimSpace(since))
-	
+
 	// Replace common word variants with standard abbreviations
 	since = regexp.MustCompile(`\bdays?\b`).ReplaceAllString(since, "d")
 	since = regexp.MustCompile(`\bhours?\b`).ReplaceAllString(since, "h")
 	since = regexp.MustCompile(`\bminutes?\b`).ReplaceAllString(since, "m")
 	since = regexp.MustCompile(`\bmins?\b`).ReplaceAllString(since, "m")
-	
+
 	// Remove any remaining non-digit, non-letter characters except for the unit letters
 	since = regexp.MustCompile(`[^0-9dhm]`).ReplaceAllString(since, "")
-	
+
 	// Parse using regex to extract number-unit pairs
 	re := regexp.MustCompile(`(\d+)([dhm])`)
 	matches := re.FindAllStringSubmatch(since, -1)
-	
+
 	var totalDuration time.Duration
-	
+
 	for _, match := range matches {
 		if len(match) != 3 {
 			continue
 		}
-		
+
 		value, err := strconv.Atoi(match[1])
 		if err != nil {
 			continue
 		}
-		
+
 		unit := match[2]
 		switch unit {
 		case "d":
@@ -200,7 +200,7 @@ func parseSinceTimeString(since string) (time.Duration, error) {
 			totalDuration += time.Duration(value) * time.Minute
 		}
 	}
-	
+
 	// If no matches found, try to parse as a simple Go duration
 	if totalDuration == 0 {
 		if parsed, err := time.ParseDuration(since); err == nil {
@@ -209,7 +209,7 @@ func parseSinceTimeString(since string) (time.Duration, error) {
 			return 0, fmt.Errorf("invalid since format: %s", since)
 		}
 	}
-	
+
 	return totalDuration, nil
 }
 
@@ -250,14 +250,14 @@ func NewJobCmd() *cobra.Command {
 
 			// Get the since filter flag value
 			sinceFilter, _ := cmd.Flags().GetString("since")
-			
+
 			// Parse the since duration and calculate cutoff time first
 			sinceDuration, err := parseSinceTimeString(sinceFilter)
 			if err != nil {
 				log.Error(fmt.Sprintf("Invalid --since format: %v", err))
 				return
 			}
-			
+
 			// Calculate the cutoff time and format as UTC timestamp
 			cutoffTime := time.Now().UTC().Add(-sinceDuration)
 			sinceTimestamp := cutoffTime.Format("2006-01-02T15:04:05.000Z")
@@ -273,7 +273,7 @@ func NewJobCmd() *cobra.Command {
 			q := req.URL.Query()
 			q.Add("since", sinceTimestamp)
 			req.URL.RawQuery = q.Encode()
-			
+
 			log.Debug(fmt.Sprintf("API request with since parameter: %s (translated to %s)", sinceFilter, sinceTimestamp))
 
 			// Add authorization header
@@ -314,7 +314,7 @@ func NewJobCmd() *cobra.Command {
 			regionFilter, _ := cmd.Flags().GetString("region")
 			useTimestamps, _ := cmd.Flags().GetBool("timestamps")
 			timezoneOffset, _ := cmd.Flags().GetString("timezone")
-			
+
 			// If timezone flag was used without a value, it gets "local" from NoOptDefVal
 			if timezoneOffset == "local" {
 				timezoneOffset = ""
@@ -345,24 +345,24 @@ func NewJobCmd() *cobra.Command {
 						continue
 					}
 				}
-				
+
 				// Apply cluster name filtering
 				if clusterFilter != "" {
 					if !strings.Contains(strings.ToLower(job.ClusterName), strings.ToLower(clusterFilter)) {
 						continue
 					}
 				}
-				
+
 				// Apply region filtering
 				if regionFilter != "" {
 					if !strings.Contains(strings.ToLower(job.Region), strings.ToLower(regionFilter)) {
 						continue
 					}
 				}
-				
+
 				// Calculate job duration
 				duration := timeutil.CalculateDuration(job.CreatedAt, job.CompletedAt)
-				
+
 				table.Append([]string{
 					fmt.Sprintf("%v", job.ID),
 					fmt.Sprintf("%v", job.Status),
@@ -384,32 +384,32 @@ func NewJobCmd() *cobra.Command {
 			} else {
 				// Build descriptive message based on filters
 				var filterParts []string
-				
+
 				if statusFilterActive && !showAllJobs {
 					filterParts = append(filterParts, fmt.Sprintf("status has '%s'", statusFilter))
 				}
-				
+
 				if clusterFilter != "" {
 					filterParts = append(filterParts, fmt.Sprintf("cluster has '%s'", clusterFilter))
 				}
-				
+
 				if regionFilter != "" {
 					filterParts = append(filterParts, fmt.Sprintf("region has '%s'", regionFilter))
 				}
-				
+
 				if sinceFilter != "" {
 					filterParts = append(filterParts, fmt.Sprintf("since %s ago", sinceFilter))
 				} else {
 					filterParts = append(filterParts, "since 24h ago")
 				}
-				
+
 				var message string
 				if len(filterParts) > 0 {
 					message = fmt.Sprintf("Jobs (%s):", strings.Join(filterParts, ", "))
 				} else {
 					message = "Here is your jobs list:"
 				}
-				
+
 				log.Info(message)
 				table.Render()
 			}
@@ -543,7 +543,7 @@ func NewJobCmd() *cobra.Command {
 				if jobRegion == "" || jobRegion == "<nil>" {
 					jobRegion = "us-west-2" // Fallback to default region
 				}
-				
+
 				// Create an AWS session using the job's region
 				sess, err := session.NewSession(&aws.Config{
 					Region: aws.String(jobRegion),
@@ -614,15 +614,15 @@ func NewJobCmd() *cobra.Command {
 				// Check for BucketRegionError and retry with correct region
 				if err != nil {
 					errStr := err.Error()
-					
+
 					// Look for BucketRegionError pattern: "bucket is in 'region' region"
 					bucketRegionPattern := regexp.MustCompile(`bucket is in '([^']+)' region`)
 					matches := bucketRegionPattern.FindStringSubmatch(errStr)
-					
+
 					if len(matches) >= 2 && strings.Contains(errStr, "BucketRegionError") {
 						correctRegion := matches[1]
 						log.Warning(fmt.Sprintf("Job region '%s' was incorrect. Bucket is actually in '%s' region. Retrying with correct region.", jobRegion, correctRegion))
-						
+
 						// Create new session with correct region
 						retrySession, retryErr := session.NewSession(&aws.Config{
 							Region: aws.String(correctRegion),
@@ -631,10 +631,10 @@ func NewJobCmd() *cobra.Command {
 							log.Error(fmt.Sprintf("Failed to create AWS session with correct region %s: %v", correctRegion, retryErr))
 							return
 						}
-						
+
 						// Create new S3 service client with correct region
 						retrySvc := s3.New(retrySession)
-						
+
 						// Retry the operation
 						err = retrySvc.ListObjectsV2Pages(&s3.ListObjectsV2Input{
 							Bucket: aws.String(bucketName),
@@ -687,7 +687,7 @@ func NewJobCmd() *cobra.Command {
 							}
 							return true // Continue pagination
 						})
-						
+
 						if err != nil {
 							log.Error(fmt.Sprintf("Failed to list objects in bucket %s even with correct region %s: %v", bucketName, correctRegion, err))
 							return
@@ -777,10 +777,10 @@ func NewJobCmd() *cobra.Command {
 	listCmd.Flags().Bool("timestamps", false, "Show raw timestamps instead of relative time")
 	listCmd.Flags().StringP("timezone", "z", "", "Timezone offset for timestamps (e.g., '+02:30', '-06:00'). Defaults to local timezone if flag is used without value")
 	listCmd.Flags().String("since", "", "Show jobs from this far back (e.g., '8h30m', '1d16h', '2 days 18 hours'). Defaults to 24h if not specified")
-	
+
 	// Make timezone flag optional by allowing it to be called without a value (defaults to local)
 	listCmd.Flags().Lookup("timezone").NoOptDefVal = "local"
-	
+
 	downloadCmd.Flags().String("destination", "", "Destination directory to save downloaded files")
 
 	// Add all subcommands to the job command

@@ -14,27 +14,27 @@ import (
 
 var (
 	titleStyle = lipgloss.NewStyle().
-		Bold(true).
-		Foreground(lipgloss.Color("6")) // Cyan
+			Bold(true).
+			Foreground(lipgloss.Color("6")) // Cyan
 
 	successStyle = lipgloss.NewStyle().
-		Foreground(lipgloss.Color("2")) // Green
+			Foreground(lipgloss.Color("2")) // Green
 
 	errorStyle = lipgloss.NewStyle().
-		Foreground(lipgloss.Color("1")) // Red
+			Foreground(lipgloss.Color("1")) // Red
 
 	infoStyle = lipgloss.NewStyle().
-		Foreground(lipgloss.Color("4")) // Blue
+			Foreground(lipgloss.Color("4")) // Blue
 )
 
 type StreamModel struct {
-	spinner    spinner.Model
-	message    string
-	done       bool
-	logs       []string
-	reader     io.Reader
-	showLogs   bool
-	maxLogs    int
+	spinner       spinner.Model
+	message       string
+	done          bool
+	logs          []string
+	reader        io.Reader
+	showLogs      bool
+	maxLogs       int
 	errorOccurred bool
 }
 
@@ -91,11 +91,11 @@ func (m *StreamModel) readLines() tea.Cmd {
 			// Continue reading if line was empty
 			return m.readLines()()
 		}
-		
+
 		if err := scanner.Err(); err != nil {
 			return doneMsg{success: false, error: err}
 		}
-		
+
 		return doneMsg{success: !m.errorOccurred, error: nil}
 	}
 }
@@ -120,11 +120,11 @@ func (m StreamModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case rawLineMsg:
 		line := string(msg)
-		
+
 		// Check for common error patterns
 		if strings.Contains(strings.ToLower(line), "error") ||
-		   strings.Contains(strings.ToLower(line), "failed") ||
-		   strings.Contains(strings.ToLower(line), "exception") {
+			strings.Contains(strings.ToLower(line), "failed") ||
+			strings.Contains(strings.ToLower(line), "exception") {
 			m.errorOccurred = true
 			m.addLog(errorStyle.Render("! " + line))
 		} else if strings.HasPrefix(strings.TrimSpace(line), "✓") {
@@ -191,7 +191,7 @@ func (m StreamModel) View() string {
 
 func (m *StreamModel) addLog(log string) {
 	m.logs = append(m.logs, log)
-	
+
 	// Keep only the most recent logs to prevent memory issues
 	if len(m.logs) > m.maxLogs*2 {
 		m.logs = m.logs[m.maxLogs:]
@@ -274,18 +274,18 @@ func parseRichContent(content, emoji, defaultMessage string) ParsedRich {
 // It returns when streaming is complete or an error occurs
 func StreamWithRichParsing(reader io.Reader) error {
 	model := NewStreamer(reader)
-	
+
 	program := tea.NewProgram(model)
 	finalModel, err := program.Run()
-	
+
 	if err != nil {
 		return fmt.Errorf("failed to run rich streamer: %w", err)
 	}
-	
+
 	// Check if the final model indicates an error
 	if finalModel, ok := finalModel.(StreamModel); ok && finalModel.errorOccurred {
 		return fmt.Errorf("operation completed with errors")
 	}
-	
+
 	return nil
 }

@@ -226,8 +226,8 @@ func NewAISuggestCmd() *cobra.Command {
 	log := logger.GetLogger()
 
 	aiSuggestCmd := &cobra.Command{
-		Use:    "aisuggest",
-		Short:  "Suggest infrastructure based on workdir analysis",
+		Use:   "aisuggest",
+		Short: "Suggest infrastructure based on workdir analysis",
 		Long: "Analyze the workdir and suggest appropriate infrastructure for running tasks. " +
 			"You can specify a preferred cloud provider using the --cloud flag (aws, azure, gcp).",
 		Hidden: true,

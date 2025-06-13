@@ -10,19 +10,19 @@ import (
 func StreamRealtime(reader io.Reader) error {
 	streamer := NewStatefulStreamer()
 	scanner := bufio.NewScanner(reader)
-	
+
 	// Process each line as it arrives
 	for scanner.Scan() {
 		line := scanner.Text()
 		streamer.ProcessLine(line)
 	}
-	
+
 	// Complete any pending progress line
 	streamer.Finish()
-	
+
 	if err := scanner.Err(); err != nil {
 		return err
 	}
-	
+
 	return nil
 }
