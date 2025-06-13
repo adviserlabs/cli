@@ -24,15 +24,19 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/cloudutil"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/timeutil"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
 	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob"
 )
 
 type Job struct {
-	ID        int    `json:"id"`
-	Status    string `json:"status"`
-	CreatedAt string `json:"created_at"`
+	ID          int    `json:"id"`
+	Status      string `json:"status"`
+	CreatedAt   string `json:"created_at"`
+	CompletedAt string `json:"completed_at"`
+	Region      string `json:"region"`
+	ClusterName string `json:"cluster_name"`
 }
 
 // formatRelativeTime converts a timestamp to relative time format like "1m ago", "2h 30m ago", "3d 2h ago"
@@ -309,7 +313,7 @@ func NewJobCmd() *cobra.Command {
 			cutoffTime := time.Now().Add(-sinceDuration)
 
 			table := tablewriter.NewWriter(os.Stdout)
-			table.SetHeader([]string{"Job ID", "Status", "Created At"})
+			table.SetHeader([]string{"Job ID", "Status", "Region", "Cluster Name", "Created At", "Duration"})
 			table.SetBorder(false)
 
 			// Determine which jobs to show based on status filter
@@ -344,10 +348,16 @@ func NewJobCmd() *cobra.Command {
 					continue
 				}
 				
+				// Calculate job duration
+				duration := timeutil.CalculateDuration(job.CreatedAt, job.CompletedAt)
+				
 				table.Append([]string{
 					fmt.Sprintf("%v", job.ID),
 					fmt.Sprintf("%v", job.Status),
+					fmt.Sprintf("%v", job.Region),
+					fmt.Sprintf("%v", job.ClusterName),
 					formatTimestamp(job.CreatedAt, !useTimestamps, timezoneOffset),
+					duration,
 				})
 				hasRows = true
 			}
@@ -446,9 +456,9 @@ func NewJobCmd() *cobra.Command {
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK {
-				log.Error("Failed to download output files")
+				log.Error("Failed to get job details to download output files.")
 				if resp.StatusCode == http.StatusUnauthorized {
-					log.Error("Please log in to download output files")
+					log.Error("You probably need to log in.")
 				}
 				return
 			}
@@ -508,9 +518,15 @@ func NewJobCmd() *cobra.Command {
 
 				log.Debug(fmt.Sprintf("Downloading from AWS S3 bucket: %s", bucketName))
 
-				// Create an AWS session
+				// Get the region from job details
+				jobRegion := fmt.Sprintf("%v", job["region"])
+				if jobRegion == "" || jobRegion == "<nil>" {
+					jobRegion = "us-west-2" // Fallback to default region
+				}
+				
+				// Create an AWS session using the job's region
 				sess, err := session.NewSession(&aws.Config{
-					Region: aws.String("us-west-2"), // Default region, will be overridden by env vars if set
+					Region: aws.String(jobRegion),
 				})
 				if err != nil {
 					log.Error(fmt.Sprintf("Failed to create AWS session: %v", err))
@@ -520,9 +536,9 @@ func NewJobCmd() *cobra.Command {
 				// Create S3 service client
 				svc := s3.New(sess)
 
-				log.Info(fmt.Sprintf("Downloading files from S3 bucket: %s to %s", bucketName, destination))
+				log.Info(fmt.Sprintf("Downloading files from S3 bucket: %s (region: %s) to %s", bucketName, jobRegion, destination))
 
-				// List all objects in the bucket
+				// Try to list objects in the bucket, with retry logic for region errors
 				err = svc.ListObjectsV2Pages(&s3.ListObjectsV2Input{
 					Bucket: aws.String(bucketName),
 				}, func(page *s3.ListObjectsV2Output, lastPage bool) bool {
@@ -575,9 +591,91 @@ func NewJobCmd() *cobra.Command {
 					return true // Continue pagination
 				})
 
+				// Check for BucketRegionError and retry with correct region
 				if err != nil {
-					log.Error(fmt.Sprintf("Failed to list objects in bucket %s: %v", bucketName, err))
-					return
+					errStr := err.Error()
+					
+					// Look for BucketRegionError pattern: "bucket is in 'region' region"
+					bucketRegionPattern := regexp.MustCompile(`bucket is in '([^']+)' region`)
+					matches := bucketRegionPattern.FindStringSubmatch(errStr)
+					
+					if len(matches) >= 2 && strings.Contains(errStr, "BucketRegionError") {
+						correctRegion := matches[1]
+						log.Warning(fmt.Sprintf("Job region '%s' was incorrect. Bucket is actually in '%s' region. Retrying with correct region.", jobRegion, correctRegion))
+						
+						// Create new session with correct region
+						retrySession, retryErr := session.NewSession(&aws.Config{
+							Region: aws.String(correctRegion),
+						})
+						if retryErr != nil {
+							log.Error(fmt.Sprintf("Failed to create AWS session with correct region %s: %v", correctRegion, retryErr))
+							return
+						}
+						
+						// Create new S3 service client with correct region
+						retrySvc := s3.New(retrySession)
+						
+						// Retry the operation
+						err = retrySvc.ListObjectsV2Pages(&s3.ListObjectsV2Input{
+							Bucket: aws.String(bucketName),
+						}, func(page *s3.ListObjectsV2Output, lastPage bool) bool {
+							for _, obj := range page.Contents {
+								// Get the relative path and create directories if needed
+								key := *obj.Key
+								destPath := fmt.Sprintf("%s/%s", destination, key)
+
+								// Create parent directories if they don't exist
+								dir := destPath[:strings.LastIndex(destPath, "/")]
+								if dir != "" {
+									if err := os.MkdirAll(dir, 0755); err != nil {
+										log.Error(fmt.Sprintf("Failed to create directory %s: %v", dir, err))
+										continue
+									}
+								}
+
+								// Create a new file for downloading
+								file, err := os.Create(destPath)
+								if err != nil {
+									log.Error(fmt.Sprintf("Failed to create file %s: %v", destPath, err))
+									continue
+								}
+
+								// Download the S3 object content to the file
+								result, err := retrySvc.GetObject(&s3.GetObjectInput{
+									Bucket: aws.String(bucketName),
+									Key:    aws.String(key),
+								})
+
+								// If object retrieval fails, log and continue with next object
+								if err != nil {
+									file.Close()
+									log.Error(fmt.Sprintf("Failed to download %s: %v", key, err))
+									continue
+								}
+
+								// Copy the S3 object content to the local file
+								_, err = io.Copy(file, result.Body)
+								result.Body.Close()
+								file.Close()
+
+								if err != nil {
+									log.Error(fmt.Sprintf("Failed to save %s: %v", key, err))
+									continue
+								}
+
+								log.Debug(fmt.Sprintf("Downloaded: %s", key))
+							}
+							return true // Continue pagination
+						})
+						
+						if err != nil {
+							log.Error(fmt.Sprintf("Failed to list objects in bucket %s even with correct region %s: %v", bucketName, correctRegion, err))
+							return
+						}
+					} else {
+						log.Error(fmt.Sprintf("Failed to list objects in bucket %s: %v", bucketName, err))
+						return
+					}
 				}
 
 				log.Info(fmt.Sprintf("Successfully downloaded all files from S3 bucket %s to %s", bucketName, destination))

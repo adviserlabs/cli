@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/olekukonko/tablewriter"
 	"github.com/spf13/cobra"
@@ -23,6 +22,7 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/regionutil"
 	"github.com/adviserlabs/cli/golang/utils/richstreamer"
+	"github.com/adviserlabs/cli/golang/utils/timeutil"
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
@@ -49,101 +49,6 @@ type ClusterFilter struct {
 	OutputFormat  string
 }
 
-// calculateUptime computes the uptime string from created_at and deleted_at timestamps
-func calculateUptime(createdAtVal, deletedAtVal interface{}) string {
-	log := logger.GetLogger()
-
-	// Parse created_at timestamp
-	var createdAt time.Time
-	var err error
-
-	switch v := createdAtVal.(type) {
-	case string:
-		if v == "" {
-			return "N/A"
-		}
-		// Try parsing common timestamp formats
-		formats := []string{
-			time.RFC3339,
-			"2006-01-02T15:04:05.000Z",
-			"2006-01-02T15:04:05Z",
-			"2006-01-02T15:04:05",
-			"2006-01-02 15:04:05",
-		}
-		for _, format := range formats {
-			createdAt, err = time.Parse(format, v)
-			if err == nil {
-				break
-			}
-		}
-		if err != nil {
-			log.Debug(fmt.Sprintf("Could not parse created_at timestamp '%v': %v", v, err))
-			return "N/A"
-		}
-	default:
-		log.Debug(fmt.Sprintf("Unexpected type for created_at: %T", createdAtVal))
-		return "N/A"
-	}
-
-	// Determine end time (deleted_at or current time)
-	var endTime time.Time
-	if deletedAtVal == nil {
-		endTime = time.Now()
-	} else {
-		switch v := deletedAtVal.(type) {
-		case string:
-			if v == "" || v == "null" {
-				endTime = time.Now()
-			} else {
-				// Try parsing deleted_at timestamp
-				formats := []string{
-					time.RFC3339,
-					"2006-01-02T15:04:05.000Z",
-					"2006-01-02T15:04:05Z",
-					"2006-01-02T15:04:05",
-					"2006-01-02 15:04:05",
-				}
-				for _, format := range formats {
-					endTime, err = time.Parse(format, v)
-					if err == nil {
-						break
-					}
-				}
-				if err != nil {
-					log.Debug(fmt.Sprintf("Could not parse deleted_at timestamp '%v': %v", v, err))
-					endTime = time.Now()
-				}
-			}
-		default:
-			endTime = time.Now()
-		}
-	}
-
-	// Calculate duration
-	duration := endTime.Sub(createdAt)
-	if duration < 0 {
-		return "N/A"
-	}
-
-	// Format duration based on requirements
-	totalMinutes := int(duration.Minutes())
-
-	if totalMinutes < 60 {
-		return fmt.Sprintf("%dm", totalMinutes)
-	}
-
-	totalHours := totalMinutes / 60
-	remainingMinutes := totalMinutes % 60
-
-	if totalHours < 24 {
-		return fmt.Sprintf("%dh %dm", totalHours, remainingMinutes)
-	}
-
-	totalDays := totalHours / 24
-	remainingHours := totalHours % 24
-
-	return fmt.Sprintf("%dd %dh %dm", totalDays, remainingHours, remainingMinutes)
-}
 
 // ListClusters retrieves and optionally filters clusters for the current user.
 // It can be called from other parts of the codebase.
@@ -342,7 +247,7 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 			}
 
 			// Calculate uptime
-			uptimeVal := calculateUptime(cluster["created_at"], cluster["deleted_at"])
+			uptimeVal := timeutil.CalculateDuration(cluster["created_at"], cluster["deleted_at"])
 
 			fmt.Printf("%v,%v,%v,%v,%v,%v,%v,%v\n",
 				cluster["id"],
@@ -375,7 +280,7 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 			}
 
 			// Calculate uptime
-			uptimeVal := calculateUptime(cluster["created_at"], cluster["deleted_at"])
+			uptimeVal := timeutil.CalculateDuration(cluster["created_at"], cluster["deleted_at"])
 
 			table.Append([]string{
 				fmt.Sprintf("%v", cluster["id"]),
