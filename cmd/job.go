@@ -311,21 +311,25 @@ func NewJobCmd() *cobra.Command {
 			table.SetBorder(false)
 
 			// Determine which jobs to show based on status filter
-			var showingDefaultFilter bool
 			var showAllJobs bool
+			var statusFilterActive bool
 			if statusFilter != "" {
+				statusFilterActive = true
 				showAllJobs = (strings.ToLower(statusFilter) == "all" || strings.ToLower(statusFilter) == "any")
 			} else {
-				// Default: don't show completed/failed jobs
-				showAllJobs = false
-				showingDefaultFilter = true
+				// Default: show all jobs when no status filter is provided
+				showAllJobs = true
+				statusFilterActive = false
 			}
 
 			// Populate the table
 			hasRows := false
 			for _, job := range jobs {
-				if !showAllJobs && (job.Status == "SUCCESS" || job.Status == "FAIL") {
-					continue
+				// Apply status filtering if a specific status filter is provided
+				if statusFilterActive && !showAllJobs {
+					if !strings.Contains(strings.ToLower(job.Status), strings.ToLower(statusFilter)) {
+						continue
+					}
 				}
 				
 				// Parse job creation time and filter by since parameter
@@ -349,13 +353,33 @@ func NewJobCmd() *cobra.Command {
 
 			// Display the table if there are rows
 			if !hasRows {
-				if showingDefaultFilter {
-					log.Info("No jobs outstanding. To see all, including fail/complete, pass --status=all.")
-				} else {
+				if statusFilterActive {
 					log.Info("No jobs matched your filter criteria.")
+				} else {
+					log.Info("No jobs found.")
 				}
 			} else {
-				log.Info("These are the current jobs:")
+				// Build descriptive message based on filters
+				var filterParts []string
+				
+				if statusFilterActive && !showAllJobs {
+					filterParts = append(filterParts, fmt.Sprintf("where status has '%s'", statusFilter))
+				}
+				
+				if sinceFilter != "" {
+					filterParts = append(filterParts, fmt.Sprintf("since %s ago", sinceFilter))
+				} else {
+					filterParts = append(filterParts, "since 24h ago")
+				}
+				
+				var message string
+				if len(filterParts) > 0 {
+					message = fmt.Sprintf("Jobs %s:", strings.Join(filterParts, ", "))
+				} else {
+					message = "Here is your jobs list:"
+				}
+				
+				log.Info(message)
 				table.Render()
 			}
 
