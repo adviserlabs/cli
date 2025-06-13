@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -150,6 +152,63 @@ func formatTimestamp(timestamp string, useRelativeTime bool, timezoneOffset stri
 	return targetTime.Format("2006-01-02T15:04:05-07:00")
 }
 
+// parseSinceTimeString parses strings like "8h30m", "1d16h", "30d8h30m", "2 day 18 hours 30m"
+func parseSinceTimeString(since string) (time.Duration, error) {
+	if since == "" {
+		return 24 * time.Hour, nil // Default to 24h
+	}
+
+	// Normalize the input by removing extra spaces and converting to lowercase
+	since = strings.ToLower(strings.TrimSpace(since))
+	
+	// Replace common word variants with standard abbreviations
+	since = regexp.MustCompile(`\bdays?\b`).ReplaceAllString(since, "d")
+	since = regexp.MustCompile(`\bhours?\b`).ReplaceAllString(since, "h")
+	since = regexp.MustCompile(`\bminutes?\b`).ReplaceAllString(since, "m")
+	since = regexp.MustCompile(`\bmins?\b`).ReplaceAllString(since, "m")
+	
+	// Remove any remaining non-digit, non-letter characters except for the unit letters
+	since = regexp.MustCompile(`[^0-9dhm]`).ReplaceAllString(since, "")
+	
+	// Parse using regex to extract number-unit pairs
+	re := regexp.MustCompile(`(\d+)([dhm])`)
+	matches := re.FindAllStringSubmatch(since, -1)
+	
+	var totalDuration time.Duration
+	
+	for _, match := range matches {
+		if len(match) != 3 {
+			continue
+		}
+		
+		value, err := strconv.Atoi(match[1])
+		if err != nil {
+			continue
+		}
+		
+		unit := match[2]
+		switch unit {
+		case "d":
+			totalDuration += time.Duration(value) * 24 * time.Hour
+		case "h":
+			totalDuration += time.Duration(value) * time.Hour
+		case "m":
+			totalDuration += time.Duration(value) * time.Minute
+		}
+	}
+	
+	// If no matches found, try to parse as a simple Go duration
+	if totalDuration == 0 {
+		if parsed, err := time.ParseDuration(since); err == nil {
+			totalDuration = parsed
+		} else {
+			return 0, fmt.Errorf("invalid since format: %s", since)
+		}
+	}
+	
+	return totalDuration, nil
+}
+
 func NewJobCmd() *cobra.Command {
 	log := logger.GetLogger()
 
@@ -226,15 +285,26 @@ func NewJobCmd() *cobra.Command {
 				return
 			}
 
-			// Display jobs, filter by status
+			// Display jobs, filter by status and time
 			statusFilter, _ := cmd.Flags().GetString("status")
 			useTimestamps, _ := cmd.Flags().GetBool("timestamps")
 			timezoneOffset, _ := cmd.Flags().GetString("timezone")
+			sinceFilter, _ := cmd.Flags().GetString("since")
 			
 			// If timezone flag was used without a value, it gets "local" from NoOptDefVal
 			if timezoneOffset == "local" {
 				timezoneOffset = ""
 			}
+			
+			// Parse the since duration
+			sinceDuration, err := parseSinceTimeString(sinceFilter)
+			if err != nil {
+				log.Error(fmt.Sprintf("Invalid --since format: %v", err))
+				return
+			}
+			
+			// Calculate the cutoff time
+			cutoffTime := time.Now().Add(-sinceDuration)
 
 			table := tablewriter.NewWriter(os.Stdout)
 			table.SetHeader([]string{"Job ID", "Status", "Created At"})
@@ -254,9 +324,21 @@ func NewJobCmd() *cobra.Command {
 			// Populate the table
 			hasRows := false
 			for _, job := range jobs {
-				if !showAllJobs && (job.Status == "COMPLETED" || job.Status == "FAILED") {
+				if !showAllJobs && (job.Status == "SUCCESS" || job.Status == "FAIL") {
 					continue
 				}
+				
+				// Parse job creation time and filter by since parameter
+				// TODO: When server supports SINCE parameter, pass it in the API call
+				jobTime, err := time.Parse(time.RFC3339, job.CreatedAt)
+				if err != nil {
+					// If we can't parse the time, include the job to be safe
+					log.Debug(fmt.Sprintf("Failed to parse job time %s: %v", job.CreatedAt, err))
+				} else if jobTime.Before(cutoffTime) {
+					// Skip jobs older than the cutoff time
+					continue
+				}
+				
 				table.Append([]string{
 					fmt.Sprintf("%v", job.ID),
 					fmt.Sprintf("%v", job.Status),
@@ -268,7 +350,7 @@ func NewJobCmd() *cobra.Command {
 			// Display the table if there are rows
 			if !hasRows {
 				if showingDefaultFilter {
-					log.Info("You have no jobs outstanding. To see all, including failed and completed, pass --status=all.")
+					log.Info("No jobs outstanding. To see all, including fail/complete, pass --status=all.")
 				} else {
 					log.Info("No jobs matched your filter criteria.")
 				}
@@ -549,6 +631,7 @@ func NewJobCmd() *cobra.Command {
 	listCmd.Flags().String("status", "", "Filter jobs by status ('all' or 'any' to show all statuses)")
 	listCmd.Flags().Bool("timestamps", false, "Show raw timestamps instead of relative time")
 	listCmd.Flags().StringP("timezone", "z", "", "Timezone offset for timestamps (e.g., '+02:30', '-06:00'). Defaults to local timezone if flag is used without value")
+	listCmd.Flags().String("since", "", "Show jobs from this far back (e.g., '8h30m', '1d16h', '2 days 18 hours'). Defaults to 24h if not specified")
 	
 	// Make timezone flag optional by allowing it to be called without a value (defaults to local)
 	listCmd.Flags().Lookup("timezone").NoOptDefVal = "local"
