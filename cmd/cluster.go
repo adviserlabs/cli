@@ -22,6 +22,7 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/regionutil"
 	"github.com/adviserlabs/cli/golang/utils/richstreamer"
+	"github.com/adviserlabs/cli/golang/utils/storageutil"
 	"github.com/adviserlabs/cli/golang/utils/timeutil"
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
@@ -342,6 +343,7 @@ func NewClusterCmd() *cobra.Command {
 			instanceType, _ := cmd.Flags().GetString("instance-type")
 			workDir, _ := cmd.Flags().GetString("workdir")
 			setup, _ := cmd.Flags().GetString("setup")
+			storageSizeStr, _ := cmd.Flags().GetString("storage-size")
 
 			// Only prompt for values that weren't provided as flags
 			fields := []utils.Field{}
@@ -494,6 +496,18 @@ func NewClusterCmd() *cobra.Command {
 				clusterCreateInfo["setup"] = setup
 			}
 
+			// Validate storage size if provided and convert to GiB
+			var storageSizeGiB int64
+			if storageSizeStr != "" {
+				storageBytes, err := storageutil.ParseStorageSize(storageSizeStr)
+				if err != nil {
+					log.Error(fmt.Sprintf("Invalid storage size format: %v", err))
+					return
+				}
+				storageSizeGiB = storageBytes / (1024 * 1024 * 1024) // Convert bytes to GiB
+				log.Debug(fmt.Sprintf("Storage-Size of %d GiB (%d bytes) should be allocated per node.", storageSizeGiB, storageBytes))
+			}
+
 			// we cannot support tiniest of instances
 			instanceType = clusterCreateInfo["instanceType"]
 			cloud = clusterCreateInfo["cloud"]
@@ -556,6 +570,11 @@ func NewClusterCmd() *cobra.Command {
 				"instance_type": clusterCreateInfo["instanceType"],
 				"work_dir":      clusterCreateInfo["workDir"],
 				"setup":         clusterCreateInfo["setup"],
+			}
+			
+			// Add storage size if provided (in GiB)
+			if storageSizeStr != "" {
+				acpRequestFields["storage_size_gib"] = fmt.Sprintf("%d", storageSizeGiB)
 			}
 			for key, value := range acpRequestFields {
 				if err := writer.WriteField(key, value); err != nil {
@@ -749,6 +768,7 @@ func NewClusterCmd() *cobra.Command {
 	createCmd.Flags().String("instance-type", "", "Instance type for the cluster")
 	createCmd.Flags().String("workdir", "", "Working directory to upload to the cluster")
 	createCmd.Flags().String("setup", "", "Setup command to run in the cluster")
+	createCmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
 
 	// Status subcommand
 	statusCmd := &cobra.Command{
