@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/aws/session"
@@ -30,6 +31,76 @@ type Job struct {
 	ID        int    `json:"id"`
 	Status    string `json:"status"`
 	CreatedAt string `json:"created_at"`
+}
+
+// formatRelativeTime converts a timestamp to relative time format like "1m ago", "2h 30m ago", "3d 2h ago"
+func formatRelativeTime(timestamp string) string {
+	// Parse the timestamp
+	t, err := time.Parse(time.RFC3339, timestamp)
+	if err != nil {
+		// If parsing fails, return the original timestamp without milliseconds but with timezone
+		return formatTimestamp(timestamp, false)
+	}
+	
+	// Calculate the duration since the timestamp
+	now := time.Now()
+	duration := now.Sub(t)
+	
+	// Convert to total seconds, minutes, hours, days
+	totalSeconds := int(duration.Seconds())
+	totalMinutes := totalSeconds / 60
+	totalHours := totalMinutes / 60
+	totalDays := totalHours / 24
+	
+	if totalDays > 0 {
+		remainingHours := totalHours % 24
+		if remainingHours > 0 {
+			return fmt.Sprintf("%dd %dh ago", totalDays, remainingHours)
+		}
+		return fmt.Sprintf("%dd ago", totalDays)
+	} else if totalHours > 0 {
+		remainingMinutes := totalMinutes % 60
+		if remainingMinutes > 0 {
+			return fmt.Sprintf("%dh %dm ago", totalHours, remainingMinutes)
+		}
+		return fmt.Sprintf("%dh ago", totalHours)
+	} else if totalMinutes > 0 {
+		return fmt.Sprintf("%dm ago", totalMinutes)
+	} else if totalSeconds > 0 {
+		return fmt.Sprintf("%ds ago", totalSeconds)
+	} else {
+		return "just now"
+	}
+}
+
+// formatTimestamp formats a timestamp, removing milliseconds and optionally showing relative time
+func formatTimestamp(timestamp string, useRelativeTime bool) string {
+	if useRelativeTime {
+		return formatRelativeTime(timestamp)
+	}
+	// Remove milliseconds from timestamp while preserving timezone
+	if strings.Contains(timestamp, ".") {
+		// Split on the decimal point
+		parts := strings.Split(timestamp, ".")
+		if len(parts) == 2 {
+			// Find timezone indicator (+, -, or Z)
+			timezoneStart := -1
+			for i, char := range parts[1] {
+				if char == '+' || char == '-' || char == 'Z' {
+					timezoneStart = i
+					break
+				}
+			}
+			if timezoneStart >= 0 {
+				// Reconstruct with timezone
+				return parts[0] + parts[1][timezoneStart:]
+			}
+		}
+		// If no timezone found, just return the part before the decimal
+		return parts[0]
+	}
+	// No milliseconds to remove
+	return timestamp
 }
 
 func NewJobCmd() *cobra.Command {
@@ -90,10 +161,7 @@ func NewJobCmd() *cobra.Command {
 
 			// Check status code
 			if resp.StatusCode != http.StatusOK {
-				log.Error("Failed to list jobs")
-				if resp.StatusCode == http.StatusUnauthorized {
-					log.Error("Please log in to list jobs")
-				}
+				log.Error("Failed to list jobs. You may need to login again.")
 				return
 			}
 
@@ -113,6 +181,7 @@ func NewJobCmd() *cobra.Command {
 
 			// Display jobs, filter by status
 			statusFilter, _ := cmd.Flags().GetString("status")
+			useTimestamps, _ := cmd.Flags().GetBool("timestamps")
 
 			table := tablewriter.NewWriter(os.Stdout)
 			table.SetHeader([]string{"Job ID", "Status", "Created At"})
@@ -138,7 +207,7 @@ func NewJobCmd() *cobra.Command {
 				table.Append([]string{
 					fmt.Sprintf("%v", job.ID),
 					fmt.Sprintf("%v", job.Status),
-					fmt.Sprintf("%v", job.CreatedAt),
+					formatTimestamp(job.CreatedAt, !useTimestamps),
 				})
 				hasRows = true
 			}
@@ -425,6 +494,7 @@ func NewJobCmd() *cobra.Command {
 
 	// Add flags
 	listCmd.Flags().String("status", "", "Filter jobs by status ('all' or 'any' to show all statuses)")
+	listCmd.Flags().Bool("timestamps", false, "Show raw timestamps instead of relative time")
 	downloadCmd.Flags().String("destination", "", "Destination directory to save downloaded files")
 
 	// Add all subcommands to the job command

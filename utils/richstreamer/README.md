@@ -40,10 +40,10 @@ finalModel, err := program.Run()
 
 The streamer automatically parses these rich payload types:
 
-- `<rich_init>` - Initialization messages (🚀)
-- `<rich_update>` - Progress updates (⏳)  
-- `<rich_start>` - Start notifications (▶️)
-- `<rich_exit>` - Completion messages (✅)
+- `<rich_init>` - Initialization messages (|)
+- `<rich_update>` - Progress updates (+)  
+- `<rich_start>` - Start notifications (>)
+- `<rich_exit>` - Completion messages (no output)
 
 Rich text formatting like `[bold cyan]text[/]` is automatically converted to styled terminal output.
 
@@ -56,11 +56,10 @@ Instead of seeing raw markup like:
 
 You'll see beautifully formatted:
 ```
-⏳ Running setup
++ Running setup
 
-🚀 Running setup
+| Running setup
 ✓ Setup detached.
-✅ Task completed
 ```
 
 ## Integration

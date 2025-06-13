@@ -126,8 +126,8 @@ func (m StreamModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		   strings.Contains(strings.ToLower(line), "failed") ||
 		   strings.Contains(strings.ToLower(line), "exception") {
 			m.errorOccurred = true
-			m.addLog(errorStyle.Render("❌ " + line))
-		} else if strings.Contains(line, "✓") || strings.Contains(strings.ToLower(line), "success") {
+			m.addLog(errorStyle.Render("! " + line))
+		} else if strings.HasPrefix(strings.TrimSpace(line), "✓") {
 			m.addLog(successStyle.Render(line))
 		} else {
 			m.addLog(infoStyle.Render(line))
@@ -138,7 +138,7 @@ func (m StreamModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.done = true
 		if msg.error != nil {
 			m.message = "Error occurred"
-			m.addLog(errorStyle.Render(fmt.Sprintf("❌ Error: %v", msg.error)))
+			m.addLog(errorStyle.Render(fmt.Sprintf("! Error: %v", msg.error)))
 		} else if msg.success {
 			m.message = "Complete"
 		} else {
@@ -158,9 +158,9 @@ func (m StreamModel) View() string {
 
 	if m.done {
 		if m.errorOccurred {
-			output.WriteString(errorStyle.Render("❌ Operation completed with errors\n\n"))
+			output.WriteString(errorStyle.Render("! Operation completed with errors\n\n"))
 		} else {
-			output.WriteString(successStyle.Render("✅ Operation completed successfully\n\n"))
+			output.WriteString(successStyle.Render("✓ Operation completed successfully\n\n"))
 		}
 	} else {
 		// Show current status with spinner
@@ -219,16 +219,13 @@ func parseRichPayload(payload string) ParsedRich {
 
 	// Handle different rich types
 	if strings.Contains(content, "<rich_init>") {
-		return parseRichContent(content, "🚀", "Initializing")
+		return parseRichContent(content, "|", "Initializing")
 	} else if strings.Contains(content, "<rich_update>") {
-		return parseRichContent(content, "⏳", "Updating")
+		return parseRichContent(content, "+", "Updating")
 	} else if strings.Contains(content, "<rich_start>") {
-		return parseRichContent(content, "▶️", "Starting")
+		return parseRichContent(content, ">", "Starting")
 	} else if strings.Contains(content, "<rich_exit>") {
-		return ParsedRich{
-			message: "Complete",
-			display: successStyle.Render("✅ Task completed"),
-		}
+		return ParsedRich{}
 	}
 
 	return ParsedRich{}

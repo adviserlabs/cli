@@ -98,10 +98,8 @@ func displayLine(line string) {
 	   strings.Contains(strings.ToLower(line), "failed") ||
 	   strings.Contains(strings.ToLower(line), "exception") {
 		fmt.Println(simpleErrorStyle.Render("! " + trimmed))
-	} else if strings.Contains(line, "✓") || 
-	          strings.Contains(strings.ToLower(line), "success") ||
-	          strings.Contains(strings.ToLower(line), "completed") {
-		fmt.Println(simpleSuccessStyle.Render("✓ " + trimmed))
+	} else if strings.HasPrefix(strings.TrimSpace(line), "✓") {
+		fmt.Println(simpleSuccessStyle.Render(trimmed))
 	} else if strings.HasPrefix(trimmed, "INFO:") {
 		// Style INFO logs differently
 		fmt.Println(simpleInfoStyle.Render("I " + strings.TrimPrefix(trimmed, "INFO:")))
@@ -125,8 +123,8 @@ func ParseRichLine(line string) string {
 
 // Helper functions for progress line detection
 func isProgressEmoji(emoji string) bool {
-	// These emojis typically indicate progress that should be overwritten
-	progressEmojis := []string{"⏳", "🔄", "⏰", "🕐", "🕑", "🕒", "🕓", "🕔", "🕕", "🕖", "🕗"}
+	// These characters typically indicate progress that should be overwritten
+	progressEmojis := []string{"+"}
 	for _, pe := range progressEmojis {
 		if emoji == pe {
 			return true
@@ -143,17 +141,15 @@ func getEmojiFromParsed(parsed simpleParsedRich) string {
 	// Extract the first emoji from the display string
 	// The format is typically "emoji text"
 	if len(parsed.display) > 0 {
-		// Check for common emojis at the start
-		if strings.HasPrefix(parsed.display, "🚀") {
-			return "🚀"
-		} else if strings.HasPrefix(parsed.display, "⏳") {
-			return "⏳"
-		} else if strings.HasPrefix(parsed.display, "▶️") {
-			return "▶️"
-		} else if strings.HasPrefix(parsed.display, "✅") {
-			return "✅"
-		} else if strings.HasPrefix(parsed.display, "🔄") {
-			return "🔄"
+		// Check for common characters at the start
+		if strings.HasPrefix(parsed.display, "|") {
+			return "|"
+		} else if strings.HasPrefix(parsed.display, "+") {
+			return "+"
+		} else if strings.HasPrefix(parsed.display, ">") {
+			return ">"
+		} else if strings.HasPrefix(parsed.display, "✓") {
+			return "✓"
 		}
 	}
 	
@@ -182,16 +178,13 @@ func simpleParseRichPayload(payload string) simpleParsedRich {
 
 	// Handle different rich types
 	if strings.Contains(content, "<rich_init>") {
-		return simpleParseRichContent(content, "🚀", "Initializing")
+		return simpleParseRichContent(content, "|", "Initializing")
 	} else if strings.Contains(content, "<rich_update>") {
-		return simpleParseRichContent(content, "⏳", "Updating")
+		return simpleParseRichContent(content, "+", "Updating")
 	} else if strings.Contains(content, "<rich_start>") {
-		return simpleParseRichContent(content, "▶️", "Starting")
+		return simpleParseRichContent(content, ">", "Starting")
 	} else if strings.Contains(content, "<rich_exit>") {
-		return simpleParsedRich{
-			message: "Complete",
-			display: simpleSuccessStyle.Render("✅ Task completed"),
-		}
+		return simpleParsedRich{}
 	}
 
 	return simpleParsedRich{}
