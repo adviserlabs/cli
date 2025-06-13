@@ -42,7 +42,7 @@ func NewCliUpdateCmd() *cobra.Command {
 			downloadURL := fmt.Sprintf("%s-%s-%s", BaseDownloadURL, downloadOS, downloadArch)
 
 			// Windows have .exe at the end
-			if downloadOS == "Windows" {
+			if downloadOS == "windows" {
 				downloadURL += ".exe"
 			}
 
