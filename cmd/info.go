@@ -144,9 +144,35 @@ func NewCliInfoCmd() *cobra.Command {
 				"Architecture",
 				fmt.Sprintf("%v", compiledArch),
 			})
+			// Format BuildTime for display
+			var displayBuildTime string
+			if BuildTime != "" {
+				var parsedTime time.Time
+				var err error
+
+				// Try RFC3339 format first (preferred format: YYYY-MM-DDThh:mm:ssZ)
+				if parsedTime, err = time.Parse(time.RFC3339, BuildTime); err != nil {
+					// Fallback: try current build format (YYYY-MM-DD+hh:mm)
+					if parsedTime, err = time.Parse("2006-01-02+15:04", BuildTime); err != nil {
+						// Fallback: try old format (YYYY-MM-DD-hh:mm:ss)
+						if parsedTime, err = time.Parse("2006-01-02-15:04:05", BuildTime); err != nil {
+							displayBuildTime = BuildTime // fallback to raw value if parsing fails
+						} else {
+							displayBuildTime = parsedTime.Format("2006-01-02 at 15:04")
+						}
+					} else {
+						displayBuildTime = parsedTime.Format("2006-01-02 at 15:04")
+					}
+				} else {
+					displayBuildTime = parsedTime.Format("2006-01-02 at 15:04")
+				}
+			} else {
+				displayBuildTime = "Unknown"
+			}
+
 			table.Append([]string{
 				"Build Date",
-				fmt.Sprintf("%v", BuildTime),
+				displayBuildTime,
 			})
 			table.Append([]string{
 				"Build Version",

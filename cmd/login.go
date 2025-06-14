@@ -36,47 +36,41 @@ type VersionCheckResponse struct {
 	Status string `json:"status"`
 }
 
-// External reference to build time from info.go
-var BuildTime string
-
 // checkClientVersion checks if the CLI version is up to date
-func checkClientVersion(backendURL, accessToken string, log *logger.Logger) {
+func checkClientVersion(backendURL, accessToken string, log logger.Logger) {
 	// Convert BuildTime to ISO timestamp format
 	var buildDate string
 	if BuildTime != "" {
-		// BuildTime format is "YYYY-MM-DD-HH:mm:ss"
-		if parsedTime, err := time.Parse("2006-01-02-15:04:05", BuildTime); err == nil {
-			buildDate = parsedTime.Format(time.RFC3339)
-		} else {
-			log.Debug(fmt.Sprintf("Failed to parse BuildTime '%s': %v", BuildTime, err))
-			return
+		var parsedTime time.Time
+		var err error
+
+		// Try RFC3339 format first (preferred format: YYYY-MM-DDThh:mm:ssZ)
+		if parsedTime, err = time.Parse(time.RFC3339, BuildTime); err != nil {
+			// Fallback: try current build format (YYYY-MM-DD+hh:mm)
+			if parsedTime, err = time.Parse("2006-01-02+15:04", BuildTime); err != nil {
+				// Fallback: try old format (YYYY-MM-DD-hh:mm:ss)
+				if parsedTime, err = time.Parse("2006-01-02-15:04:05", BuildTime); err != nil {
+					log.Debug(fmt.Sprintf("Failed to parse BuildTime '%s' with any known format: %v", BuildTime, err))
+					return
+				}
+			}
 		}
+
+		buildDate = parsedTime.Format(time.RFC3339)
 	} else {
 		log.Debug("BuildTime is empty, skipping version check")
 		return
 	}
 
-	// Prepare request
-	versionReq := VersionCheckRequest{
-		BuildDate: buildDate,
-	}
-
-	reqBody, err := json.Marshal(versionReq)
-	if err != nil {
-		log.Debug(fmt.Sprintf("Failed to marshal version check request: %v", err))
-		return
-	}
-
-	// Make API call
+	// Make API call with build_date as query parameter
 	client := &http.Client{}
-	req, err := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/cli-check", backendURL), bytes.NewBuffer(reqBody))
+	req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/cli-check/?build_date=%s", backendURL, buildDate), nil)
 	if err != nil {
 		log.Debug(fmt.Sprintf("Failed to create version check request: %v", err))
 		return
 	}
 
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
-	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -86,7 +80,13 @@ func checkClientVersion(backendURL, accessToken string, log *logger.Logger) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		log.Debug(fmt.Sprintf("Version check API returned status %d", resp.StatusCode))
+		// Read response body for debugging
+		body, readErr := io.ReadAll(resp.Body)
+		if readErr != nil {
+			log.Debug(fmt.Sprintf("Version check API returned status %d (failed to read response body: %v)", resp.StatusCode, readErr))
+		} else {
+			log.Debug(fmt.Sprintf("Version check API returned status %d, response: %s", resp.StatusCode, string(body)))
+		}
 		return
 	}
 
@@ -98,6 +98,8 @@ func checkClientVersion(backendURL, accessToken string, log *logger.Logger) {
 		return
 	}
 
+	log.Debug(fmt.Sprintf("Version check response: %s", string(body)))
+
 	if err := json.Unmarshal(body, &versionResp); err != nil {
 		log.Debug(fmt.Sprintf("Failed to parse version check response: %v", err))
 		return
@@ -105,7 +107,7 @@ func checkClientVersion(backendURL, accessToken string, log *logger.Logger) {
 
 	// Check result
 	if versionResp.Status == "outOfDate" {
-		log.Warn("Your CLI client is out of date. Please run 'adviser cli update' to get the latest version.")
+		log.Warning("Your CLI client is out of date. Please run 'adviser cli update' to get the latest version.")
 	}
 }
 
