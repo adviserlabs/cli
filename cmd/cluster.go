@@ -294,12 +294,12 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 			})
 		}
 
-		table.Render()
-
 		// Show info message about default filtering if applicable
 		if showingDefaultFilter {
-			log.Info("No cluster statuses specified: only READY clusters shown. Pass --status=all to see any/all statuses.")
+			log.Info("No cluster statuses specified: only READY clusters shown. Pass --status=all to see any/all statuses.\n")
 		}
+
+		table.Render()
 	}
 }
 

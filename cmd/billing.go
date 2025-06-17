@@ -21,13 +21,13 @@ import (
 )
 
 type PaymentMethod struct {
-	ID       string `json:"id"`
-	Last4    string `json:"last4"`
-	Brand    string `json:"brand"`
-	ExpMonth string `json:"exp_month"`
-	ExpYear  string `json:"exp_year"`
-	Name     string `json:"name"`
-	Email    string `json:"email"`
+	ID       string      `json:"id"`
+	Last4    string      `json:"last4"`
+	Brand    string      `json:"brand"`
+	ExpMonth json.Number `json:"exp_month"`
+	ExpYear  json.Number `json:"exp_year"`
+	Name     string      `json:"name"`
+	Email    string      `json:"email"`
 }
 
 type PaymentMethodRequest struct {
@@ -94,7 +94,7 @@ func NewBillingCmd() *cobra.Command {
 				table := tablewriter.NewWriter(os.Stdout)
 				table.SetHeader([]string{"NAME", "EMAIL", "LAST FOUR NUMBER OF CARD", "EXP MONTH", "EXP YEAR"})
 				for _, pm := range paymentMethods {
-					table.Append([]string{pm.Name, pm.Email, pm.Last4, pm.ExpMonth, pm.ExpYear})
+					table.Append([]string{pm.Name, pm.Email, pm.Last4, string(pm.ExpMonth), string(pm.ExpYear)})
 				}
 				table.Render()
 
@@ -180,7 +180,7 @@ func NewBillingCmd() *cobra.Command {
 			table := tablewriter.NewWriter(os.Stdout)
 			table.SetHeader([]string{"NAME", "EMAIL", "LAST FOUR NUMBER OF CARD", "EXP MONTH", "EXP YEAR"})
 			for _, pm := range paymentMethods {
-				table.Append([]string{pm.Name, pm.Email, pm.Last4, pm.ExpMonth, pm.ExpYear})
+				table.Append([]string{pm.Name, pm.Email, pm.Last4, string(pm.ExpMonth), string(pm.ExpYear)})
 			}
 			table.Render()
 		},
