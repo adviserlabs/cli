@@ -1,13 +1,14 @@
-package main
+package test
 
 import (
 	"fmt"
+	"testing"
 	"time"
 
 	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 )
 
-func main() {
+func TestStateful(t *testing.T) {
 	fmt.Println("=== Testing Stateful Line-by-Line Processing ===")
 	fmt.Println("This simulates processing individual lines as they arrive...")
 	fmt.Println()

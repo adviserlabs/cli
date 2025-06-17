@@ -1,13 +1,14 @@
-package main
+package test
 
 import (
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 )
 
-func main() {
+func TestProgress(t *testing.T) {
 	println("=== Testing Progress Line Overwriting ===")
 	println("This simulates the SkyPilot runtime preparation progress")
 	println()
@@ -39,7 +40,7 @@ Setup completed successfully.
 		reader := strings.NewReader(line)
 		err := richstreamer.StreamSimple(reader)
 		if err != nil {
-			println("Error:", err.Error())
+			t.Errorf("Error: %v", err)
 		}
 
 		// Add a small delay to see the overwriting effect

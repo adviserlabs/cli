@@ -1,13 +1,14 @@
-package main
+package test
 
 import (
 	"fmt"
 	"strings"
+	"testing"
 
 	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 )
 
-func main() {
+func TestVerifyIntegration(t *testing.T) {
 	fmt.Println("=== Verifying Rich Streamer Integration ===")
 	fmt.Println("This test verifies that the rich streaming works correctly")
 	fmt.Println("for the exact output you're seeing from adviser run.")
@@ -34,7 +35,7 @@ AWS     t2.medium   2       4         -              us-west-2     0.05         
 	reader := strings.NewReader(testOutput)
 	err := richstreamer.StreamSimple(reader)
 	if err != nil {
-		fmt.Printf("Error: %v\n", err)
+		t.Errorf("Error: %v", err)
 	}
 
 	fmt.Println()

@@ -1,12 +1,13 @@
-package main
+package test
 
 import (
 	"strings"
+	"testing"
 
 	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 )
 
-func main() {
+func TestProgressStream(t *testing.T) {
 	println("=== Testing Progress Stream Processing ===")
 	println("Processing a complete stream with progress updates...")
 	println()
@@ -28,7 +29,7 @@ Setup completed successfully.
 	reader := strings.NewReader(testData)
 	err := richstreamer.StreamSimple(reader)
 	if err != nil {
-		println("Error:", err.Error())
+		t.Errorf("Error: %v", err)
 	}
 
 	println()

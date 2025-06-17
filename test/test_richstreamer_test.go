@@ -1,12 +1,13 @@
-package main
+package test
 
 import (
 	"strings"
+	"testing"
 
 	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 )
 
-func main() {
+func TestRichStreamer(t *testing.T) {
 	// Hardcode the exact lines you're seeing
 	testData := `<sky-payload>"<rich_init>[bold cyan]Optimizing[/]</rich_init>"</sky-payload>
 <sky-payload>"<rich_update>[bold cyan]Optimizing[/]</rich_update>"</sky-payload>
@@ -31,7 +32,7 @@ AWS     t2.medium   2       4         -              us-west-2     0.05         
 	// Test the StreamSimple function
 	err := richstreamer.StreamSimple(reader)
 	if err != nil {
-		println("Error:", err.Error())
+		t.Errorf("Error: %v", err)
 	}
 
 	println()

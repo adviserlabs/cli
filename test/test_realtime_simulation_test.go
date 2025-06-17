@@ -1,7 +1,8 @@
-package main
+package test
 
 import (
 	"io"
+	"testing"
 	"time"
 
 	"github.com/adviserlabs/cli/golang/utils/richstreamer"
@@ -53,7 +54,7 @@ func (sr *SlowReader) Read(p []byte) (n int, err error) {
 	return toCopy, nil
 }
 
-func main() {
+func TestRealtimeSimulation(t *testing.T) {
 	println("=== Testing Real-time HTTP-like Streaming ===")
 	println("This simulates how lines arrive from an HTTP stream...")
 	println()
@@ -74,7 +75,7 @@ func main() {
 	reader := NewSlowReader(lines)
 	err := richstreamer.StreamRealtime(reader)
 	if err != nil {
-		println("Error:", err.Error())
+		t.Errorf("Error: %v", err)
 	}
 
 	println()

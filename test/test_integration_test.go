@@ -1,13 +1,14 @@
-package main
+package test
 
 import (
 	"fmt"
 	"strings"
+	"testing"
 
 	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 )
 
-func main() {
+func TestIntegration(t *testing.T) {
 	fmt.Println("=== Testing Integration ===")
 
 	// Test if the richstreamer package can be imported and used
@@ -17,7 +18,7 @@ func main() {
 	fmt.Println("About to call richstreamer.StreamSimple...")
 	err := richstreamer.StreamSimple(reader)
 	if err != nil {
-		fmt.Printf("Error: %v\n", err)
+		t.Errorf("Error: %v", err)
 	}
 	fmt.Println("StreamSimple call completed.")
 }
