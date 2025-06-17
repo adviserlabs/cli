@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
@@ -25,6 +26,89 @@ type LoginResponse struct {
 	RefreshToken string `json:"refreshToken"`
 	Error        string `json:"error,omitempty"`
 	Message      string `json:"message,omitempty"`
+}
+
+type VersionCheckRequest struct {
+	BuildDate string `json:"build_date"`
+}
+
+type VersionCheckResponse struct {
+	Status string `json:"status"`
+}
+
+// checkClientVersion checks if the CLI version is up to date
+func checkClientVersion(backendURL, accessToken string, log logger.Logger) {
+	// Convert BuildTime to ISO timestamp format
+	var buildDate string
+	if BuildTime != "" {
+		var parsedTime time.Time
+		var err error
+
+		// Try RFC3339 format first (preferred format: YYYY-MM-DDThh:mm:ssZ)
+		if parsedTime, err = time.Parse(time.RFC3339, BuildTime); err != nil {
+			// Fallback: try current build format (YYYY-MM-DD+hh:mm)
+			if parsedTime, err = time.Parse("2006-01-02+15:04", BuildTime); err != nil {
+				// Fallback: try old format (YYYY-MM-DD-hh:mm:ss)
+				if parsedTime, err = time.Parse("2006-01-02-15:04:05", BuildTime); err != nil {
+					log.Debug(fmt.Sprintf("Failed to parse BuildTime '%s' with any known format: %v", BuildTime, err))
+					return
+				}
+			}
+		}
+
+		buildDate = parsedTime.Format(time.RFC3339)
+	} else {
+		log.Debug("BuildTime is empty, skipping version check")
+		return
+	}
+
+	// Make API call with build_date as query parameter
+	client := &http.Client{}
+	req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/cli-check/?build_date=%s", backendURL, buildDate), nil)
+	if err != nil {
+		log.Debug(fmt.Sprintf("Failed to create version check request: %v", err))
+		return
+	}
+
+	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
+
+	resp, err := client.Do(req)
+	if err != nil {
+		log.Debug(fmt.Sprintf("Failed to perform version check: %v", err))
+		return
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		// Read response body for debugging
+		body, readErr := io.ReadAll(resp.Body)
+		if readErr != nil {
+			log.Debug(fmt.Sprintf("Version check API returned status %d (failed to read response body: %v)", resp.StatusCode, readErr))
+		} else {
+			log.Debug(fmt.Sprintf("Version check API returned status %d, response: %s", resp.StatusCode, string(body)))
+		}
+		return
+	}
+
+	// Parse response
+	var versionResp VersionCheckResponse
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		log.Debug(fmt.Sprintf("Failed to read version check response: %v", err))
+		return
+	}
+
+	log.Debug(fmt.Sprintf("Version check response: %s", string(body)))
+
+	if err := json.Unmarshal(body, &versionResp); err != nil {
+		log.Debug(fmt.Sprintf("Failed to parse version check response: %v", err))
+		return
+	}
+
+	// Check result
+	if versionResp.Status == "outOfDate" {
+		log.Warning("Your CLI client is out of date. Please run 'adviser cli update' to get the latest version.")
+	}
 }
 
 func NewLoginCmd() *cobra.Command {
@@ -204,6 +288,9 @@ func NewLoginCmd() *cobra.Command {
 					log.Error(fmt.Sprintf("Error updating DB with AWS account info: %v", err))
 					return
 				}
+
+				// Check CLI version
+				checkClientVersion(backendURL, loginResp.AccessToken, log)
 
 				// Fetch and cache user profile information
 				profileReq, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/user/profile/", backendURL), nil)

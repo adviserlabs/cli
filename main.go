@@ -50,8 +50,8 @@ func main() {
 		acpUrl = "https://acp.prod.adviser.sh"
 	}
 	aimlUrl := os.Getenv("AIML_URL")
-	if acpUrl == "" {
-		acpUrl = "https://aiml.adviser.sh"
+	if aimlUrl == "" {
+		aimlUrl = "https://aiml.prod.adviser.sh"
 	}
 	log.Debug(fmt.Sprintf("DEBUG MODE - Servers\n  ACP=%v,\n  AIML=%v", acpUrl, aimlUrl))
 

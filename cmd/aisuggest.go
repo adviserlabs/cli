@@ -230,6 +230,7 @@ func NewAISuggestCmd() *cobra.Command {
 		Short: "Suggest infrastructure based on workdir analysis",
 		Long: "Analyze the workdir and suggest appropriate infrastructure for running tasks. " +
 			"You can specify a preferred cloud provider using the --cloud flag (aws, azure, gcp).",
+		Hidden: true,
 		Run: func(cmd *cobra.Command, args []string) {
 			// Load credentials
 			creds, err := credentials.LoadCredentials()
@@ -333,7 +334,7 @@ func NewAISuggestCmd() *cobra.Command {
 			// Create HTTP request
 			aimlURL := os.Getenv("AIML_URL")
 			if aimlURL == "" {
-				aimlURL = "https://aiml.adviser.sh"
+				aimlURL = "https://aiml.prod.adviser.sh"
 			}
 			aimlURL = aimlURL + "/v1/infraRecommendation"
 

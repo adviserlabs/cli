@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -11,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/olekukonko/tablewriter"
 	"github.com/spf13/cobra"
@@ -23,6 +21,9 @@ import (
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/regionutil"
+	"github.com/adviserlabs/cli/golang/utils/richstreamer"
+	"github.com/adviserlabs/cli/golang/utils/storageutil"
+	"github.com/adviserlabs/cli/golang/utils/timeutil"
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
@@ -47,102 +48,6 @@ type ClusterFilter struct {
 	Region        string
 	CloudProvider string
 	OutputFormat  string
-}
-
-// calculateUptime computes the uptime string from created_at and deleted_at timestamps
-func calculateUptime(createdAtVal, deletedAtVal interface{}) string {
-	log := logger.GetLogger()
-
-	// Parse created_at timestamp
-	var createdAt time.Time
-	var err error
-
-	switch v := createdAtVal.(type) {
-	case string:
-		if v == "" {
-			return "N/A"
-		}
-		// Try parsing common timestamp formats
-		formats := []string{
-			time.RFC3339,
-			"2006-01-02T15:04:05.000Z",
-			"2006-01-02T15:04:05Z",
-			"2006-01-02T15:04:05",
-			"2006-01-02 15:04:05",
-		}
-		for _, format := range formats {
-			createdAt, err = time.Parse(format, v)
-			if err == nil {
-				break
-			}
-		}
-		if err != nil {
-			log.Debug(fmt.Sprintf("Could not parse created_at timestamp '%v': %v", v, err))
-			return "N/A"
-		}
-	default:
-		log.Debug(fmt.Sprintf("Unexpected type for created_at: %T", createdAtVal))
-		return "N/A"
-	}
-
-	// Determine end time (deleted_at or current time)
-	var endTime time.Time
-	if deletedAtVal == nil {
-		endTime = time.Now()
-	} else {
-		switch v := deletedAtVal.(type) {
-		case string:
-			if v == "" || v == "null" {
-				endTime = time.Now()
-			} else {
-				// Try parsing deleted_at timestamp
-				formats := []string{
-					time.RFC3339,
-					"2006-01-02T15:04:05.000Z",
-					"2006-01-02T15:04:05Z",
-					"2006-01-02T15:04:05",
-					"2006-01-02 15:04:05",
-				}
-				for _, format := range formats {
-					endTime, err = time.Parse(format, v)
-					if err == nil {
-						break
-					}
-				}
-				if err != nil {
-					log.Debug(fmt.Sprintf("Could not parse deleted_at timestamp '%v': %v", v, err))
-					endTime = time.Now()
-				}
-			}
-		default:
-			endTime = time.Now()
-		}
-	}
-
-	// Calculate duration
-	duration := endTime.Sub(createdAt)
-	if duration < 0 {
-		return "N/A"
-	}
-
-	// Format duration based on requirements
-	totalMinutes := int(duration.Minutes())
-
-	if totalMinutes < 60 {
-		return fmt.Sprintf("%dm", totalMinutes)
-	}
-
-	totalHours := totalMinutes / 60
-	remainingMinutes := totalMinutes % 60
-
-	if totalHours < 24 {
-		return fmt.Sprintf("%dh %dm", totalHours, remainingMinutes)
-	}
-
-	totalDays := totalHours / 24
-	remainingHours := totalHours % 24
-
-	return fmt.Sprintf("%dd %dh %dm", totalDays, remainingHours, remainingMinutes)
 }
 
 // ListClusters retrieves and optionally filters clusters for the current user.
@@ -342,7 +247,7 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 			}
 
 			// Calculate uptime
-			uptimeVal := calculateUptime(cluster["created_at"], cluster["deleted_at"])
+			uptimeVal := timeutil.CalculateDuration(cluster["created_at"], cluster["deleted_at"])
 
 			fmt.Printf("%v,%v,%v,%v,%v,%v,%v,%v\n",
 				cluster["id"],
@@ -375,7 +280,7 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 			}
 
 			// Calculate uptime
-			uptimeVal := calculateUptime(cluster["created_at"], cluster["deleted_at"])
+			uptimeVal := timeutil.CalculateDuration(cluster["created_at"], cluster["deleted_at"])
 
 			table.Append([]string{
 				fmt.Sprintf("%v", cluster["id"]),
@@ -437,6 +342,7 @@ func NewClusterCmd() *cobra.Command {
 			instanceType, _ := cmd.Flags().GetString("instance-type")
 			workDir, _ := cmd.Flags().GetString("workdir")
 			setup, _ := cmd.Flags().GetString("setup")
+			storageSizeStr, _ := cmd.Flags().GetString("storage-size")
 
 			// Only prompt for values that weren't provided as flags
 			fields := []utils.Field{}
@@ -589,6 +495,18 @@ func NewClusterCmd() *cobra.Command {
 				clusterCreateInfo["setup"] = setup
 			}
 
+			// Validate storage size if provided and convert to GiB
+			var storageSizeGiB int64
+			if storageSizeStr != "" {
+				storageBytes, err := storageutil.ParseStorageSize(storageSizeStr)
+				if err != nil {
+					log.Error(fmt.Sprintf("Invalid storage size format: %v", err))
+					return
+				}
+				storageSizeGiB = storageBytes / (1024 * 1024 * 1024) // Convert bytes to GiB
+				log.Debug(fmt.Sprintf("Storage-Size of %d GiB (%d bytes) should be allocated per node.", storageSizeGiB, storageBytes))
+			}
+
 			// we cannot support tiniest of instances
 			instanceType = clusterCreateInfo["instanceType"]
 			cloud = clusterCreateInfo["cloud"]
@@ -652,6 +570,11 @@ func NewClusterCmd() *cobra.Command {
 				"work_dir":      clusterCreateInfo["workDir"],
 				"setup":         clusterCreateInfo["setup"],
 			}
+
+			// Add storage size if provided (in GiB)
+			if storageSizeStr != "" {
+				acpRequestFields["storage_size_gib"] = fmt.Sprintf("%d", storageSizeGiB)
+			}
 			for key, value := range acpRequestFields {
 				if err := writer.WriteField(key, value); err != nil {
 					log.Error(fmt.Sprintf("Error writing field %s: %v", key, err))
@@ -707,6 +630,7 @@ func NewClusterCmd() *cobra.Command {
 				return
 			}
 			defer resp.Body.Close()
+			log.Debug(fmt.Sprintf("HTTP response status: %d", resp.StatusCode))
 			if resp.StatusCode != http.StatusOK {
 				body, _ := io.ReadAll(resp.Body)
 				if resp.StatusCode >= 400 && resp.StatusCode < 500 {
@@ -725,22 +649,15 @@ func NewClusterCmd() *cobra.Command {
 			// Delete the created zip file
 			os.Remove(zipPath)
 
-			// Stream response line by line
-			log.Info("Streaming response:")
-			reader := bufio.NewReader(resp.Body)
-			for {
-				line, err := reader.ReadString('\n')
-				if err != nil {
-					if err == io.EOF {
-						break
-					}
-					log.Error("Cluster Creation Failed! Contact Adviser Support.")
-					log.Error(fmt.Sprintf("Failure Detail: %v\n", err))
-					break
-				}
-
-				fmt.Print(line)
+			// Stream response with rich formatting in real-time
+			log.Info("Creating cluster...")
+			log.Debug("About to call real-time rich streamer")
+			err = richstreamer.StreamRealtime(resp.Body)
+			if err != nil {
+				log.Error("Cluster Creation Failed! Contact Adviser Support.")
+				log.Error(fmt.Sprintf("Failure Detail: %v\n", err))
 			}
+			log.Debug("Real-time rich streamer completed")
 		},
 	}
 
@@ -850,6 +767,7 @@ func NewClusterCmd() *cobra.Command {
 	createCmd.Flags().String("instance-type", "", "Instance type for the cluster")
 	createCmd.Flags().String("workdir", "", "Working directory to upload to the cluster")
 	createCmd.Flags().String("setup", "", "Setup command to run in the cluster")
+	createCmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
 
 	// Status subcommand
 	statusCmd := &cobra.Command{

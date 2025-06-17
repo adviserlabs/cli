@@ -1,1 +1,0 @@
-adviser.spec.file-and-dir

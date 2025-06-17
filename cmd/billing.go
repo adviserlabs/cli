@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"regexp"
@@ -30,9 +31,9 @@ type PaymentMethod struct {
 }
 
 type PaymentMethodRequest struct {
-	CardNumber string `json:"cardNumber"`
-	ExpMonth   string `json:"expMonth"`
-	ExpYear    string `json:"expYear"`
+	CardNumber string `json:"card_number"`
+	ExpMonth   string `json:"exp_month"`
+	ExpYear    string `json:"exp_year"`
 	CVC        string `json:"cvc"`
 	Name       string `json:"name"`
 	Email      string `json:"email"`
@@ -44,6 +45,18 @@ type PaymentMethodResponse struct {
 
 type PaymentMethodsResponse struct {
 	PaymentMethods []PaymentMethod `json:"payment_methods"`
+}
+
+type ErrorResponse struct {
+	Error struct {
+		Message string `json:"message"`
+		Type    string `json:"type"`
+		Code    string `json:"code"`
+	} `json:"error"`
+}
+
+type ValidationErrorResponse struct {
+	Error map[string][]string `json:"error"`
 }
 
 func NewBillingCmd() *cobra.Command {
@@ -117,7 +130,17 @@ func NewBillingCmd() *cobra.Command {
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK {
-				log.Error(fmt.Sprintf("Failed to create payment method: Status code %d", resp.StatusCode))
+				// Read response body for detailed error information
+				body, readErr := io.ReadAll(resp.Body)
+				if readErr != nil {
+					log.Debug(fmt.Sprintf("Failed to read error response body: %v", readErr))
+					log.Error("Failed to create payment method: Unable to read server response")
+				} else {
+					log.Debug(fmt.Sprintf("Payment method creation failed - Status: %d, Response: %s", resp.StatusCode, string(body)))
+					// Translate the error to a human-readable message
+					humanError := translatePaymentError(resp.StatusCode, string(body))
+					log.Error(humanError)
+				}
 				return
 			}
 
@@ -311,6 +334,7 @@ func fetchAPIWithAuth(method, endpoint string, body []byte) (*http.Response, err
 }
 
 func getPaymentMethods() ([]PaymentMethod, error) {
+	log := logger.GetLogger()
 	resp, err := fetchAPIWithAuth("GET", "/api/v1/payment/org/", nil)
 	if err != nil {
 		return nil, err
@@ -327,7 +351,17 @@ func getPaymentMethods() ([]PaymentMethod, error) {
 	case http.StatusInternalServerError:
 		return nil, fmt.Errorf("Unknown error occurred. Please contact support@adviser.sh")
 	default:
-		return nil, fmt.Errorf("Failed to get payment methods: Status code %d", resp.StatusCode)
+		// Read response body for detailed error information
+		body, readErr := io.ReadAll(resp.Body)
+		if readErr != nil {
+			log.Debug(fmt.Sprintf("Failed to read error response body: %v", readErr))
+			return nil, fmt.Errorf("Failed to get payment methods: Status code %d", resp.StatusCode)
+		} else {
+			log.Debug(fmt.Sprintf("Get payment methods failed - Status: %d, Response: %s", resp.StatusCode, string(body)))
+			// Translate the error to a human-readable message
+			humanError := translatePaymentError(resp.StatusCode, string(body))
+			return nil, fmt.Errorf(humanError)
+		}
 	}
 
 	var response PaymentMethodsResponse
@@ -341,4 +375,87 @@ func getPaymentMethods() ([]PaymentMethod, error) {
 	}
 
 	return response.PaymentMethods, nil
+}
+
+// translatePaymentError translates Stripe error codes/messages into human-readable messages
+func translatePaymentError(statusCode int, responseBody string) string {
+	// First try to parse Django-style validation errors
+	var validationResp ValidationErrorResponse
+	if err := json.Unmarshal([]byte(responseBody), &validationResp); err == nil && len(validationResp.Error) > 0 {
+		var errors []string
+		for field, messages := range validationResp.Error {
+			fieldName := translateFieldName(field)
+			for _, message := range messages {
+				errors = append(errors, fmt.Sprintf("%s: %s", fieldName, message))
+			}
+		}
+		if len(errors) > 0 {
+			return fmt.Sprintf("Payment validation failed: %s", strings.Join(errors, "; "))
+		}
+	}
+
+	// Try to parse Stripe-style error response
+	var errorResp ErrorResponse
+	if err := json.Unmarshal([]byte(responseBody), &errorResp); err == nil && errorResp.Error.Message != "" {
+		// Common Stripe error translations
+		switch errorResp.Error.Code {
+		case "card_declined":
+			return "Your card was declined. Please try a different payment method or contact your bank."
+		case "expired_card":
+			return "Your card has expired. Please use a different payment method."
+		case "incorrect_cvc":
+			return "The security code (CVC) you entered is incorrect. Please check and try again."
+		case "incorrect_number":
+			return "The card number you entered is incorrect. Please check and try again."
+		case "processing_error":
+			return "There was an error processing your payment. Please try again or use a different card."
+		case "card_not_supported":
+			return "This type of card is not supported. Please try a different payment method."
+		case "invalid_expiry_month", "invalid_expiry_year":
+			return "The expiration date you entered is invalid. Please check and try again."
+		case "postal_code_invalid":
+			return "The postal code you entered is invalid. Please check your billing address."
+		default:
+			// Use the original error message from Stripe if we don't have a specific translation
+			if errorResp.Error.Message != "" {
+				return fmt.Sprintf("Payment failed: %s", errorResp.Error.Message)
+			}
+		}
+	}
+
+	// Fallback to generic messages based on status code
+	switch statusCode {
+	case 400:
+		return "Invalid payment information provided. Please check your card details and try again."
+	case 402:
+		return "Your payment was declined. Please try a different payment method or contact your bank."
+	case 403:
+		return "You don't have permission to perform this payment operation."
+	case 404:
+		return "Payment method not found or billing information is not set up correctly."
+	case 429:
+		return "Too many payment attempts. Please wait a moment and try again."
+	default:
+		return fmt.Sprintf("Payment failed with status code %d. Please try again or contact support.", statusCode)
+	}
+}
+
+// translateFieldName converts API field names to user-friendly names
+func translateFieldName(field string) string {
+	switch field {
+	case "card_number":
+		return "Card number"
+	case "exp_month":
+		return "Expiration month"
+	case "exp_year":
+		return "Expiration year"
+	case "cvc":
+		return "Security code (CVC)"
+	case "name":
+		return "Name on card"
+	case "email":
+		return "Email"
+	default:
+		return field
+	}
 }
