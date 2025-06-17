@@ -78,8 +78,6 @@ adviser cli docs > clidocs.md
 
 The results are as follows:
 
-## adviser
-
 Adviser CLI
 
 ### Synopsis
@@ -95,7 +93,6 @@ adviser [flags]
 ```
   -h, --help   help for adviser
 ```
-
 
 ---
 
@@ -127,8 +124,6 @@ adviser aisuggest [flags]
       --workdir string     Working directory to analyze
 ```
 
-
-
 ---
 
 ## billing
@@ -149,8 +144,6 @@ adviser billing [flags]
 ```
   -h, --help   help for billing
 ```
-
-
 
 ---
 
@@ -173,12 +166,29 @@ adviser billing create [flags]
   -h, --help   help for create
 ```
 
+---
 
+## billing list
+
+List payment methods
+
+### Synopsis
+
+Display all payment methods associated with your account
+
+```
+adviser billing list [flags]
+```
+
+### Options
+
+```
+  -h, --help   help for list
+```
 
 ---
 
 ## cli
-
 
 CLI-related commands
 
@@ -196,12 +206,9 @@ adviser cli [flags]
   -h, --help   help for cli
 ```
 
-
-
 ---
 
 ## cli docs
-
 
 Generate documentation for all commands in Markdown format
 
@@ -218,8 +225,6 @@ adviser cli docs [flags]
 ```
   -h, --help   help for docs
 ```
-
-
 
 ---
 
@@ -242,12 +247,9 @@ adviser cli info [flags]
   -h, --help   help for info
 ```
 
-
-
 ---
 
 ## cli update
-
 
 Update the CLI to the latest version
 
@@ -265,12 +267,9 @@ adviser cli update [flags]
   -h, --help   help for update
 ```
 
-
-
 ---
 
 ## cluster
-
 
 Commands related to clusters
 
@@ -288,12 +287,9 @@ adviser cluster [flags]
   -h, --help   help for cluster
 ```
 
-
-
 ---
 
 ## cluster create
-
 
 Create a cluster
 
@@ -313,15 +309,13 @@ adviser cluster create [flags]
       --instance-type string   Instance type for the cluster
       --region string          Region for the cluster
       --setup string           Setup command to run in the cluster
+      --storage-size string    Size of storage to provision (e.g. '1TB', '500GB', '1MiB')
       --workdir string         Working directory to upload to the cluster
 ```
-
-
 
 ---
 
 ## cluster delete
-
 
 Delete a cluster
 
@@ -340,18 +334,15 @@ adviser cluster delete [flags]
       --id string   Cluster ID to delete
 ```
 
-
-
 ---
 
 ## cluster list
-
 
 List clusters
 
 ### Synopsis
 
-List all clusters, optionally including deleted/used ones
+List all clusters, optionally including deleted/used ones, with filtering options
 
 ```
 adviser cluster list [flags]
@@ -360,16 +351,43 @@ adviser cluster list [flags]
 ### Options
 
 ```
-  -h, --help          help for list
-      --include-all   Include deleted or unavailable clusters
+      --cloud string           Filter clusters by cloud provider (substring match)
+  -h, --help                   help for list
+      --instance-count int     Filter clusters by minimum instance count
+      --instance-type string   Filter clusters by instance type (substring match)
+      --output string          Output format: table, json, or csv (default: table) (default "table")
+      --region string          Filter clusters by region (substring match)
+      --status string          Filter clusters by status (comma-separated list for multiple statuses, eg 'ready,down', or 'all' to show all statuses)
 ```
 
+---
 
+## cluster status
+
+Update cluster status (PENDING, INUSE, DELETED, READY)
+
+### Synopsis
+
+Update the status of a cluster.
+
+Suggested statuses: PENDING, INUSE, DELETED, READY
+
+Example: adviser cluster status --id=1234 READY
+
+```
+adviser cluster status --id=N STATUS [flags]
+```
+
+### Options
+
+```
+  -h, --help        help for status
+      --id string   Cluster ID to update
+```
 
 ---
 
 ## completion
-
 
 Generate the autocompletion script for the specified shell
 
@@ -385,12 +403,9 @@ See each sub-command's help for details on how to use the generated script.
   -h, --help   help for completion
 ```
 
-
-
 ---
 
 ## completion bash
-
 
 Generate the autocompletion script for bash
 
@@ -417,7 +432,6 @@ To load completions for every new session, execute once:
 
 You will need to start a new shell for this setup to take effect.
 
-
 ```
 adviser completion bash
 ```
@@ -429,12 +443,9 @@ adviser completion bash
       --no-descriptions   disable completion descriptions
 ```
 
-
-
 ---
 
 ## completion fish
-
 
 Generate the autocompletion script for fish
 
@@ -452,7 +463,6 @@ To load completions for every new session, execute once:
 
 You will need to start a new shell for this setup to take effect.
 
-
 ```
 adviser completion fish [flags]
 ```
@@ -464,12 +474,9 @@ adviser completion fish [flags]
       --no-descriptions   disable completion descriptions
 ```
 
-
-
 ---
 
 ## completion powershell
-
 
 Generate the autocompletion script for powershell
 
@@ -484,7 +491,6 @@ To load completions in your current shell session:
 To load completions for every new session, add the output of the above command
 to your powershell profile.
 
-
 ```
 adviser completion powershell [flags]
 ```
@@ -496,12 +502,9 @@ adviser completion powershell [flags]
       --no-descriptions   disable completion descriptions
 ```
 
-
-
 ---
 
 ## completion zsh
-
 
 Generate the autocompletion script for zsh
 
@@ -542,12 +545,9 @@ adviser completion zsh [flags]
       --no-descriptions   disable completion descriptions
 ```
 
-
-
 ---
 
 ## invite
-
 
 Invite users to your organization
 
@@ -567,12 +567,9 @@ adviser invite [flags]
       --name string    Name of the user to invite
 ```
 
-
-
 ---
 
 ## job
-
 
 Commands related to jobs
 
@@ -590,12 +587,9 @@ adviser job [flags]
   -h, --help   help for job
 ```
 
-
-
 ---
 
 ## job download
-
 
 Download job results
 
@@ -614,12 +608,9 @@ adviser job download [job_id] [flags]
   -h, --help                 help for download
 ```
 
-
-
 ---
 
 ## job list
-
 
 List jobs
 
@@ -634,16 +625,18 @@ adviser job list [flags]
 ### Options
 
 ```
-  -h, --help          help for list
-      --include-all   Include completed or failed jobs
+      --cluster string              Filter jobs by cluster name (substring match)
+  -h, --help                        help for list
+      --region string               Filter jobs by region (substring match)
+      --since string                Show jobs from this far back (e.g., '8h30m', '1d16h', '2 days 18 hours'). Defaults to 24h if not specified
+      --status string               Filter jobs by status ('all' or 'any' to show all statuses)
+      --timestamps                  Show raw timestamps instead of relative time
+  -z, --timezone string[="local"]   Timezone offset for timestamps (e.g., '+02:30', '-06:00'). Defaults to local timezone if flag is used without value
 ```
-
-
 
 ---
 
 ## login
-
 
 Log in to Adviser
 
@@ -661,12 +654,9 @@ adviser login [flags]
   -h, --help   help for login
 ```
 
-
-
 ---
 
 ## run
-
 
 Run a job
 
@@ -683,9 +673,9 @@ adviser run [command] [flags]
 ```
   -c, --clean                  Clean up (shut down) the cluster when job finishes
       --cloud string           Cloud provider (AWS, GCP, Azure)
-      --cluster string         Cluster ID of already-running cluster; without this a cluster will be chosen, or created if force-create was passed
   -f, --force-create           If existing clusters are all already in-use, create a new cluster
   -h, --help                   help for run
+      --id string              Cluster ID of already-running cluster; without this a cluster will be chosen, or created if force-create was passed
       --instance-type string   Instance type to use if creating a cluster
       --mount string           Directory to mount for output of your job
       --region string          Region to use for cloud provider
@@ -695,12 +685,9 @@ adviser run [command] [flags]
       --workdir string         Working directory for the task
 ```
 
-
-
 ---
 
 ## signup
-
 
 Sign up for an Adviser account
 
@@ -718,6 +705,3 @@ adviser signup [flags]
   -h, --help   help for signup
 ```
 
-
-
----
