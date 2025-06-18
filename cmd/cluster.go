@@ -219,7 +219,7 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 
 	if len(clusters) == 0 {
 		if showingDefaultFilter {
-			log.Info("No clusters have status READY so none shown. To see all, pass --status=all.")
+			log.Info("No clusters have status PENDING/READY so none shown. To see all, pass --status=all.")
 		} else {
 			log.Info("No clusters matched your filter criteria. Try modifying your filters or pass --status=all to see all clusters.")
 		}
@@ -301,7 +301,7 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 
 		// Show info message about default filtering if applicable
 		if showingDefaultFilter {
-			log.Info("No cluster statuses specified: only READY clusters shown. Pass --status=all to see any/all statuses.\n")
+			log.Info("No cluster statuses specified: only PENDING/READY clusters shown. Pass --status=all to see any/all statuses.\n")
 		}
 
 		table.Render()
@@ -723,8 +723,8 @@ func NewClusterCmd() *cobra.Command {
 					}
 				}
 			} else {
-				// Default to showing only READY clusters
-				statusFilters = []string{"ready"}
+				// Default to showing PENDING/READY clusters
+				statusFilters = []string{"pending", "ready"}
 				showingDefaultFilter = true
 			}
 
