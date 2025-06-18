@@ -406,26 +406,8 @@ func NewClusterCmd() *cobra.Command {
 					Key:    "instanceType",
 					Prompt: fmt.Sprintf("Enter the instance type. Here are some suggestions for %s:%s\n", cloudValue, instanceTypesList),
 					Validator: func(input string) bool {
-						input = strings.ToLower(input)
-
-						// Prevent tiny instances in all clouds
-						// "tiny" means less than 2GB RAM or less than 1 VCPU in this case
-						if cloudValue == "aws" && (strings.Contains(input, ".nano") || strings.Contains(input, ".micro")) {
-							return false
-						}
-						// For Azure, instance types with _A0_, _A1_, _B0_ or _B1_ are too small
-						if cloudValue == "azure" && (strings.Contains(input, "_A0_") || strings.Contains(input, "_A1_") || strings.Contains(input, "_B0_") || strings.Contains(input, "_B1_")) {
-							return false
-						}
-						// For GCP, instance types with e2-micro, e2-small, or f1-micro are too small
-						if cloudValue == "gcp" && (strings.Contains(input, "e2-micro") || strings.Contains(input, "e2-small") || strings.Contains(input, "f1-micro")) {
-							return false
-						}
-
-						// For a more complete validation, we could check if the instance type exists
-						// in the list, but that would require accessing instancesForCloud from inside
-						// this closure, which might be difficult
-						return true
+						// Prevent tiny instances using centralized validation
+						return !cloudtypes.IsInstanceTypeTooSmall(cloudValue, input)
 					},
 					Default:     defaultInstanceType,
 					ErrorPrompt: "Invalid instance type. Small instances (AWS: nano/micro, Azure: A0/A1/B0/B1, GCP: e2-micro/e2-small/f1-micro) have insufficient resources to function properly.",
@@ -514,28 +496,17 @@ func NewClusterCmd() *cobra.Command {
 			// we cannot support tiniest of instances
 			instanceType = clusterCreateInfo["instanceType"]
 			cloud = clusterCreateInfo["cloud"]
+			region = clusterCreateInfo["region"]
+
+			// Validate region is valid for the specified cloud provider
+			if !regionutil.IsValidRegion(cloud, region) {
+				validRegions := regionutil.GetValidRegionsString(cloud)
+				log.Error(fmt.Sprintf("Invalid region '%s' for %s. Valid regions are: %s", region, cloud, validRegions))
+				return
+			}
 
 			// Check for tiny instances across all cloud providers
-			isTinyInstance := false
-
-			// AWS tiny instances
-			if cloud == "aws" && (strings.Contains(instanceType, ".nano") || strings.Contains(instanceType, ".micro")) {
-				isTinyInstance = true
-			}
-
-			// Azure tiny instances
-			if cloud == "azure" && (strings.Contains(instanceType, "_A0_") || strings.Contains(instanceType, "_A1_") ||
-				strings.Contains(instanceType, "_B0_") || strings.Contains(instanceType, "_B1_")) {
-				isTinyInstance = true
-			}
-
-			// GCP tiny instances
-			if cloud == "gcp" && (strings.Contains(instanceType, "e2-micro") || strings.Contains(instanceType, "e2-small") ||
-				strings.Contains(instanceType, "f1-micro")) {
-				isTinyInstance = true
-			}
-
-			if isTinyInstance {
+			if cloudtypes.IsInstanceTypeTooSmall(cloud, instanceType) {
 				log.Error(fmt.Sprintf("Small instances have insufficient resources to function properly. You specified instance type of %v for %v.", instanceType, cloud))
 				return
 			}

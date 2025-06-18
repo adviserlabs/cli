@@ -214,6 +214,19 @@ func NewRunCmd() *cobra.Command {
 				instanceType = cloudtypes.GetDefaultInstanceType(cloud)
 			}
 
+			// Validate region is valid for the specified cloud provider
+			if !regionutil.IsValidRegion(cloud, region) {
+				validRegions := regionutil.GetValidRegionsString(cloud)
+				log.Error(fmt.Sprintf("Invalid region '%s' for %s. Valid regions are: %s", region, cloud, validRegions))
+				return
+			}
+
+			// Check for tiny instances that have insufficient resources
+			if cloudtypes.IsInstanceTypeTooSmall(cloud, instanceType) {
+				log.Error(fmt.Sprintf("Small instances have insufficient resources to function properly. You specified instance type of %v for %v.", instanceType, cloud))
+				return
+			}
+
 			// Check if mount directory exists in workdir and is empty
 			if mountDir != "" && !dirutil.IsValidDirectory(workDir, mountDir) {
 				// Create a new directory in workdir named mount
