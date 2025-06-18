@@ -720,7 +720,11 @@ func NewJobCmd() *cobra.Command {
 					}
 				}
 
-				log.Info(fmt.Sprintf("Successfully downloaded all files from S3 bucket %s to %s", bucketName, destination))
+				if totalObjects > 0 {
+					log.Info(fmt.Sprintf("Successfully downloaded %d files from S3 bucket %s to %s", totalObjects, bucketName, destination))
+				} else {
+					log.Info(fmt.Sprintf("No files to download from S3 bucket %s - bucket is empty", bucketName))
+				}
 			} else if cloud == "azure" {
 				// Get Azure credentials from backend
 				azureReq, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/get-azure-credential/", backendURL), nil)

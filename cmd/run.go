@@ -469,7 +469,7 @@ func NewRunCmd() *cobra.Command {
 	runCmd.Flags().String("region", "", "Region to use for cloud provider")
 	runCmd.Flags().String("instance-type", "", "Instance type to use if creating a cluster")
 	runCmd.Flags().String("id", "", "Cluster ID of already-running cluster; without this a cluster will be chosen, or created if force-create was passed")
-	runCmd.Flags().BoolP("clean", "c", false, "Clean up (shut down) the cluster when job finishes")
+	runCmd.Flags().BoolP("clean", "c", false, "Clean up (shut down) the cluster when job finishes (default: cluster left running unless new cluster was created)")
 	runCmd.Flags().BoolP("force-create", "f", false, "If existing clusters are all already in-use, create a new cluster")
 	runCmd.Flags().String("storage-type", "", "Type of storage to provision")
 	runCmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
