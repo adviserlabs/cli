@@ -23,6 +23,7 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/regionutil"
 	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 	"github.com/adviserlabs/cli/golang/utils/storageutil"
+	"github.com/adviserlabs/cli/golang/utils/validation"
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
@@ -226,6 +227,9 @@ func NewRunCmd() *cobra.Command {
 				log.Error(fmt.Sprintf("Small instances have insufficient resources to function properly. You specified instance type of %v for %v.", instanceType, cloud))
 				return
 			}
+
+			// Validate setup command for common issues
+			validation.ValidateSetupCommand(setup)
 
 			// Check if mount directory exists in workdir and is empty
 			if mountDir != "" && !dirutil.IsValidDirectory(workDir, mountDir) {

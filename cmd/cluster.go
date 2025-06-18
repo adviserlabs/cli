@@ -24,6 +24,7 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 	"github.com/adviserlabs/cli/golang/utils/storageutil"
 	"github.com/adviserlabs/cli/golang/utils/timeutil"
+	"github.com/adviserlabs/cli/golang/utils/validation"
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
@@ -497,6 +498,10 @@ func NewClusterCmd() *cobra.Command {
 			instanceType = clusterCreateInfo["instanceType"]
 			cloud = clusterCreateInfo["cloud"]
 			region = clusterCreateInfo["region"]
+			setup = clusterCreateInfo["setup"]
+
+			// Validate setup command for common issues
+			validation.ValidateSetupCommand(setup)
 
 			// Validate region is valid for the specified cloud provider
 			if !regionutil.IsValidRegion(cloud, region) {
