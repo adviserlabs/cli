@@ -217,7 +217,11 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 	log := logger.GetLogger()
 
 	if len(clusters) == 0 {
-		log.Info("No clusters matched your filter criteria. Try modifying your filters.")
+		if showingDefaultFilter {
+			log.Info("No clusters have status READY so none shown. To see all, pass --status=all.")
+		} else {
+			log.Info("No clusters matched your filter criteria. Try modifying your filters or pass --status=all to see all clusters.")
+		}
 		return
 	}
 
