@@ -23,7 +23,7 @@ func ValidateSetupCommand(setup string) {
 			if !strings.Contains(setupLower, "-y") && !strings.Contains(setupLower, "--yes") {
 				log.Warning("You have specified an apt command without -y, the setup will probably fail.")
 			}
-			
+
 			// Check for sudo
 			if !strings.Contains(setupLower, "sudo") {
 				log.Warning("You have specified an apt command without sudo, which will probably fail.")
@@ -38,7 +38,7 @@ func ValidateSetupCommand(setup string) {
 			if !strings.Contains(setupLower, "-y") {
 				log.Warning("You have specified a dnf command without -y, the setup will probably fail.")
 			}
-			
+
 			// Check for sudo
 			if !strings.Contains(setupLower, "sudo") {
 				log.Warning("You have specified a dnf command without sudo, which will probably fail.")

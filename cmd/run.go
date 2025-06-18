@@ -231,24 +231,25 @@ func NewRunCmd() *cobra.Command {
 			// Validate setup command for common issues
 			validation.ValidateSetupCommand(setup)
 
-			// Check if mount directory exists in workdir and is empty
-			if mountDir != "" && !dirutil.IsValidDirectory(workDir, mountDir) {
-				// Create a new directory in workdir named mount
-				err = os.MkdirAll(filepath.Join(workDir, mountDir), os.ModePerm)
+			// Create output directory if it doesn't exist
+			outputPath := filepath.Join(workDir, mountDir)
+			if !dirutil.IsValidDirectory(workDir, mountDir) {
+				log.Info(fmt.Sprintf("Creating output directory: %s", outputPath))
+				err = os.MkdirAll(outputPath, os.ModePerm)
 				if err != nil {
-					log.Error(fmt.Sprintf("Failed to create mount directory: %v", err))
+					log.Error(fmt.Sprintf("Failed to create output directory: %v", err))
 					return
 				}
 			}
 
-			// Check if the mount directory is empty
-			isEmpty, err := dirutil.IsDirEmpty(filepath.Join(workDir, mountDir))
+			// Check if the output directory is empty
+			isEmpty, err := dirutil.IsDirEmpty(outputPath)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to read mount directory locally: %v", err))
+				log.Error(fmt.Sprintf("Failed to read output directory: %v", err))
 				return
 			}
 			if !isEmpty {
-				log.Error(fmt.Sprintf("%s is not empty. Please set a valid output directory using the --mount flag.", mountDir))
+				log.Error(fmt.Sprintf("Output directory '%s' is not empty. Please set a different output directory using the --mount flag or clear the existing directory.", outputPath))
 				return
 			}
 

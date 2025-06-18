@@ -57,7 +57,7 @@ func GetValidRegions(cloud string) []string {
 func IsValidRegion(cloud, region string) bool {
 	validRegions := GetValidRegions(cloud)
 	regionLower := strings.ToLower(region)
-	
+
 	for _, validRegion := range validRegions {
 		if strings.ToLower(validRegion) == regionLower {
 			return true

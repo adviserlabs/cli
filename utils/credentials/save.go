@@ -45,3 +45,21 @@ func SaveCredentials(data, field string) error {
 
 	return os.WriteFile(credentialsPath, jsonData, 0600)
 }
+
+// ClearCredentials removes the credentials file
+func ClearCredentials() error {
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+
+	credentialsPath := filepath.Join(homeDir, ".adviser", "config")
+
+	// Check if file exists before attempting to remove
+	if _, err := os.Stat(credentialsPath); os.IsNotExist(err) {
+		// File doesn't exist, nothing to clear
+		return nil
+	}
+
+	return os.Remove(credentialsPath)
+}

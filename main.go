@@ -61,6 +61,7 @@ func main() {
 	rootCmd.AddCommand(cmd.NewRunCmd())
 	rootCmd.AddCommand(cmd.NewInviteCmd())
 	rootCmd.AddCommand(cmd.NewLoginCmd())
+	rootCmd.AddCommand(cmd.NewLogoutCmd())
 	rootCmd.AddCommand(cmd.NewSignupCmd())
 	rootCmd.AddCommand(cmd.NewBillingCmd())
 	rootCmd.AddCommand(cmd.NewCliCmd())
