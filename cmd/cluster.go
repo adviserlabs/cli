@@ -638,8 +638,28 @@ func NewClusterCmd() *cobra.Command {
 			if resp.StatusCode != http.StatusOK {
 				body, _ := io.ReadAll(resp.Body)
 				if resp.StatusCode >= 400 && resp.StatusCode < 500 {
-					log.Info("You probably need to login again or sign up first.")
-					log.Debug(fmt.Sprintf("4xx error: status=%d, response=%s", resp.StatusCode, string(body)))
+					// Check for specific error types in 400 responses
+					bodyStr := string(body)
+					if resp.StatusCode == http.StatusBadRequest && strings.Contains(bodyStr, "Invalid") && strings.Contains(bodyStr, "region") {
+						// Extract valid regions from the error message if available
+						if strings.Contains(bodyStr, "Valid regions are:") {
+							// Find the part after "Valid regions are:"
+							parts := strings.Split(bodyStr, "Valid regions are:")
+							if len(parts) > 1 {
+								// Extract the regions part and clean it up
+								regionsStr := strings.Trim(parts[1], " \"]}")
+								log.Error(fmt.Sprintf("Invalid region specified. Valid regions are: %s", regionsStr))
+							} else {
+								log.Error("Invalid region specified. Please check the region name and try again.")
+							}
+						} else {
+							log.Error("Invalid region specified. Please check the region name and try again.")
+						}
+						log.Debug(fmt.Sprintf("Region validation error: %s", bodyStr))
+					} else {
+						log.Info("You probably need to login again or sign up first.")
+						log.Debug(fmt.Sprintf("4xx error: status=%d, response=%s", resp.StatusCode, string(body)))
+					}
 				} else if resp.StatusCode >= 500 {
 					log.Error("An uncertain error occurred on the server, contact support@adviser.sh.")
 					log.Debug(fmt.Sprintf("5xx error: status=%d, response=%s", resp.StatusCode, string(body)))
