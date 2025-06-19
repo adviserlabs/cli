@@ -12,6 +12,11 @@ import (
 
 // CreateZipFile creates a zip archive at zipPath containing all files from rootPath
 func CreateZipFile(zipPath, rootPath string) error {
+	return CreateZipFileWithExclusions(zipPath, rootPath, nil)
+}
+
+// CreateZipFileWithExclusions creates a zip archive at zipPath containing all files from rootPath, excluding specified paths
+func CreateZipFileWithExclusions(zipPath, rootPath string, exclusions []string) error {
 	// Create a new zip file
 	zipFile, err := os.Create(zipPath)
 	if err != nil {
@@ -52,6 +57,20 @@ func CreateZipFile(zipPath, rootPath string) error {
 			return fmt.Errorf("failed to get relative path: %w", err)
 		}
 
+		// Check if this path should be excluded
+		for _, exclusion := range exclusions {
+			// Convert exclusion to absolute path for comparison
+			absExclusion, err := filepath.Abs(filepath.Join(rootPath, exclusion))
+			if err != nil {
+				continue // Skip malformed exclusion paths
+			}
+
+			// Skip if this path is the exclusion or is inside an excluded directory
+			if absPath == absExclusion || strings.HasPrefix(absPath+string(filepath.Separator), absExclusion+string(filepath.Separator)) {
+				return nil
+			}
+		}
+
 		// Normalize path separators to forward slashes for the zip
 		relPath = filepath.ToSlash(relPath)
 
@@ -61,7 +80,7 @@ func CreateZipFile(zipPath, rootPath string) error {
 			if !strings.HasSuffix(relPath, "/") {
 				relPath += "/"
 			}
-			
+
 			// Create directory entry
 			header := &zip.FileHeader{
 				Name:   relPath,
@@ -69,12 +88,12 @@ func CreateZipFile(zipPath, rootPath string) error {
 			}
 			header.SetMode(info.Mode())
 			header.SetModTime(info.ModTime())
-			
+
 			_, err := zipWriter.CreateHeader(header)
 			if err != nil {
 				return fmt.Errorf("failed to create directory entry for %s: %w", path, err)
 			}
-			
+
 			return nil
 		}
 

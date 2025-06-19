@@ -278,14 +278,15 @@ func NewRunCmd() *cobra.Command {
 			// Combine args into a single run command
 			runCommand := strings.Join(args, " ")
 
-			// Create zip file in CWD for upload to ACP
+			// Create zip file in CWD for upload to ACP, excluding the mount directory
 			zipPath := "Adviser-Cloudproxy-User-Workdir.zip"
-			if err := ziputil.CreateZipFile(zipPath, workDir); err != nil {
+			exclusions := []string{mountDir} // Exclude the output directory from the zip
+			if err := ziputil.CreateZipFileWithExclusions(zipPath, workDir, exclusions); err != nil {
 				log.Error(fmt.Sprintf("Failed to create zipFile=%v for workDir=%v: %v", zipPath, workDir, err))
 				os.Remove(zipPath)
 				return
 			} else {
-				log.Debug(fmt.Sprintf("Created zipFile=%v for workDir=%v", zipPath, workDir))
+				log.Debug(fmt.Sprintf("Created zipFile=%v for workDir=%v (excluding %s)", zipPath, workDir, mountDir))
 			}
 
 			// Prepare job execution request
