@@ -18,6 +18,7 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/clusterutil"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/dirutil"
+	"github.com/adviserlabs/cli/golang/utils/htmlutil"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/regionutil"
@@ -417,7 +418,7 @@ func NewRunCmd() *cobra.Command {
 
 			if runResp.StatusCode != http.StatusOK {
 				body, _ := io.ReadAll(runResp.Body)
-				fmt.Printf("Non-OK response: %s\n%s\n", runResp.Status, string(body))
+				fmt.Printf("Non-OK response: %s\n%s\n", runResp.Status, htmlutil.FormatResponseBody(body))
 				os.Remove(zipPath)
 				return
 			}

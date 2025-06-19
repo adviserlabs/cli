@@ -18,6 +18,7 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/cloudutil"
 	"github.com/adviserlabs/cli/golang/utils/clusterutil"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
+	"github.com/adviserlabs/cli/golang/utils/htmlutil"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/regionutil"
@@ -43,12 +44,13 @@ type DeleteClusterRequest struct {
 
 // ClusterFilter contains parameters for filtering the list of clusters
 type ClusterFilter struct {
-	StatusFilters []string
-	InstanceType  string
-	InstanceCount int
-	Region        string
-	CloudProvider string
-	OutputFormat  string
+	StatusFilters    []string
+	InstanceType     string
+	InstanceCount    int
+	Region           string
+	CloudProvider    string
+	OutputFormat     string
+	ShowingAllStatuses bool // True when --status=all is explicitly specified
 }
 
 // ListClusters retrieves and optionally filters clusters for the current user.
@@ -98,7 +100,7 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 			log.Error("An uncertain error occurred on the server, contact support@adviser.sh.")
 			log.Debug(fmt.Sprintf("5xx error: status=%d, response=%s", resp.StatusCode, string(body)))
 		} else {
-			fmt.Printf("Non-OK response: %s\n%s\n", resp.Status, string(body))
+			fmt.Printf("Non-OK response: %s\n%s\n", resp.Status, htmlutil.FormatResponseBody(body))
 		}
 		return nil, fmt.Errorf("Failed to retrieve clusters: status=%d, response=%s", resp.StatusCode, string(body))
 	}
@@ -117,15 +119,17 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 	// Filter the clusters
 	filteredClusters := make([]map[string]interface{}, 0)
 	for _, cluster := range clusters {
-		// Filter by status if specified
-		if len(filter.StatusFilters) > 0 {
-			status, exists := cluster["status"]
-			if !exists {
-				log.Debug("Field 'status' not returned by server for some clusters")
-				continue
-			}
+		// Filter by status
+		status, exists := cluster["status"]
+		if !exists {
+			log.Debug("Field 'status' not returned by server for some clusters")
+			continue
+		}
 
-			statusString := strings.ToLower(fmt.Sprintf("%v", status))
+		statusString := strings.ToLower(fmt.Sprintf("%v", status))
+		
+		if len(filter.StatusFilters) > 0 {
+			// Explicit status filters provided - include only matching statuses
 			statusMatch := false
 			for _, statusFilter := range filter.StatusFilters {
 				if strings.Contains(statusString, strings.ToLower(statusFilter)) {
@@ -133,8 +137,15 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 					break
 				}
 			}
-
 			if !statusMatch {
+				continue
+			}
+		} else if filter.ShowingAllStatuses {
+			// --status=all was specified - show all clusters including deleted
+			// No filtering needed
+		} else {
+			// Default behavior - exclude DELETED clusters
+			if strings.Contains(statusString, "deleted") {
 				continue
 			}
 		}
@@ -219,7 +230,7 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 
 	if len(clusters) == 0 {
 		if showingDefaultFilter {
-			log.Info("No clusters have status PENDING/READY so none shown. To see all, pass --status=all.")
+			log.Info("No clusters found (excluding DELETED clusters). To see all including deleted, pass --status=all.")
 		} else {
 			log.Info("No clusters matched your filter criteria. Try modifying your filters or pass --status=all to see all clusters.")
 		}
@@ -301,7 +312,7 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 
 		// Show info message about default filtering if applicable
 		if showingDefaultFilter {
-			log.Info("No cluster statuses specified: only PENDING/READY clusters shown. Pass --status=all to see any/all statuses.\n")
+			log.Info("No cluster statuses specified: all clusters shown except DELETED. Pass --status=all to see any/all statuses.\n")
 		}
 
 		table.Render()
@@ -710,11 +721,13 @@ func NewClusterCmd() *cobra.Command {
 			// Parse status filter into a slice if provided
 			var statusFilters []string
 			var showingDefaultFilter bool
+			var showingAllStatuses bool
 			if statusFilter != "" {
 				// Check for special "all" value
 				if strings.ToLower(statusFilter) == "all" || strings.ToLower(statusFilter) == "any" {
-					// Don't set any status filters to show all statuses
+					// Show all statuses including deleted
 					statusFilters = []string{}
+					showingAllStatuses = true
 				} else {
 					statusFilters = strings.Split(statusFilter, ",")
 					// Trim spaces from each status
@@ -723,18 +736,19 @@ func NewClusterCmd() *cobra.Command {
 					}
 				}
 			} else {
-				// Default to showing PENDING/READY clusters
-				statusFilters = []string{"pending", "ready"}
+				// Default to showing all clusters except DELETED
+				statusFilters = []string{} // Empty means show all except excluded ones
 				showingDefaultFilter = true
 			}
 
 			filter := ClusterFilter{
-				StatusFilters: statusFilters,
-				InstanceType:  instanceType,
-				InstanceCount: instanceCount,
-				Region:        region,
-				CloudProvider: cloudProvider,
-				OutputFormat:  outputFormat,
+				StatusFilters:      statusFilters,
+				InstanceType:       instanceType,
+				InstanceCount:      instanceCount,
+				Region:             region,
+				CloudProvider:      cloudProvider,
+				OutputFormat:       outputFormat,
+				ShowingAllStatuses: showingAllStatuses,
 			}
 
 			// Get filtered clusters
