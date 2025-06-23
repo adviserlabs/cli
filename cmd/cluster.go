@@ -18,12 +18,14 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/cloudutil"
 	"github.com/adviserlabs/cli/golang/utils/clusterutil"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
+	"github.com/adviserlabs/cli/golang/utils/htmlutil"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/regionutil"
 	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 	"github.com/adviserlabs/cli/golang/utils/storageutil"
 	"github.com/adviserlabs/cli/golang/utils/timeutil"
+	"github.com/adviserlabs/cli/golang/utils/validation"
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
@@ -42,12 +44,13 @@ type DeleteClusterRequest struct {
 
 // ClusterFilter contains parameters for filtering the list of clusters
 type ClusterFilter struct {
-	StatusFilters []string
-	InstanceType  string
-	InstanceCount int
-	Region        string
-	CloudProvider string
-	OutputFormat  string
+	StatusFilters    []string
+	InstanceType     string
+	InstanceCount    int
+	Region           string
+	CloudProvider    string
+	OutputFormat     string
+	ShowingAllStatuses bool // True when --status=all is explicitly specified
 }
 
 // ListClusters retrieves and optionally filters clusters for the current user.
@@ -97,7 +100,7 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 			log.Error("An uncertain error occurred on the server, contact support@adviser.sh.")
 			log.Debug(fmt.Sprintf("5xx error: status=%d, response=%s", resp.StatusCode, string(body)))
 		} else {
-			fmt.Printf("Non-OK response: %s\n%s\n", resp.Status, string(body))
+			fmt.Printf("Non-OK response: %s\n%s\n", resp.Status, htmlutil.FormatResponseBody(body))
 		}
 		return nil, fmt.Errorf("Failed to retrieve clusters: status=%d, response=%s", resp.StatusCode, string(body))
 	}
@@ -116,15 +119,17 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 	// Filter the clusters
 	filteredClusters := make([]map[string]interface{}, 0)
 	for _, cluster := range clusters {
-		// Filter by status if specified
-		if len(filter.StatusFilters) > 0 {
-			status, exists := cluster["status"]
-			if !exists {
-				log.Debug("Field 'status' not returned by server for some clusters")
-				continue
-			}
+		// Filter by status
+		status, exists := cluster["status"]
+		if !exists {
+			log.Debug("Field 'status' not returned by server for some clusters")
+			continue
+		}
 
-			statusString := strings.ToLower(fmt.Sprintf("%v", status))
+		statusString := strings.ToLower(fmt.Sprintf("%v", status))
+		
+		if len(filter.StatusFilters) > 0 {
+			// Explicit status filters provided - include only matching statuses
 			statusMatch := false
 			for _, statusFilter := range filter.StatusFilters {
 				if strings.Contains(statusString, strings.ToLower(statusFilter)) {
@@ -132,8 +137,15 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 					break
 				}
 			}
-
 			if !statusMatch {
+				continue
+			}
+		} else if filter.ShowingAllStatuses {
+			// --status=all was specified - show all clusters including deleted
+			// No filtering needed
+		} else {
+			// Default behavior - exclude DELETED clusters
+			if strings.Contains(statusString, "deleted") {
 				continue
 			}
 		}
@@ -217,7 +229,11 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 	log := logger.GetLogger()
 
 	if len(clusters) == 0 {
-		log.Info("No clusters matched your filter criteria. Try modifying your filters.")
+		if showingDefaultFilter {
+			log.Info("No clusters found (excluding DELETED clusters). To see all including deleted, pass --status=all.")
+		} else {
+			log.Info("No clusters matched your filter criteria. Try modifying your filters or pass --status=all to see all clusters.")
+		}
 		return
 	}
 
@@ -296,7 +312,7 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 
 		// Show info message about default filtering if applicable
 		if showingDefaultFilter {
-			log.Info("No cluster statuses specified: only READY clusters shown. Pass --status=all to see any/all statuses.\n")
+			log.Info("No cluster statuses specified: all clusters shown except DELETED. Pass --status=all to see any/all statuses.\n")
 		}
 
 		table.Render()
@@ -354,7 +370,7 @@ func NewClusterCmd() *cobra.Command {
 				cloudFields := []utils.Field{
 					{
 						Key:    "cloud",
-						Prompt: "Enter the cloud provider:",
+						Prompt: "Cloud provider",
 						Validator: func(input string) bool {
 							normalized := cloudutil.NormalizeCloudProvider(input)
 							return normalized == "aws" || normalized == "azure" || normalized == "gcp"
@@ -372,7 +388,7 @@ func NewClusterCmd() *cobra.Command {
 			if region == "" {
 				fields = append(fields, utils.Field{
 					Key:     "region",
-					Prompt:  fmt.Sprintf("Enter the region for %s:", cloudValue),
+					Prompt:  fmt.Sprintf("Region for %s", cloudValue),
 					Default: regionutil.GetDefaultRegion(cloudValue),
 				})
 			}
@@ -399,29 +415,12 @@ func NewClusterCmd() *cobra.Command {
 
 				// Create the input field with cloud-specific instance types
 				fields = append(fields, utils.Field{
-					Key:    "instanceType",
-					Prompt: fmt.Sprintf("Enter the instance type. Here are some suggestions for %s:%s\n", cloudValue, instanceTypesList),
+					Key:         "instanceType",
+					Prompt:      "Instance type",
+					PreMessage:  fmt.Sprintf("Suggestions for %s:%s", cloudValue, instanceTypesList),
 					Validator: func(input string) bool {
-						input = strings.ToLower(input)
-
-						// Prevent tiny instances in all clouds
-						// "tiny" means less than 2GB RAM or less than 1 VCPU in this case
-						if cloudValue == "aws" && (strings.Contains(input, ".nano") || strings.Contains(input, ".micro")) {
-							return false
-						}
-						// For Azure, instance types with _A0_, _A1_, _B0_ or _B1_ are too small
-						if cloudValue == "azure" && (strings.Contains(input, "_A0_") || strings.Contains(input, "_A1_") || strings.Contains(input, "_B0_") || strings.Contains(input, "_B1_")) {
-							return false
-						}
-						// For GCP, instance types with e2-micro, e2-small, or f1-micro are too small
-						if cloudValue == "gcp" && (strings.Contains(input, "e2-micro") || strings.Contains(input, "e2-small") || strings.Contains(input, "f1-micro")) {
-							return false
-						}
-
-						// For a more complete validation, we could check if the instance type exists
-						// in the list, but that would require accessing instancesForCloud from inside
-						// this closure, which might be difficult
-						return true
+						// Prevent tiny instances using centralized validation
+						return !cloudtypes.IsInstanceTypeTooSmall(cloudValue, input)
 					},
 					Default:     defaultInstanceType,
 					ErrorPrompt: "Invalid instance type. Small instances (AWS: nano/micro, Azure: A0/A1/B0/B1, GCP: e2-micro/e2-small/f1-micro) have insufficient resources to function properly.",
@@ -431,7 +430,7 @@ func NewClusterCmd() *cobra.Command {
 			if workDir == "" {
 				fields = append(fields, utils.Field{
 					Key:     "workDir",
-					Prompt:  "Enter the working directory of your project: ",
+					Prompt:  "Working directory",
 					Default: ".",
 				})
 			}
@@ -466,7 +465,7 @@ func NewClusterCmd() *cobra.Command {
 
 				fields = append(fields, utils.Field{
 					Key:     "setup",
-					Prompt:  "Setup command for new cluster: ",
+					Prompt:  "Cluster Setup Cmd",
 					Default: defaultSetup,
 				})
 			}
@@ -510,28 +509,21 @@ func NewClusterCmd() *cobra.Command {
 			// we cannot support tiniest of instances
 			instanceType = clusterCreateInfo["instanceType"]
 			cloud = clusterCreateInfo["cloud"]
+			region = clusterCreateInfo["region"]
+			setup = clusterCreateInfo["setup"]
+
+			// Validate setup command for common issues
+			validation.ValidateSetupCommand(setup)
+
+			// Validate region is valid for the specified cloud provider
+			if !regionutil.IsValidRegion(cloud, region) {
+				validRegions := regionutil.GetValidRegionsString(cloud)
+				log.Error(fmt.Sprintf("Invalid region '%s' for %s. Valid regions are: %s", region, cloud, validRegions))
+				return
+			}
 
 			// Check for tiny instances across all cloud providers
-			isTinyInstance := false
-
-			// AWS tiny instances
-			if cloud == "aws" && (strings.Contains(instanceType, ".nano") || strings.Contains(instanceType, ".micro")) {
-				isTinyInstance = true
-			}
-
-			// Azure tiny instances
-			if cloud == "azure" && (strings.Contains(instanceType, "_A0_") || strings.Contains(instanceType, "_A1_") ||
-				strings.Contains(instanceType, "_B0_") || strings.Contains(instanceType, "_B1_")) {
-				isTinyInstance = true
-			}
-
-			// GCP tiny instances
-			if cloud == "gcp" && (strings.Contains(instanceType, "e2-micro") || strings.Contains(instanceType, "e2-small") ||
-				strings.Contains(instanceType, "f1-micro")) {
-				isTinyInstance = true
-			}
-
-			if isTinyInstance {
+			if cloudtypes.IsInstanceTypeTooSmall(cloud, instanceType) {
 				log.Error(fmt.Sprintf("Small instances have insufficient resources to function properly. You specified instance type of %v for %v.", instanceType, cloud))
 				return
 			}
@@ -634,8 +626,28 @@ func NewClusterCmd() *cobra.Command {
 			if resp.StatusCode != http.StatusOK {
 				body, _ := io.ReadAll(resp.Body)
 				if resp.StatusCode >= 400 && resp.StatusCode < 500 {
-					log.Info("You probably need to login again or sign up first.")
-					log.Debug(fmt.Sprintf("4xx error: status=%d, response=%s", resp.StatusCode, string(body)))
+					// Check for specific error types in 400 responses
+					bodyStr := string(body)
+					if resp.StatusCode == http.StatusBadRequest && strings.Contains(bodyStr, "Invalid") && strings.Contains(bodyStr, "region") {
+						// Extract valid regions from the error message if available
+						if strings.Contains(bodyStr, "Valid regions are:") {
+							// Find the part after "Valid regions are:"
+							parts := strings.Split(bodyStr, "Valid regions are:")
+							if len(parts) > 1 {
+								// Extract the regions part and clean it up
+								regionsStr := strings.Trim(parts[1], " \"]}")
+								log.Error(fmt.Sprintf("Invalid region specified. Valid regions are: %s", regionsStr))
+							} else {
+								log.Error("Invalid region specified. Please check the region name and try again.")
+							}
+						} else {
+							log.Error("Invalid region specified. Please check the region name and try again.")
+						}
+						log.Debug(fmt.Sprintf("Region validation error: %s", bodyStr))
+					} else {
+						log.Info("You probably need to login again or sign up first.")
+						log.Debug(fmt.Sprintf("4xx error: status=%d, response=%s", resp.StatusCode, string(body)))
+					}
 				} else if resp.StatusCode >= 500 {
 					log.Error("An uncertain error occurred on the server, contact support@adviser.sh.")
 					log.Debug(fmt.Sprintf("5xx error: status=%d, response=%s", resp.StatusCode, string(body)))
@@ -710,11 +722,13 @@ func NewClusterCmd() *cobra.Command {
 			// Parse status filter into a slice if provided
 			var statusFilters []string
 			var showingDefaultFilter bool
+			var showingAllStatuses bool
 			if statusFilter != "" {
 				// Check for special "all" value
 				if strings.ToLower(statusFilter) == "all" || strings.ToLower(statusFilter) == "any" {
-					// Don't set any status filters to show all statuses
+					// Show all statuses including deleted
 					statusFilters = []string{}
+					showingAllStatuses = true
 				} else {
 					statusFilters = strings.Split(statusFilter, ",")
 					// Trim spaces from each status
@@ -723,18 +737,19 @@ func NewClusterCmd() *cobra.Command {
 					}
 				}
 			} else {
-				// Default to showing only READY clusters
-				statusFilters = []string{"ready"}
+				// Default to showing all clusters except DELETED
+				statusFilters = []string{} // Empty means show all except excluded ones
 				showingDefaultFilter = true
 			}
 
 			filter := ClusterFilter{
-				StatusFilters: statusFilters,
-				InstanceType:  instanceType,
-				InstanceCount: instanceCount,
-				Region:        region,
-				CloudProvider: cloudProvider,
-				OutputFormat:  outputFormat,
+				StatusFilters:      statusFilters,
+				InstanceType:       instanceType,
+				InstanceCount:      instanceCount,
+				Region:             region,
+				CloudProvider:      cloudProvider,
+				OutputFormat:       outputFormat,
+				ShowingAllStatuses: showingAllStatuses,
 			}
 
 			// Get filtered clusters

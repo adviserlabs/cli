@@ -559,10 +559,15 @@ func NewJobCmd() *cobra.Command {
 				log.Info(fmt.Sprintf("Downloading files from S3 bucket: %s (region: %s) to %s", bucketName, jobRegion, destination))
 
 				// Try to list objects in the bucket, with retry logic for region errors
+				var totalObjects int
+				var objectNames []string
 				err = svc.ListObjectsV2Pages(&s3.ListObjectsV2Input{
 					Bucket: aws.String(bucketName),
 				}, func(page *s3.ListObjectsV2Output, lastPage bool) bool {
+					log.Debug(fmt.Sprintf("S3 page contains %d objects", len(page.Contents)))
 					for _, obj := range page.Contents {
+						totalObjects++
+						objectNames = append(objectNames, *obj.Key)
 						// Get the relative path and create directories if needed
 						key := *obj.Key
 						destPath := fmt.Sprintf("%s/%s", destination, key)
@@ -611,6 +616,12 @@ func NewJobCmd() *cobra.Command {
 					return true // Continue pagination
 				})
 
+				// Debug output to show what was found in the bucket
+				log.Debug(fmt.Sprintf("S3 bucket scan complete. Found %d total objects: %v", totalObjects, objectNames))
+				if totalObjects == 0 {
+					log.Warning("No objects found in S3 bucket - the bucket appears to be empty")
+				}
+
 				// Check for BucketRegionError and retry with correct region
 				if err != nil {
 					errStr := err.Error()
@@ -636,10 +647,15 @@ func NewJobCmd() *cobra.Command {
 						retrySvc := s3.New(retrySession)
 
 						// Retry the operation
+						var retryTotalObjects int
+						var retryObjectNames []string
 						err = retrySvc.ListObjectsV2Pages(&s3.ListObjectsV2Input{
 							Bucket: aws.String(bucketName),
 						}, func(page *s3.ListObjectsV2Output, lastPage bool) bool {
+							log.Debug(fmt.Sprintf("S3 retry page contains %d objects", len(page.Contents)))
 							for _, obj := range page.Contents {
+								retryTotalObjects++
+								retryObjectNames = append(retryObjectNames, *obj.Key)
 								// Get the relative path and create directories if needed
 								key := *obj.Key
 								destPath := fmt.Sprintf("%s/%s", destination, key)
@@ -688,6 +704,12 @@ func NewJobCmd() *cobra.Command {
 							return true // Continue pagination
 						})
 
+						// Debug output for retry operation
+						log.Debug(fmt.Sprintf("S3 retry bucket scan complete. Found %d total objects: %v", retryTotalObjects, retryObjectNames))
+						if retryTotalObjects == 0 {
+							log.Warning("No objects found in S3 bucket during retry - the bucket appears to be empty")
+						}
+
 						if err != nil {
 							log.Error(fmt.Sprintf("Failed to list objects in bucket %s even with correct region %s: %v", bucketName, correctRegion, err))
 							return
@@ -698,7 +720,11 @@ func NewJobCmd() *cobra.Command {
 					}
 				}
 
-				log.Info(fmt.Sprintf("Successfully downloaded all files from S3 bucket %s to %s", bucketName, destination))
+				if totalObjects > 0 {
+					log.Info(fmt.Sprintf("Successfully downloaded %d files from S3 bucket %s to %s", totalObjects, bucketName, destination))
+				} else {
+					log.Info(fmt.Sprintf("No files to download from S3 bucket %s - bucket is empty", bucketName))
+				}
 			} else if cloud == "azure" {
 				// Get Azure credentials from backend
 				azureReq, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/get-azure-credential/", backendURL), nil)

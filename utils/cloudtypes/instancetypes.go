@@ -1,5 +1,7 @@
 package cloudtypes
 
+import "strings"
+
 // TODO: To make this data structure dynamic and updated from cloud providers:
 // 1. Create API clients for AWS, Azure, and GCP to fetch instance types programmatically
 // 2. Implement caching mechanism with TTL to avoid frequent API calls
@@ -128,4 +130,28 @@ func GetInstanceTypesForCloud(cloud string) []InstanceType {
 	}
 
 	return result
+}
+
+// IsInstanceTypeTooSmall checks if an instance type is too small for proper operation
+// (less than 1GB RAM and 2 CPUs). Returns true if the instance is too small.
+func IsInstanceTypeTooSmall(cloud, instanceType string) bool {
+	cloud = strings.ToLower(cloud)
+	instanceType = strings.ToLower(instanceType)
+
+	switch cloud {
+	case "aws":
+		// AWS tiny instances (less than 1GB RAM or 1 CPU)
+		return strings.Contains(instanceType, ".nano") || strings.Contains(instanceType, ".micro")
+	case "azure":
+		// Azure tiny instances (A0, A1, B0, B1 series have insufficient resources)
+		return strings.Contains(instanceType, "_a0_") || strings.Contains(instanceType, "_a1_") ||
+			strings.Contains(instanceType, "_b0_") || strings.Contains(instanceType, "_b1_")
+	case "gcp":
+		// GCP tiny instances (micro and small e2/f1 instances)
+		return strings.Contains(instanceType, "e2-micro") || strings.Contains(instanceType, "e2-small") ||
+			strings.Contains(instanceType, "f1-micro")
+	default:
+		// Default to AWS validation
+		return strings.Contains(instanceType, ".nano") || strings.Contains(instanceType, ".micro")
+	}
 }

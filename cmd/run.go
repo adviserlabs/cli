@@ -18,11 +18,13 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/clusterutil"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/dirutil"
+	"github.com/adviserlabs/cli/golang/utils/htmlutil"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/regionutil"
 	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 	"github.com/adviserlabs/cli/golang/utils/storageutil"
+	"github.com/adviserlabs/cli/golang/utils/validation"
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
@@ -214,24 +216,41 @@ func NewRunCmd() *cobra.Command {
 				instanceType = cloudtypes.GetDefaultInstanceType(cloud)
 			}
 
-			// Check if mount directory exists in workdir and is empty
-			if mountDir != "" && !dirutil.IsValidDirectory(workDir, mountDir) {
-				// Create a new directory in workdir named mount
-				err = os.MkdirAll(filepath.Join(workDir, mountDir), os.ModePerm)
+			// Validate region is valid for the specified cloud provider
+			if !regionutil.IsValidRegion(cloud, region) {
+				validRegions := regionutil.GetValidRegionsString(cloud)
+				log.Error(fmt.Sprintf("Invalid region '%s' for %s. Valid regions are: %s", region, cloud, validRegions))
+				return
+			}
+
+			// Check for tiny instances that have insufficient resources
+			if cloudtypes.IsInstanceTypeTooSmall(cloud, instanceType) {
+				log.Error(fmt.Sprintf("Small instances have insufficient resources to function properly. You specified instance type of %v for %v.", instanceType, cloud))
+				return
+			}
+
+			// Validate setup command for common issues
+			validation.ValidateSetupCommand(setup)
+
+			// Create output directory if it doesn't exist
+			outputPath := filepath.Join(workDir, mountDir)
+			if !dirutil.IsValidDirectory(workDir, mountDir) {
+				log.Info(fmt.Sprintf("Creating output directory: %s", outputPath))
+				err = os.MkdirAll(outputPath, os.ModePerm)
 				if err != nil {
-					log.Error(fmt.Sprintf("Failed to create mount directory: %v", err))
+					log.Error(fmt.Sprintf("Failed to create output directory: %v", err))
 					return
 				}
 			}
 
-			// Check if the mount directory is empty
-			isEmpty, err := dirutil.IsDirEmpty(filepath.Join(workDir, mountDir))
+			// Check if the output directory is empty
+			isEmpty, err := dirutil.IsDirEmpty(outputPath)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to read mount directory locally: %v", err))
+				log.Error(fmt.Sprintf("Failed to read output directory: %v", err))
 				return
 			}
 			if !isEmpty {
-				log.Error(fmt.Sprintf("%s is not empty. Please set a valid output directory using the --mount flag.", mountDir))
+				log.Error(fmt.Sprintf("Output directory '%s' is not empty. Please set a different output directory using the --mount flag or clear the existing directory.", outputPath))
 				return
 			}
 
@@ -260,14 +279,15 @@ func NewRunCmd() *cobra.Command {
 			// Combine args into a single run command
 			runCommand := strings.Join(args, " ")
 
-			// Create zip file in CWD for upload to ACP
+			// Create zip file in CWD for upload to ACP, excluding the mount directory
 			zipPath := "Adviser-Cloudproxy-User-Workdir.zip"
-			if err := ziputil.CreateZipFile(zipPath, workDir); err != nil {
+			exclusions := []string{mountDir} // Exclude the output directory from the zip
+			if err := ziputil.CreateZipFileWithExclusions(zipPath, workDir, exclusions); err != nil {
 				log.Error(fmt.Sprintf("Failed to create zipFile=%v for workDir=%v: %v", zipPath, workDir, err))
 				os.Remove(zipPath)
 				return
 			} else {
-				log.Debug(fmt.Sprintf("Created zipFile=%v for workDir=%v", zipPath, workDir))
+				log.Debug(fmt.Sprintf("Created zipFile=%v for workDir=%v (excluding %s)", zipPath, workDir, mountDir))
 			}
 
 			// Prepare job execution request
@@ -398,7 +418,7 @@ func NewRunCmd() *cobra.Command {
 
 			if runResp.StatusCode != http.StatusOK {
 				body, _ := io.ReadAll(runResp.Body)
-				fmt.Printf("Non-OK response: %s\n%s\n", runResp.Status, string(body))
+				fmt.Printf("Non-OK response: %s\n%s\n", runResp.Status, htmlutil.FormatResponseBody(body))
 				os.Remove(zipPath)
 				return
 			}
@@ -451,7 +471,7 @@ func NewRunCmd() *cobra.Command {
 	runCmd.Flags().String("region", "", "Region to use for cloud provider")
 	runCmd.Flags().String("instance-type", "", "Instance type to use if creating a cluster")
 	runCmd.Flags().String("id", "", "Cluster ID of already-running cluster; without this a cluster will be chosen, or created if force-create was passed")
-	runCmd.Flags().BoolP("clean", "c", false, "Clean up (shut down) the cluster when job finishes")
+	runCmd.Flags().BoolP("clean", "c", false, "Clean up (shut down) the cluster when job finishes (default: cluster left running unless new cluster was created)")
 	runCmd.Flags().BoolP("force-create", "f", false, "If existing clusters are all already in-use, create a new cluster")
 	runCmd.Flags().String("storage-type", "", "Type of storage to provision")
 	runCmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
