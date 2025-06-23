@@ -370,7 +370,7 @@ func NewClusterCmd() *cobra.Command {
 				cloudFields := []utils.Field{
 					{
 						Key:    "cloud",
-						Prompt: "Enter the cloud provider:",
+						Prompt: "Cloud provider",
 						Validator: func(input string) bool {
 							normalized := cloudutil.NormalizeCloudProvider(input)
 							return normalized == "aws" || normalized == "azure" || normalized == "gcp"
@@ -388,7 +388,7 @@ func NewClusterCmd() *cobra.Command {
 			if region == "" {
 				fields = append(fields, utils.Field{
 					Key:     "region",
-					Prompt:  fmt.Sprintf("Enter the region for %s:", cloudValue),
+					Prompt:  fmt.Sprintf("Region for %s", cloudValue),
 					Default: regionutil.GetDefaultRegion(cloudValue),
 				})
 			}
@@ -415,8 +415,9 @@ func NewClusterCmd() *cobra.Command {
 
 				// Create the input field with cloud-specific instance types
 				fields = append(fields, utils.Field{
-					Key:    "instanceType",
-					Prompt: fmt.Sprintf("Enter the instance type. Here are some suggestions for %s:%s\n", cloudValue, instanceTypesList),
+					Key:         "instanceType",
+					Prompt:      "Instance type",
+					PreMessage:  fmt.Sprintf("Suggestions for %s:%s", cloudValue, instanceTypesList),
 					Validator: func(input string) bool {
 						// Prevent tiny instances using centralized validation
 						return !cloudtypes.IsInstanceTypeTooSmall(cloudValue, input)
@@ -429,7 +430,7 @@ func NewClusterCmd() *cobra.Command {
 			if workDir == "" {
 				fields = append(fields, utils.Field{
 					Key:     "workDir",
-					Prompt:  "Enter the working directory of your project: ",
+					Prompt:  "Working directory",
 					Default: ".",
 				})
 			}
@@ -464,7 +465,7 @@ func NewClusterCmd() *cobra.Command {
 
 				fields = append(fields, utils.Field{
 					Key:     "setup",
-					Prompt:  "Setup command for new cluster: ",
+					Prompt:  "Cluster Setup Cmd",
 					Default: defaultSetup,
 				})
 			}

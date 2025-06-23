@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -9,13 +8,13 @@ import (
 	"net/http"
 	"os"
 	"regexp"
-	"strings"
 
 	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
 	"github.com/adviserlabs/cli/golang/utils/envutil"
+	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/validation"
 )
@@ -38,29 +37,37 @@ func NewSignupCmd() *cobra.Command {
 			}
 
 			userSignupInfo := make(map[string]string)
-			reader := bufio.NewReader(os.Stdin)
 
 			// 1. Personal Information
 			fmt.Println("1. Personal Information")
-			fmt.Print("Enter your name: ")
-			name, _ := reader.ReadString('\n')
-			userSignupInfo["name"] = strings.TrimSpace(name)
-
-			// Email with validation
-			for {
-				fmt.Print("Enter your email: ")
-				email, _ := reader.ReadString('\n')
-				email = strings.TrimSpace(email)
-
-				emailInfo, err := validation.ValidateEmail(email)
-				if err != nil {
-					fmt.Println(err.Error())
-					continue
-				}
-
-				userSignupInfo["email"] = emailInfo.Normalized
-				break
+			
+			// Collect name and email using improved input system
+			personalFields := []utils.Field{
+				{
+					Key:    "name",
+					Prompt: "Enter your name",
+				},
+				{
+					Key:    "email",
+					Prompt: "Enter your email",
+					Validator: func(email string) bool {
+						_, err := validation.ValidateEmail(email)
+						return err == nil
+					},
+					ErrorPrompt: "Please enter a valid email address",
+				},
 			}
+
+			personalInfo := utils.CollectInputFields(personalFields)
+			userSignupInfo["name"] = personalInfo["name"]
+
+			// Validate and normalize the email
+			emailInfo, err := validation.ValidateEmail(personalInfo["email"])
+			if err != nil {
+				log.Error(fmt.Sprintf("Email validation failed: %v", err))
+				return
+			}
+			userSignupInfo["email"] = emailInfo.Normalized
 
 			// 2. Password
 			fmt.Println("\n2. Password")
@@ -107,26 +114,21 @@ func NewSignupCmd() *cobra.Command {
 			fmt.Println("Organization name must be 32 or fewer characters, letters, numbers, and a few punctuation marks.")
 
 			orgNameRegex := regexp.MustCompile(`^[a-zA-Z0-9\ \-\,\.\"\'\(\)\!\:]*$`)
-			orgNameFail := true
 
-			for orgNameFail {
-				fmt.Print("Enter your organization: ")
-				org, _ := reader.ReadString('\n')
-				org = strings.TrimSpace(org)
-				userSignupInfo["organization"] = org
-
-				orgNameFail = false
-
-				if len(userSignupInfo["organization"]) > 32 {
-					fmt.Println("32 or fewer characters, please!")
-					orgNameFail = true
-				}
-
-				if !orgNameRegex.MatchString(userSignupInfo["organization"]) {
-					fmt.Println("Letters, Numbers, Dashes, Quotes, Dots, and Commas only, please!")
-					orgNameFail = true
-				}
+			orgField := utils.Field{
+				Key:    "organization",
+				Prompt: "Enter your organization",
+				Validator: func(org string) bool {
+					if len(org) > 32 {
+						return false
+					}
+					return orgNameRegex.MatchString(org)
+				},
+				ErrorPrompt: "32 or fewer characters, letters, numbers, dashes, quotes, dots, and commas only, please!",
 			}
+
+			orgInfo := utils.CollectInputFields([]utils.Field{orgField})
+			userSignupInfo["organization"] = orgInfo["organization"]
 
 			// 4. Finalizing signup
 			fmt.Println("\n4. Finalizing your Signup")

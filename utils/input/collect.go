@@ -1,10 +1,12 @@
 package input
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"strings"
+
+	"github.com/charmbracelet/bubbles/textinput"
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 // Field defines a prompt with optional validation and default value
@@ -14,40 +16,128 @@ type Field struct {
 	Default     string
 	Validator   func(string) bool // return true if valid
 	ErrorPrompt string
+	PreMessage  string // Optional message to display before the input field
+}
+
+
+// inputModel represents the model for a single text input field
+type inputModel struct {
+	textInput textinput.Model
+	field     Field
+	done      bool
+	cancelled bool
+	value     string
+}
+
+func (m inputModel) Init() tea.Cmd {
+	return textinput.Blink
+}
+
+func (m inputModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	var cmd tea.Cmd
+
+	switch msg := msg.(type) {
+	case tea.KeyMsg:
+		switch msg.Type {
+		case tea.KeyEnter:
+			// Get the input value
+			input := strings.TrimSpace(m.textInput.Value())
+			
+			// Use default if input is empty and default is set
+			if input == "" && m.field.Default != "" {
+				input = m.field.Default
+			}
+
+			// Validate input if validator exists
+			if m.field.Validator != nil && !m.field.Validator(input) {
+				// Reset the input and show error
+				m.textInput.SetValue("")
+				m.textInput.Placeholder = fmt.Sprintf("Invalid input. %s", m.field.ErrorPrompt)
+				return m, nil
+			}
+
+			m.value = input
+			m.done = true
+			return m, tea.Quit
+
+		case tea.KeyCtrlC, tea.KeyEsc:
+			// Mark as cancelled and quit
+			m.cancelled = true
+			return m, tea.Quit
+		}
+	}
+
+	m.textInput, cmd = m.textInput.Update(msg)
+	return m, cmd
+}
+
+func (m inputModel) View() string {
+	return m.textInput.View()
 }
 
 // CollectInputFields prompts the user for input, using defaults and validation
 func CollectInputFields(fields []Field) map[string]string {
-	reader := bufio.NewReader(os.Stdin)
 	result := make(map[string]string)
 
 	for _, field := range fields {
-		for {
-			// Show prompt with default value if provided
-			fullPrompt := field.Prompt
-			if field.Default != "" {
-				fullPrompt = fmt.Sprintf("%s (default to %s): ", strings.TrimSpace(fullPrompt), field.Default)
-			} else {
-				fullPrompt = fullPrompt + ": "
-			}
+		// Display pre-message if provided (e.g., suggestions)
+		if field.PreMessage != "" {
+			fmt.Println(field.PreMessage)
+		}
 
-			fmt.Print(fullPrompt)
-			input, _ := reader.ReadString('\n')
-			input = strings.TrimSpace(input)
+		// Create text input model
+		ti := textinput.New()
+		
+		// Set placeholder to show the prompt, or default value if provided
+		if field.Default != "" {
+			ti.Placeholder = fmt.Sprintf("%s (default: %s)", field.Prompt, field.Default)
+		} else {
+			ti.Placeholder = field.Prompt
+		}
+		
+		ti.Focus()
+		ti.CharLimit = 256
+		ti.Width = 80
 
-			// Use default if input is empty and default is set
+		m := inputModel{
+			textInput: ti,
+			field:     field,
+		}
+
+		// Run the bubbletea program
+		p := tea.NewProgram(m)
+		finalModel, err := p.Run()
+		if err != nil {
+			// Fallback to simple input if bubbletea fails
+			fmt.Printf("%s: ", field.Prompt)
+			var input string
+			fmt.Scanln(&input)
 			if input == "" && field.Default != "" {
 				input = field.Default
 			}
-
-			// Validate input if validator exists
-			if field.Validator != nil && !field.Validator(input) {
-				fmt.Printf("Invalid input for %s. Please try again. %s\n", field.Key, field.ErrorPrompt)
-				continue
-			}
-
 			result[field.Key] = input
-			break
+			continue
+		}
+
+		// Check if user cancelled with Ctrl-C
+		if final, ok := finalModel.(inputModel); ok && final.cancelled {
+			fmt.Println("\nOperation cancelled.")
+			os.Exit(1)
+		}
+
+		// Extract the final value and show the completed result
+		if final, ok := finalModel.(inputModel); ok && final.done {
+			result[field.Key] = final.value
+			// Show the completed input in a clean format
+			// Remove "Enter the" from the prompt for display
+			displayPrompt := strings.TrimPrefix(field.Prompt, "Enter the ")
+			displayPrompt = strings.TrimPrefix(displayPrompt, "Enter your ")
+			displayPrompt = strings.TrimPrefix(displayPrompt, "Enter ")
+			// Ensure first letter is capitalized
+			if len(displayPrompt) > 0 {
+				displayPrompt = strings.ToUpper(string(displayPrompt[0])) + displayPrompt[1:]
+			}
+			fmt.Printf("%s: %s\n", displayPrompt, final.value)
 		}
 	}
 

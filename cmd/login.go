@@ -1,14 +1,12 @@
 package cmd
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -17,6 +15,7 @@ import (
 
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/envutil"
+	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/validation"
 )
@@ -130,36 +129,47 @@ func NewLoginCmd() *cobra.Command {
 
 			// Get email with validation
 			userLoginInfo := make(map[string]string)
-			reader := bufio.NewReader(os.Stdin)
 
 			// Check for cached email
 			cachedEmail := envutil.GetEnvValue("DEFAULT_CUST_EMAIL")
 
-			for {
-				if cachedEmail != "" {
-					fmt.Printf("Enter your email (leave blank for %s): ", cachedEmail)
-				} else {
-					fmt.Print("Enter your email: ")
-				}
-
-				email, _ := reader.ReadString('\n')
-				email = strings.TrimSpace(email)
-
-				// If email is blank and we have a cached email, use the cached one
-				if email == "" && cachedEmail != "" {
-					email = cachedEmail
-					fmt.Printf("Using cached email: %s\n", email)
-				}
-
-				emailInfo, err := validation.ValidateEmail(email)
-				if err != nil {
-					fmt.Println(err.Error())
-					continue
-				}
-
-				userLoginInfo["email"] = emailInfo.Normalized
-				break
+			// Create field for email input
+			emailField := utils.Field{
+				Key:    "email",
+				Prompt: "Enter your email",
+				Validator: func(email string) bool {
+					// If email is blank and we have a cached email, allow it
+					if email == "" && cachedEmail != "" {
+						return true
+					}
+					_, err := validation.ValidateEmail(email)
+					return err == nil
+				},
+				ErrorPrompt: "Please enter a valid email address",
 			}
+
+			if cachedEmail != "" {
+				emailField.Prompt = fmt.Sprintf("Enter your email (leave blank for %s)", cachedEmail)
+				emailField.Default = cachedEmail
+			}
+
+			emailResult := utils.CollectInputFields([]utils.Field{emailField})
+			email := emailResult["email"]
+
+			// If email is blank and we have a cached email, use the cached one
+			if email == "" && cachedEmail != "" {
+				email = cachedEmail
+				fmt.Printf("Using cached email: %s\n", email)
+			}
+
+			// Validate and normalize the email
+			emailInfo, err := validation.ValidateEmail(email)
+			if err != nil {
+				log.Error(fmt.Sprintf("Email validation failed: %v", err))
+				return
+			}
+
+			userLoginInfo["email"] = emailInfo.Normalized
 
 			// Get password (hidden input)
 			fmt.Print("Enter your password: ")

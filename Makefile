@@ -38,22 +38,27 @@ build: linux win mac
 	@echo "Building..."
 	@mkdir -p $(BUILD_DIR)
 
+.PHONY: tidy
+tidy:
+	@echo "Tidying..."
+	@go mod tidy
+
 .PHONY: linux
-linux:
+linux: tidy
 	@echo "Building Linux (amd64)."
 	GOOS=linux GOARCH=amd64 go build $(VERSION_FLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-linux-amd64 $(SRC_DIR)
 	@echo "Building Linux (arm64)."
 	GOOS=linux GOARCH=arm64 go build $(VERSION_FLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-linux-arm64 $(SRC_DIR)
 
 .PHONY: win
-win:
+win: tidy
 	@echo "Building Windows (amd64)."
 	GOOS=windows GOARCH=amd64 go build $(VERSION_FLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-windows-amd64.exe $(SRC_DIR)
 	@echo "Building Windows (arm64)."
 	GOOS=windows GOARCH=arm64 go build $(VERSION_FLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-windows-arm64.exe $(SRC_DIR)
 
 .PHONY: mac
-mac:
+mac: tidy
 	@echo "Building macOS (amd64)."
 	GOOS=darwin GOARCH=amd64 go build $(VERSION_FLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-darwin-amd64 $(SRC_DIR)
 	@echo "Building macOS (arm64, Apple Silicon)."
