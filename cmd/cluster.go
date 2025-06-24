@@ -281,6 +281,10 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 		table := tablewriter.NewWriter(os.Stdout)
 		table.SetHeader([]string{"ID", "CLUSTER NAME", "STATUS", "CLOUD", "INSTANCE_TYPE", "INSTANCES", "REGION", "UPTIME"})
 		table.SetBorder(false)
+		table.SetCenterSeparator("---")
+		table.SetColumnSeparator(" | ")
+		table.SetHeaderLine(true)
+		table.SetRowLine(false)
 
 		// Populate the table with filtered results
 		for _, cluster := range clusters {

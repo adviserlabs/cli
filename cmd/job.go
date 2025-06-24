@@ -323,6 +323,10 @@ func NewJobCmd() *cobra.Command {
 			table := tablewriter.NewWriter(os.Stdout)
 			table.SetHeader([]string{"Job ID", "Status", "Region", "Cluster", "Created At", "Duration"})
 			table.SetBorder(false)
+			table.SetCenterSeparator("---")
+			table.SetColumnSeparator(" | ")
+			table.SetHeaderLine(true)
+			table.SetRowLine(false)
 
 			// Determine which jobs to show based on status filter
 			var showAllJobs bool

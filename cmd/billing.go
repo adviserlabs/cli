@@ -92,7 +92,12 @@ func NewBillingCmd() *cobra.Command {
 				fmt.Println("Here are your existing payment methods:")
 
 				table := tablewriter.NewWriter(os.Stdout)
-				table.SetHeader([]string{"NAME", "EMAIL", "LAST FOUR NUMBER OF CARD", "EXP MONTH", "EXP YEAR"})
+				table.SetHeader([]string{"NAME", "EMAIL", "CARD SUFFIX", "EXP MONTH", "EXP YEAR"})
+				table.SetBorder(false)
+				table.SetCenterSeparator("---")
+				table.SetColumnSeparator(" | ")
+				table.SetHeaderLine(true)
+				table.SetRowLine(false)
 				for _, pm := range paymentMethods {
 					table.Append([]string{pm.Name, pm.Email, pm.Last4, string(pm.ExpMonth), string(pm.ExpYear)})
 				}
@@ -178,7 +183,12 @@ func NewBillingCmd() *cobra.Command {
 			}
 
 			table := tablewriter.NewWriter(os.Stdout)
-			table.SetHeader([]string{"NAME", "EMAIL", "LAST FOUR NUMBER OF CARD", "EXP MONTH", "EXP YEAR"})
+			table.SetHeader([]string{"NAME", "EMAIL", "CARD SUFFIX", "EXP MONTH", "EXP YEAR"})
+			table.SetBorder(false)
+			table.SetCenterSeparator("---")
+			table.SetColumnSeparator(" | ")
+			table.SetHeaderLine(true)
+			table.SetRowLine(false)
 			for _, pm := range paymentMethods {
 				table.Append([]string{pm.Name, pm.Email, pm.Last4, string(pm.ExpMonth), string(pm.ExpYear)})
 			}
@@ -205,6 +215,12 @@ func collectPaymentInfo() *PaymentMethodRequest {
 
 		if isValidCardNumber(cardNumber) {
 			info.CardNumber = cardNumber
+			// Mask the card number display: show first 4 and last 4 digits
+			if len(cardNumber) >= 8 {
+				masked := cardNumber[:4] + strings.Repeat("*", len(cardNumber)-8) + cardNumber[len(cardNumber)-4:]
+				// Move cursor up one line and overwrite the previous input
+				fmt.Printf("\033[1A\033[KEnter your credit card number: %s\n", masked)
+			}
 			break
 		}
 		fmt.Println("Invalid card number. It must be 13-19 digits long.")
@@ -236,6 +252,9 @@ func collectPaymentInfo() *PaymentMethodRequest {
 
 		if isValidCVC(cvc) {
 			info.CVC = cvc
+			// Mask the CVC display with asterisks
+			// Move cursor up one line and overwrite the previous input
+			fmt.Printf("\033[1A\033[KEnter CVC: %s\n", strings.Repeat("*", len(cvc)))
 			break
 		}
 		fmt.Println("Invalid CVC. It must be 3 or 4 digits.")
