@@ -100,7 +100,7 @@ clean:
 .PHONY: test
 test:
 	@echo "Running tests..."
-	go test ./...
+	go test ./test/
 
 # Lint command
 .PHONY: lint

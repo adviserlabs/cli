@@ -40,7 +40,7 @@ func FormatError(message string) string {
 	return message + " (req:" + Get() + ")"
 }
 
-// FormatWarning formats a warning message with the request ID  
+// FormatWarning formats a warning message with the request ID
 func FormatWarning(message string) string {
 	return message + " (req:" + Get() + ")"
 }

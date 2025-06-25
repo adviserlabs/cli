@@ -3,7 +3,6 @@ package test
 import (
 	"fmt"
 	"testing"
-	"time"
 
 	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 )
@@ -33,11 +32,7 @@ func TestStateful(t *testing.T) {
 	for i, line := range lines {
 		fmt.Printf("Processing line %d...\n", i+1)
 		streamer.ProcessLine(line)
-
-		// Add delay to see the effect
-		if i < len(lines)-1 {
-			time.Sleep(800 * time.Millisecond)
-		}
+		// Note: Removed delays for faster test execution
 	}
 
 	// Finish any pending progress line

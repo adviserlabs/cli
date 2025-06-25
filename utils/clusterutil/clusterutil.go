@@ -9,6 +9,7 @@ import (
 
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/requestid"
 )
 
 // validateAndExtractClusterID extracts numeric cluster ID from input and validates it
@@ -63,6 +64,7 @@ func DeleteCluster(clusterID string) error {
 	}
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
 	req.Header.Set("Content-Type", "application/json")
+	requestid.AddToRequest(req)
 
 	client := &http.Client{}
 	resp, err := client.Do(req)

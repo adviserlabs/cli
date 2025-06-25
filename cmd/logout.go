@@ -64,7 +64,7 @@ func NewLogoutCmd() *cobra.Command {
 			}
 			req.Header.Set("Content-Type", "application/json")
 			requestid.AddToRequest(req)
-			
+
 			client := &http.Client{}
 			response, err := client.Do(req)
 

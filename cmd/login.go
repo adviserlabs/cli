@@ -199,7 +199,7 @@ func NewLoginCmd() *cobra.Command {
 			}
 			req.Header.Set("Content-Type", "application/json")
 			requestid.AddToRequest(req)
-			
+
 			client := &http.Client{}
 			resp, err := client.Do(req)
 			if err != nil {

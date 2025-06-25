@@ -36,7 +36,6 @@ func main() {
 
 	// Generate request ID for this CLI invocation
 	reqID := requestid.Generate()
-	log.Debug(fmt.Sprintf("Request ID: %s", reqID))
 
 	// Set up the root command
 	rootCmd := &cobra.Command{
@@ -58,7 +57,7 @@ func main() {
 	if aimlUrl == "" {
 		aimlUrl = "https://aiml.prod.adviser.sh"
 	}
-	log.Debug(fmt.Sprintf("DEBUG MODE - Servers\n  ACP=%v,\n  AIML=%v", acpUrl, aimlUrl))
+	log.Debug(fmt.Sprintf("reqID:%s API Servers\n  ACP=%v,\n  AIML=%v", reqID, acpUrl, aimlUrl))
 
 	// Add all subcommands
 	rootCmd.AddCommand(cmd.NewClusterCmd())

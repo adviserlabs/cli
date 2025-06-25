@@ -415,9 +415,6 @@ func NewRunCmd() *cobra.Command {
 			}
 			defer runResp.Body.Close()
 
-			// Track job success for cleanup decision
-			jobSuccessful := false
-
 			if runResp.StatusCode != http.StatusOK {
 				body, _ := io.ReadAll(runResp.Body)
 				fmt.Printf("Non-OK response: %s\n%s\n", runResp.Status, htmlutil.FormatResponseBody(body))
@@ -430,13 +427,15 @@ func NewRunCmd() *cobra.Command {
 
 			// Stream response with rich formatting in real-time
 			log.Info("Streaming job output:")
-			err = richstreamer.StreamRealtime(runResp.Body)
-			if err != nil {
+			jobResult := richstreamer.StreamRealtime(runResp.Body)
+
+			// Determine job success based on backend reported status
+			jobSuccessful := jobResult.Success
+
+			if jobResult.Error != nil {
 				log.Error("Job execution failed! Contact Adviser Support.")
-				log.Error(fmt.Sprintf("Failure Detail: %v\n", err))
-			} else {
-				// Reached end of stream successfully
-				jobSuccessful = true
+				log.Error(fmt.Sprintf("Failure Detail: %v\n", jobResult.Error))
+				jobSuccessful = false
 			}
 
 			// Handle cleanup messaging based on whether cluster was auto-created or explicitly managed
@@ -453,7 +452,7 @@ func NewRunCmd() *cobra.Command {
 				} else if clusterID != "" {
 					log.Info(fmt.Sprintf("Cleaning up cluster %s as --clean flag was passed and job completed successfully", clusterID))
 					if err := clusterutil.DeleteCluster(clusterID); err != nil {
-						log.Error(fmt.Sprintf("Failed to delete cluster %s: %v", clusterID, err))
+						log.Error(requestid.FormatError(fmt.Sprintf("Failed to delete cluster %s: %v", clusterID, err)))
 						log.Info("You may need to manually delete the cluster with 'adviser cluster delete'")
 					}
 				} else {
