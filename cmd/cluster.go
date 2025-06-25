@@ -44,12 +44,12 @@ type DeleteClusterRequest struct {
 
 // ClusterFilter contains parameters for filtering the list of clusters
 type ClusterFilter struct {
-	StatusFilters    []string
-	InstanceType     string
-	InstanceCount    int
-	Region           string
-	CloudProvider    string
-	OutputFormat     string
+	StatusFilters      []string
+	InstanceType       string
+	InstanceCount      int
+	Region             string
+	CloudProvider      string
+	OutputFormat       string
 	ShowingAllStatuses bool // True when --status=all is explicitly specified
 }
 
@@ -127,7 +127,7 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 		}
 
 		statusString := strings.ToLower(fmt.Sprintf("%v", status))
-		
+
 		if len(filter.StatusFilters) > 0 {
 			// Explicit status filters provided - include only matching statuses
 			statusMatch := false
@@ -419,9 +419,9 @@ func NewClusterCmd() *cobra.Command {
 
 				// Create the input field with cloud-specific instance types
 				fields = append(fields, utils.Field{
-					Key:         "instanceType",
-					Prompt:      "Instance type",
-					PreMessage:  fmt.Sprintf("Suggestions for %s:%s", cloudValue, instanceTypesList),
+					Key:        "instanceType",
+					Prompt:     "Instance type",
+					PreMessage: fmt.Sprintf("Suggestions for %s:%s", cloudValue, instanceTypesList),
 					Validator: func(input string) bool {
 						// Prevent tiny instances using centralized validation
 						return !cloudtypes.IsInstanceTypeTooSmall(cloudValue, input)

@@ -19,7 +19,6 @@ type Field struct {
 	PreMessage  string // Optional message to display before the input field
 }
 
-
 // inputModel represents the model for a single text input field
 type inputModel struct {
 	textInput textinput.Model
@@ -42,7 +41,7 @@ func (m inputModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case tea.KeyEnter:
 			// Get the input value
 			input := strings.TrimSpace(m.textInput.Value())
-			
+
 			// Use default if input is empty and default is set
 			if input == "" && m.field.Default != "" {
 				input = m.field.Default
@@ -87,7 +86,7 @@ func CollectInputFields(fields []Field) map[string]string {
 
 		// Create text input model
 		ti := textinput.New()
-		
+
 		// Set placeholder and prompt behavior based on whether there's a default
 		if field.Default != "" {
 			// Show simplified prompt with default as placeholder text
@@ -98,7 +97,7 @@ func CollectInputFields(fields []Field) map[string]string {
 			ti.Placeholder = field.Prompt
 			ti.Prompt = "> "
 		}
-		
+
 		ti.Focus()
 		ti.CharLimit = 256
 		ti.Width = 80

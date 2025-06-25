@@ -1,19 +1,18 @@
 package cmd
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
-	"strings"
 
 	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
 
 	"github.com/adviserlabs/cli/golang/utils/credentials"
+	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/validation"
 )
@@ -65,29 +64,35 @@ func NewInviteCmd() *cobra.Command {
 			}
 
 			// Get name from flag or prompt the user
-			reader := bufio.NewReader(os.Stdin)
 			if name == "" {
-				fmt.Print("Enter the name of the user to invite: ")
-				nameInput, _ := reader.ReadString('\n')
-				name = strings.TrimSpace(nameInput)
+				nameField := utils.Field{
+					Key:    "name",
+					Prompt: "Invitee Name",
+				}
+				nameResult := utils.CollectInputFields([]utils.Field{nameField})
+				name = nameResult["name"]
 			}
 
 			// Get email from flag or prompt the user with validation
 			if email == "" {
-				for {
-					fmt.Print("Enter the email of the user to invite: ")
-					emailInput, _ := reader.ReadString('\n')
-					emailInput = strings.TrimSpace(emailInput)
-
-					emailInfo, err := validation.ValidateEmail(emailInput)
-					if err != nil {
-						fmt.Printf("Invalid email address: %v\n", err)
-						continue
-					}
-
-					email = emailInfo.Normalized
-					break
+				emailField := utils.Field{
+					Key:    "email",
+					Prompt: "Invitee Email",
+					Validator: func(email string) bool {
+						_, err := validation.ValidateEmail(email)
+						return err == nil
+					},
+					ErrorPrompt: "Please enter a valid email address",
 				}
+				emailResult := utils.CollectInputFields([]utils.Field{emailField})
+
+				// Validate and normalize the email
+				emailInfo, err := validation.ValidateEmail(emailResult["email"])
+				if err != nil {
+					log.Error(fmt.Sprintf("Email validation failed: %v", err))
+					return
+				}
+				email = emailInfo.Normalized
 			} else {
 				// Validate the email provided via flag
 				emailInfo, err := validation.ValidateEmail(email)
@@ -147,8 +152,8 @@ func NewInviteCmd() *cobra.Command {
 					return
 				}
 
-				log.Info(fmt.Sprintf("Invitation sent successfully to %s.", inviteResp.User.Email))
-				log.Info(fmt.Sprintf("Message: %s", inviteResp.Message))
+				log.Info(fmt.Sprintf("%s", inviteResp.Message))
+				log.Info(fmt.Sprintf("Invitation sent successfully to %s. They should check their email.", inviteResp.User.Email))
 			} else {
 				body, _ := io.ReadAll(resp.Body)
 				log.Error(fmt.Sprintf("Failed to invite user. Status code: %d", resp.StatusCode))

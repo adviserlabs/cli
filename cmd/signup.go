@@ -40,7 +40,7 @@ func NewSignupCmd() *cobra.Command {
 
 			// 1. Personal Information
 			fmt.Println("1. Personal Information")
-			
+
 			// Collect name and email using improved input system
 			personalFields := []utils.Field{
 				{
@@ -83,10 +83,19 @@ func NewSignupCmd() *cobra.Command {
 				fmt.Println() // Add newline after password input
 
 				password := string(passwordBytes)
-				if !validation.ValidatePassword(password) {
+				isValid, errorMessages := validation.ValidatePasswordWithErrors(password)
+				if !isValid {
+					// Move cursor up and overwrite with weakness indicator
+					fmt.Printf("\033[1A\033[KNew Password: Weak/Insecure\n")
+					// Now print validation errors
+					for _, message := range errorMessages {
+						fmt.Println(message)
+					}
 					continue
 				}
 
+				// Move cursor up and overwrite with strength indicator
+				fmt.Printf("\033[1A\033[KNew Password: Strong/Secure\n")
 				userSignupInfo["password"] = password
 
 				fmt.Print("Type the password again: ")
@@ -99,10 +108,13 @@ func NewSignupCmd() *cobra.Command {
 
 				confirmPassword := string(confirmPasswordBytes)
 				if userSignupInfo["password"] != confirmPassword {
-					fmt.Println("Passwords do not match")
+					// Move cursor up and overwrite with mismatch indicator
+					fmt.Printf("\033[1A\033[KType the password again: Passwords do not match\n")
 					continue
 				}
 
+				// Move cursor up and overwrite with matching confirmation
+				fmt.Printf("\033[1A\033[KType the password again: Matching Passwords Entered\n")
 				userSignupInfo["passwordConfirmation"] = confirmPassword
 				break
 			}
