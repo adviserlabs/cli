@@ -16,6 +16,7 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/envutil"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/requestid"
 	"github.com/adviserlabs/cli/golang/utils/validation"
 )
 
@@ -64,7 +65,7 @@ func NewSignupCmd() *cobra.Command {
 			// Validate and normalize the email
 			emailInfo, err := validation.ValidateEmail(personalInfo["email"])
 			if err != nil {
-				log.Error(fmt.Sprintf("Email validation failed: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Email validation failed: %v", err)))
 				return
 			}
 			userSignupInfo["email"] = emailInfo.Normalized
@@ -77,7 +78,7 @@ func NewSignupCmd() *cobra.Command {
 				fmt.Print("New Password: ")
 				passwordBytes, err := term.ReadPassword(int(os.Stdin.Fd()))
 				if err != nil {
-					log.Error(fmt.Sprintf("Error reading password: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Error reading password: %v", err)))
 					return
 				}
 				fmt.Println() // Add newline after password input
@@ -153,11 +154,16 @@ func NewSignupCmd() *cobra.Command {
 			}
 
 			// Send signup request
-			resp, err := http.Post(
-				fmt.Sprintf("%s/api/v1/signup/", backendURL),
-				"application/json",
-				bytes.NewBuffer(jsonData),
-			)
+			req, err := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/signup/", backendURL), bytes.NewBuffer(jsonData))
+			if err != nil {
+				log.Error(requestid.FormatError(fmt.Sprintf("Error creating signup request: %v", err)))
+				return
+			}
+			req.Header.Set("Content-Type", "application/json")
+			requestid.AddToRequest(req)
+			
+			client := &http.Client{}
+			resp, err := client.Do(req)
 			if err != nil {
 				log.Error("Failed to signup due to error on signup API call!")
 				log.Debug(fmt.Sprintf("Failure was due to %v", err))

@@ -22,6 +22,7 @@ import (
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/regionutil"
+	"github.com/adviserlabs/cli/golang/utils/requestid"
 	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 	"github.com/adviserlabs/cli/golang/utils/storageutil"
 	"github.com/adviserlabs/cli/golang/utils/timeutil"
@@ -84,6 +85,7 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 		return nil, fmt.Errorf("error creating request: %v", err)
 	}
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+	requestid.AddToRequest(req)
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -97,7 +99,7 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 			log.Info("You probably need to login again or sign up first.")
 			log.Debug(fmt.Sprintf("4xx error: status=%d, response=%s", resp.StatusCode, string(body)))
 		} else if resp.StatusCode >= 500 {
-			log.Error("An uncertain error occurred on the server, contact support@adviser.sh.")
+			log.Error(requestid.FormatError("An uncertain error occurred on the server, contact support@adviser.sh."))
 			log.Debug(fmt.Sprintf("5xx error: status=%d, response=%s", resp.StatusCode, string(body)))
 		} else {
 			fmt.Printf("Non-OK response: %s\n%s\n", resp.Status, htmlutil.FormatResponseBody(body))
@@ -242,7 +244,7 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 		// Convert to JSON and print
 		jsonOutput, err := json.MarshalIndent(clusters, "", "  ")
 		if err != nil {
-			log.Error(fmt.Sprintf("Error converting to JSON: %v", err))
+			log.Error(requestid.FormatError(fmt.Sprintf("Error converting to JSON: %v", err)))
 			return
 		}
 		fmt.Println(string(jsonOutput))
@@ -344,7 +346,7 @@ func NewClusterCmd() *cobra.Command {
 			// Load credentials
 			creds, err := credentials.LoadCredentials()
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to load credentials: %v", err)))
 				return
 			}
 
@@ -618,6 +620,7 @@ func NewClusterCmd() *cobra.Command {
 			}
 			req.Header.Set("Content-Type", writer.FormDataContentType())
 			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+			requestid.AddToRequest(req)
 			client := &http.Client{}
 			resp, err := client.Do(req)
 			if err != nil {
@@ -653,7 +656,7 @@ func NewClusterCmd() *cobra.Command {
 						log.Debug(fmt.Sprintf("4xx error: status=%d, response=%s", resp.StatusCode, string(body)))
 					}
 				} else if resp.StatusCode >= 500 {
-					log.Error("An uncertain error occurred on the server, contact support@adviser.sh.")
+					log.Error(requestid.FormatError("An uncertain error occurred on the server, contact support@adviser.sh."))
 					log.Debug(fmt.Sprintf("5xx error: status=%d, response=%s", resp.StatusCode, string(body)))
 				} else {
 					log.Error(fmt.Sprintf("Failed to retrieve clusters: status=%d, response=%s", resp.StatusCode, string(body)))
@@ -694,7 +697,7 @@ func NewClusterCmd() *cobra.Command {
 
 			// Delete cluster using utility function
 			if err := clusterutil.DeleteCluster(clusterIDRaw); err != nil {
-				log.Error(err.Error())
+				log.Error(requestid.FormatError(err.Error()))
 				return
 			}
 
@@ -759,7 +762,7 @@ func NewClusterCmd() *cobra.Command {
 			// Get filtered clusters
 			clusters, err := ListClusters(filter)
 			if err != nil {
-				log.Error(err.Error())
+				log.Error(requestid.FormatError(err.Error()))
 				return
 			}
 
@@ -805,7 +808,7 @@ func NewClusterCmd() *cobra.Command {
 			// Load credentials
 			creds, err := credentials.LoadCredentials()
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to load credentials: %v", err)))
 				return
 			}
 
@@ -818,7 +821,7 @@ func NewClusterCmd() *cobra.Command {
 
 			clusterID, err := clusterutil.ValidateAndExtractClusterID(clusterIDRaw)
 			if err != nil {
-				log.Error(err.Error())
+				log.Error(requestid.FormatError(err.Error()))
 				return
 			}
 
@@ -849,6 +852,7 @@ func NewClusterCmd() *cobra.Command {
 			}
 			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
 			req.Header.Set("Content-Type", "application/json")
+			requestid.AddToRequest(req)
 
 			client := &http.Client{}
 			resp, err := client.Do(req)

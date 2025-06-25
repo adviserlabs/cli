@@ -9,6 +9,7 @@ import (
 
 	"github.com/adviserlabs/cli/golang/cmd"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/requestid"
 )
 
 func main() {
@@ -32,6 +33,10 @@ func main() {
 	}
 
 	log := logger.GetLogger()
+
+	// Generate request ID for this CLI invocation
+	reqID := requestid.Generate()
+	log.Debug(fmt.Sprintf("Request ID: %s", reqID))
 
 	// Set up the root command
 	rootCmd := &cobra.Command{

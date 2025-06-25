@@ -22,6 +22,7 @@ import (
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/regionutil"
+	"github.com/adviserlabs/cli/golang/utils/requestid"
 	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 	"github.com/adviserlabs/cli/golang/utils/storageutil"
 	"github.com/adviserlabs/cli/golang/utils/validation"
@@ -403,6 +404,7 @@ func NewRunCmd() *cobra.Command {
 
 			runReq.Header.Set("Content-Type", writer.FormDataContentType())
 			runReq.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+			requestid.AddToRequest(runReq)
 
 			client := &http.Client{}
 			runResp, err := client.Do(runReq)

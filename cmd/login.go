@@ -17,6 +17,7 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/envutil"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/requestid"
 	"github.com/adviserlabs/cli/golang/utils/validation"
 )
 
@@ -70,6 +71,7 @@ func checkClientVersion(backendURL, accessToken string, log logger.Logger) {
 	}
 
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
+	requestid.AddToRequest(req)
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -106,7 +108,7 @@ func checkClientVersion(backendURL, accessToken string, log logger.Logger) {
 
 	// Check result
 	if versionResp.Status == "outOfDate" {
-		log.Warning("Your CLI client is out of date. Please run 'adviser cli update' to get the latest version.")
+		log.Warning(requestid.FormatWarning("Your CLI client is out of date. Please run 'adviser cli update' to get the latest version."))
 	}
 }
 
@@ -165,7 +167,7 @@ func NewLoginCmd() *cobra.Command {
 			// Validate and normalize the email
 			emailInfo, err := validation.ValidateEmail(email)
 			if err != nil {
-				log.Error(fmt.Sprintf("Email validation failed: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Email validation failed: %v", err)))
 				return
 			}
 
@@ -175,7 +177,7 @@ func NewLoginCmd() *cobra.Command {
 			fmt.Print("Enter your password: ")
 			passwordBytes, err := term.ReadPassword(int(os.Stdin.Fd()))
 			if err != nil {
-				log.Error(fmt.Sprintf("Error reading password: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error reading password: %v", err)))
 				return
 			}
 			fmt.Println() // Add newline after password input
@@ -185,18 +187,23 @@ func NewLoginCmd() *cobra.Command {
 			// Prepare request body
 			jsonData, err := json.Marshal(userLoginInfo)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error marshalling login data: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error marshalling login data: %v", err)))
 				return
 			}
 
 			// Send login request
-			resp, err := http.Post(
-				fmt.Sprintf("%s/api/v1/login/", backendURL),
-				"application/json",
-				bytes.NewBuffer(jsonData),
-			)
+			req, err := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/login/", backendURL), bytes.NewBuffer(jsonData))
 			if err != nil {
-				log.Error("Failed to Login due to error on login API call!")
+				log.Error(requestid.FormatError(fmt.Sprintf("Error creating login request: %v", err)))
+				return
+			}
+			req.Header.Set("Content-Type", "application/json")
+			requestid.AddToRequest(req)
+			
+			client := &http.Client{}
+			resp, err := client.Do(req)
+			if err != nil {
+				log.Error(requestid.FormatError("Failed to Login due to error on login API call!"))
 				log.Debug(fmt.Sprintf("Failure was due to %v", err))
 				return
 			}
@@ -208,14 +215,14 @@ func NewLoginCmd() *cobra.Command {
 				var loginResp LoginResponse
 				body, err := io.ReadAll(resp.Body)
 				if err != nil {
-					log.Error(fmt.Sprintf("Error reading response: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Error reading response: %v", err)))
 					return
 				}
 
 				log.Debug(fmt.Sprintf("Login API response body: %s", string(body)))
 
 				if err := json.Unmarshal(body, &loginResp); err != nil {
-					log.Error(fmt.Sprintf("Error parsing response: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Error parsing response: %v", err)))
 					return
 				}
 
@@ -223,14 +230,14 @@ func NewLoginCmd() *cobra.Command {
 
 				// Check if the response contains an error
 				if loginResp.Error != "" {
-					log.Error("Failed to login. Invalid Credentials supplied. Check email and password, contact your admin, or support.")
+					log.Error(requestid.FormatError("Failed to login. Invalid Credentials supplied. Check email and password, contact your admin, or support."))
 					log.Debug(fmt.Sprintf("Login API returned error: %s", loginResp.Error))
 					return
 				}
 
 				// Check if we received valid tokens
 				if loginResp.AccessToken == "" || loginResp.RefreshToken == "" {
-					log.Error("Failed to login. Invalid Credentials supplied. Check email and password, contact your admin, or support.")
+					log.Error(requestid.FormatError("Failed to login. Invalid Credentials supplied. Check email and password, contact your admin, or support."))
 					log.Debug("Login API returned empty tokens, indicating invalid credentials")
 					return
 				}
@@ -246,19 +253,19 @@ func NewLoginCmd() *cobra.Command {
 
 				// Save new tokens
 				if err := credentials.SaveCredentials(loginResp.AccessToken, "accessToken"); err != nil {
-					log.Error(fmt.Sprintf("Error saving access token: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Error saving access token: %v", err)))
 					return
 				}
 
 				if err := credentials.SaveCredentials(loginResp.RefreshToken, "refreshToken"); err != nil {
-					log.Error(fmt.Sprintf("Error saving refresh token: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Error saving refresh token: %v", err)))
 					return
 				}
 
 				// Validate credentials
 				valid, errMsg := credentials.ValidateCredentials()
 				if !valid {
-					log.Error("Login succeeded, but credential validation failed. Contact your admin or support for help.")
+					log.Error(requestid.FormatError("Login succeeded, but credential validation failed. Contact your admin or support for help."))
 					log.Debug(fmt.Sprintf("Validation error: %s", errMsg))
 					return
 				}
@@ -269,16 +276,19 @@ func NewLoginCmd() *cobra.Command {
 					revokeData := map[string]string{"refreshToken": existingRefreshToken}
 					revokeJSON, _ := json.Marshal(revokeData)
 
-					response, err := http.Post(
-						fmt.Sprintf("%s/api/v1/revoke-refresh-token/", backendURL),
-						"application/json",
-						bytes.NewBuffer(revokeJSON),
-					)
-
+					revokeReq, err := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/revoke-refresh-token/", backendURL), bytes.NewBuffer(revokeJSON))
 					if err != nil {
-						log.Debug("Error revoking old refresh token (non-critical)")
-					} else if response != nil {
-						log.Debug("Revocation of old token was successful.")
+						log.Debug("Error creating revoke request (non-critical)")
+					} else {
+						revokeReq.Header.Set("Content-Type", "application/json")
+						requestid.AddToRequest(revokeReq)
+						response, err := client.Do(revokeReq)
+
+						if err != nil {
+							log.Debug("Error revoking old refresh token (non-critical)")
+						} else if response != nil {
+							log.Debug("Revocation of old token was successful.")
+						}
 					}
 				}
 
@@ -287,15 +297,16 @@ func NewLoginCmd() *cobra.Command {
 				client := &http.Client{}
 				req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/users/clusters/", backendURL), nil)
 				if err != nil {
-					log.Error(fmt.Sprintf("Error creating request: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Error creating request: %v", err)))
 					return
 				}
 
 				req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", loginResp.AccessToken))
+				requestid.AddToRequest(req)
 
 				_, err = client.Do(req)
 				if err != nil {
-					log.Error(fmt.Sprintf("Error updating DB with AWS account info: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Error updating DB with AWS account info: %v", err)))
 					return
 				}
 
@@ -306,6 +317,7 @@ func NewLoginCmd() *cobra.Command {
 				profileReq, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/user/profile/", backendURL), nil)
 				if err == nil {
 					profileReq.Header.Set("Authorization", fmt.Sprintf("Bearer %s", loginResp.AccessToken))
+					requestid.AddToRequest(profileReq)
 					profileResp, err := client.Do(profileReq)
 					if err == nil && profileResp != nil {
 						defer profileResp.Body.Close()
@@ -327,15 +339,15 @@ func NewLoginCmd() *cobra.Command {
 				log.Info("Successfully logged in.")
 			} else if resp.StatusCode == http.StatusNotFound {
 				log.Debug(fmt.Sprintf("Tried login with %v", userLoginInfo))
-				log.Error("Invalid email or password. Check email and password. Probably you need to sign up first.")
+				log.Error(requestid.FormatError("Invalid email or password. Check email and password. Probably you need to sign up first."))
 			} else if resp.StatusCode == http.StatusUnauthorized {
-				log.Error("Invalid email or password. Potentially a typo. Contact your admin or support if you're certain it's correct.")
+				log.Error(requestid.FormatError("Invalid email or password. Potentially a typo. Contact your admin or support if you're certain it's correct."))
 			} else if resp.StatusCode == http.StatusForbidden {
-				log.Error("Disallowed email or password. Contact your admin or support if you're certain they're correct.")
+				log.Error(requestid.FormatError("Disallowed email or password. Contact your admin or support if you're certain they're correct."))
 			} else if resp.StatusCode == http.StatusInternalServerError {
-				log.Error("System overload. Please try again shortly or contact support.")
+				log.Error(requestid.FormatError("System overload. Please try again shortly or contact support."))
 			} else {
-				log.Error(fmt.Sprintf("Failed to login. Cause=%d. Please try again shortly or contact support.", resp.StatusCode))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to login. Cause=%d. Please try again shortly or contact support.", resp.StatusCode)))
 			}
 		},
 	}

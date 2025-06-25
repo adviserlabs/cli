@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/requestid"
 )
 
 // ValidateSetupCommand checks for common issues in setup commands and logs warnings
@@ -21,12 +22,12 @@ func ValidateSetupCommand(setup string) {
 		if containsPackageManagerCommand(setupLower, "apt") {
 			// Check for -y or --yes flags
 			if !strings.Contains(setupLower, "-y") && !strings.Contains(setupLower, "--yes") {
-				log.Warning("You have specified an apt command without -y, the setup will probably fail.")
+				log.Warning(requestid.FormatWarning("You have specified an apt command without -y, the setup will probably fail."))
 			}
 
 			// Check for sudo
 			if !strings.Contains(setupLower, "sudo") {
-				log.Warning("You have specified an apt command without sudo, which will probably fail.")
+				log.Warning(requestid.FormatWarning("You have specified an apt command without sudo, which will probably fail."))
 			}
 		}
 	}
@@ -36,12 +37,12 @@ func ValidateSetupCommand(setup string) {
 		if containsPackageManagerCommand(setupLower, "dnf") {
 			// Check for -y flag
 			if !strings.Contains(setupLower, "-y") {
-				log.Warning("You have specified a dnf command without -y, the setup will probably fail.")
+				log.Warning(requestid.FormatWarning("You have specified a dnf command without -y, the setup will probably fail."))
 			}
 
 			// Check for sudo
 			if !strings.Contains(setupLower, "sudo") {
-				log.Warning("You have specified a dnf command without sudo, which will probably fail.")
+				log.Warning(requestid.FormatWarning("You have specified a dnf command without sudo, which will probably fail."))
 			}
 		}
 	}
@@ -51,7 +52,7 @@ func ValidateSetupCommand(setup string) {
 		if containsPackageManagerCommand(setupLower, "apk") {
 			// apk doesn't have a -y flag, but check for sudo
 			if !strings.Contains(setupLower, "sudo") {
-				log.Warning("You have specified an apk command without sudo, which will probably fail.")
+				log.Warning(requestid.FormatWarning("You have specified an apk command without sudo, which will probably fail."))
 			}
 		}
 	}

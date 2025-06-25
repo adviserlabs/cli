@@ -12,6 +12,7 @@ import (
 
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/requestid"
 )
 
 func NewLogoutCmd() *cobra.Command {
@@ -52,18 +53,23 @@ func NewLogoutCmd() *cobra.Command {
 			revokeData := map[string]string{"refreshToken": refreshToken}
 			revokeJSON, err := json.Marshal(revokeData)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error preparing logout request: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error preparing logout request: %v", err)))
 				return
 			}
 
-			response, err := http.Post(
-				fmt.Sprintf("%s/api/v1/revoke-refresh-token/", backendURL),
-				"application/json",
-				bytes.NewBuffer(revokeJSON),
-			)
+			req, err := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/revoke-refresh-token/", backendURL), bytes.NewBuffer(revokeJSON))
+			if err != nil {
+				log.Error(requestid.FormatError(fmt.Sprintf("Error creating logout request: %v", err)))
+				return
+			}
+			req.Header.Set("Content-Type", "application/json")
+			requestid.AddToRequest(req)
+			
+			client := &http.Client{}
+			response, err := client.Do(req)
 
 			if err != nil {
-				log.Error(fmt.Sprintf("Error revoking token: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error revoking token: %v", err)))
 				return
 			}
 
@@ -80,7 +86,7 @@ func NewLogoutCmd() *cobra.Command {
 			// (user may want to clear local state even if server call fails)
 			err = credentials.ClearCredentials()
 			if err != nil {
-				log.Error(fmt.Sprintf("Error clearing local credentials: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error clearing local credentials: %v", err)))
 				return
 			}
 

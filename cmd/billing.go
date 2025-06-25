@@ -18,6 +18,7 @@ import (
 
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/requestid"
 )
 
 type PaymentMethod struct {
@@ -82,7 +83,7 @@ func NewBillingCmd() *cobra.Command {
 			// Check existing payment methods
 			paymentMethods, err := getPaymentMethods()
 			if err != nil {
-				log.Error(err.Error())
+				log.Error(requestid.FormatError(err.Error()))
 				return
 			}
 
@@ -116,20 +117,20 @@ func NewBillingCmd() *cobra.Command {
 			// Collect payment information
 			paymentInfo := collectPaymentInfo()
 			if paymentInfo == nil {
-				log.Error("Failed to collect payment information")
+				log.Error(requestid.FormatError("Failed to collect payment information"))
 				return
 			}
 
 			// Send payment information to backend
 			reqBody, err := json.Marshal(paymentInfo)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error marshaling payment info: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error marshaling payment info: %v", err)))
 				return
 			}
 
 			resp, err := fetchAPIWithAuth("POST", "/api/v1/payment/org/", reqBody)
 			if err != nil {
-				log.Error(err.Error())
+				log.Error(requestid.FormatError(err.Error()))
 				return
 			}
 			defer resp.Body.Close()
@@ -139,19 +140,19 @@ func NewBillingCmd() *cobra.Command {
 				body, readErr := io.ReadAll(resp.Body)
 				if readErr != nil {
 					log.Debug(fmt.Sprintf("Failed to read error response body: %v", readErr))
-					log.Error("Failed to create payment method: Unable to read server response")
+					log.Error(requestid.FormatError("Failed to create payment method: Unable to read server response"))
 				} else {
 					log.Debug(fmt.Sprintf("Payment method creation failed - Status: %d, Response: %s", resp.StatusCode, string(body)))
 					// Translate the error to a human-readable message
 					humanError := translatePaymentError(resp.StatusCode, string(body))
-					log.Error(humanError)
+					log.Error(requestid.FormatError(humanError))
 				}
 				return
 			}
 
 			var response PaymentMethodResponse
 			if err := json.NewDecoder(resp.Body).Decode(&response); err != nil {
-				log.Error(fmt.Sprintf("Error decoding response: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error decoding response: %v", err)))
 				return
 			}
 
@@ -171,7 +172,7 @@ func NewBillingCmd() *cobra.Command {
 			// Check existing payment methods
 			paymentMethods, err := getPaymentMethods()
 			if err != nil {
-				log.Error(err.Error())
+				log.Error(requestid.FormatError(err.Error()))
 				return
 			}
 
@@ -342,6 +343,7 @@ func fetchAPIWithAuth(method, endpoint string, body []byte) (*http.Response, err
 	if len(body) > 0 {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	requestid.AddToRequest(req)
 
 	client := &http.Client{}
 	resp, err := client.Do(req)

@@ -24,6 +24,7 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/cloudutil"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/requestid"
 	"github.com/adviserlabs/cli/golang/utils/timeutil"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
@@ -234,11 +235,11 @@ func NewJobCmd() *cobra.Command {
 			// Load credentials
 			creds, err := credentials.LoadCredentials()
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to load credentials: %v", err)))
 				return
 			}
 			if creds == nil || creds["accessToken"] == "" {
-				log.Error("Please log in to list jobs")
+				log.Error(requestid.FormatError("Please log in to list jobs"))
 				return
 			}
 
@@ -278,6 +279,7 @@ func NewJobCmd() *cobra.Command {
 
 			// Add authorization header
 			req.Header.Add("Authorization", "Bearer "+creds["accessToken"])
+			requestid.AddToRequest(req)
 
 			// Send request
 			client := &http.Client{}
@@ -454,7 +456,7 @@ func NewJobCmd() *cobra.Command {
 			// Load credentials
 			creds, err := credentials.LoadCredentials()
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to load credentials: %v", err)))
 				return
 			}
 			if creds == nil || creds["accessToken"] == "" {
@@ -470,6 +472,7 @@ func NewJobCmd() *cobra.Command {
 			}
 
 			req.Header.Add("Authorization", "Bearer "+creds["accessToken"])
+			requestid.AddToRequest(req)
 
 			client := &http.Client{}
 			resp, err := client.Do(req)
@@ -738,6 +741,7 @@ func NewJobCmd() *cobra.Command {
 				}
 
 				azureReq.Header.Add("Authorization", "Bearer "+creds["accessToken"])
+				requestid.AddToRequest(azureReq)
 
 				azureResp, err := client.Do(azureReq)
 				if err != nil {
