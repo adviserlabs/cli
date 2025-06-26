@@ -332,11 +332,11 @@ func NewRunCmd() *cobra.Command {
 				// Using existing cluster
 				log.Info(fmt.Sprintf("Using existing cluster %s", clusterID))
 				acpRequestFields = map[string]string{
-					"cluster_id":   clusterID,
-					"work_dir":     workDir,
-					"setup":        setup,
-					"run":          runCommand,
-					"mount":        mountDir,
+					"cluster_id": clusterID,
+					"work_dir":   workDir,
+					"setup":      setup,
+					"run":        runCommand,
+					"mount":      mountDir,
 				}
 
 				// Add storage parameters if provided
