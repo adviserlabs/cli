@@ -90,7 +90,7 @@ func CollectInputFields(fields []Field) map[string]string {
 		// Set placeholder and prompt behavior based on whether there's a default
 		if field.Default != "" {
 			// Show simplified prompt with default as placeholder text
-			fmt.Printf("Enter email (press ENTER for default)\n")
+			fmt.Printf("%s (press ENTER for default)\n", field.Prompt)
 			ti.Placeholder = field.Default
 			ti.Prompt = "> "
 		} else {
@@ -131,21 +131,16 @@ func CollectInputFields(fields []Field) map[string]string {
 		// Extract the final value and show the completed result
 		if final, ok := finalModel.(inputModel); ok && final.done {
 			result[field.Key] = final.value
-			// Show the completed input in a clean format
-			if field.Default != "" {
-				// For fields with defaults, just show "Email: value"
-				fmt.Printf("Email: %s\n", final.value)
-			} else {
-				// Remove "Enter the" from the prompt for display
-				displayPrompt := strings.TrimPrefix(field.Prompt, "Enter the ")
-				displayPrompt = strings.TrimPrefix(displayPrompt, "Enter your ")
-				displayPrompt = strings.TrimPrefix(displayPrompt, "Enter ")
-				// Ensure first letter is capitalized
-				if len(displayPrompt) > 0 {
-					displayPrompt = strings.ToUpper(string(displayPrompt[0])) + displayPrompt[1:]
-				}
-				fmt.Printf("%s: %s\n", displayPrompt, final.value)
+			// Overwrite the initial prompt line with the clean result
+			displayPrompt := strings.TrimPrefix(field.Prompt, "Enter the ")
+			displayPrompt = strings.TrimPrefix(displayPrompt, "Enter your ")
+			displayPrompt = strings.TrimPrefix(displayPrompt, "Enter ")
+			// Ensure first letter is capitalized
+			if len(displayPrompt) > 0 {
+				displayPrompt = strings.ToUpper(string(displayPrompt[0])) + displayPrompt[1:]
 			}
+			// Move cursor up one line, clear it, and write the clean result
+			fmt.Printf("\033[1A\033[K%s: %s\n", displayPrompt, final.value)
 		}
 	}
 
