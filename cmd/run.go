@@ -15,7 +15,6 @@ import (
 
 	"github.com/adviserlabs/cli/golang/utils/cloudtypes"
 	"github.com/adviserlabs/cli/golang/utils/cloudutil"
-	"github.com/adviserlabs/cli/golang/utils/clusterutil"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/dirutil"
 	"github.com/adviserlabs/cli/golang/utils/htmlutil"
@@ -54,8 +53,6 @@ func NewRunCmd() *cobra.Command {
 			cloud := cloudutil.NormalizeCloudProvider(cloudRaw)
 			region, _ := cmd.Flags().GetString("region")
 			instanceType, _ := cmd.Flags().GetString("instance-type")
-			forceCreate, _ := cmd.Flags().GetBool("force-create")
-			clean, _ := cmd.Flags().GetBool("clean")
 			cluster, _ := cmd.Flags().GetString("id")
 			storageType, _ := cmd.Flags().GetString("storage-type")
 			storageSizeStr, _ := cmd.Flags().GetString("storage-size")
@@ -79,7 +76,6 @@ func NewRunCmd() *cobra.Command {
 			var selectedCluster map[string]interface{}
 			var clusterID string
 			var needToCreateCluster bool
-			var autoCreatedCluster bool // Track if we automatically created a cluster
 
 			// First, handle the case where a specific cluster ID is provided
 			if cluster != "" {
@@ -130,15 +126,8 @@ func NewRunCmd() *cobra.Command {
 				// Check if the cluster is READY
 				status := strings.ToLower(fmt.Sprintf("%v", selectedCluster["status"]))
 				if status != "ready" {
-					if !forceCreate {
-						log.Error(fmt.Sprintf("Cluster %s is not in READY state (current state: %s). Use --force-create to create a new cluster.", clusterID, status))
-						return
-					} else {
-						log.Info(fmt.Sprintf("Cluster %s is not in READY state. Will create a new cluster as --force-create was specified.", clusterID))
-						selectedCluster = nil
-						clusterID = ""
-						needToCreateCluster = true
-					}
+					log.Error(fmt.Sprintf("Cluster %s is not in READY state (current state: %s). Re-run without clusterid to create a new cluster.", clusterID, status))
+					return
 				} else {
 					log.Info(fmt.Sprintf("Using existing cluster %s in READY state", clusterID))
 				}
@@ -162,17 +151,18 @@ func NewRunCmd() *cobra.Command {
 
 				// Pick the first matching cluster if any
 				if len(clusters) > 0 {
+					// TODO: pick a cluster at random, or least-recently-used, or something better than [0]
 					selectedCluster = clusters[0]
 					clusterID = fmt.Sprintf("%v", selectedCluster["id"])
 					log.Info(fmt.Sprintf("Found matching READY cluster with ID %s", clusterID))
 				} else {
 					log.Debug("No matching READY clusters found, will create a new cluster")
 					needToCreateCluster = true
-					autoCreatedCluster = true // This cluster will be auto-created since no cluster ID was specified
 				}
 			}
 
 			// If we found a cluster, try to use its attributes if we don't have them already
+			// TODO: Make sure the cluster has matching instance types/region/counts/etc before deciding to use it, if it doens't match, pick a different READY cluster
 			if selectedCluster != nil {
 				// Get the instance type from the selected cluster if not specified
 				if instanceType == "" {
@@ -201,7 +191,7 @@ func NewRunCmd() *cobra.Command {
 
 			// Set cloud and instance type defaults if still not specified
 			if cloud == "" {
-				// TODO: ask AIML to suggest a region, fallback on this dumb default if timeout in 2s
+				// TODO: ask AIML to suggest a cloud, fallback on this dumb default if timeout in 2s
 				cloud = "aws"
 				log.Info("Cloud not specified, defaulting to 'AWS'")
 			}
@@ -209,6 +199,7 @@ func NewRunCmd() *cobra.Command {
 
 			// Set region default if not specified
 			if region == "" {
+				// TODO: have regionutil use AIML to suggest a region, fallback on this dumb default if timeout in 2s
 				region = regionutil.GetDefaultRegion(cloud)
 				log.Info(fmt.Sprintf("Region not specified, defaulting to '%s'", region))
 			}
@@ -316,12 +307,9 @@ func NewRunCmd() *cobra.Command {
 
 			var acpRequestFields map[string]string
 
-			if needToCreateCluster || (forceCreate && selectedCluster == nil) {
+			if needToCreateCluster {
 				// Creating a new cluster
 				log.Info("Creating a new cluster with the specified parameters")
-
-				// If cluster was auto-created (no cluster ID specified), always clean up
-				shouldAutoCleanup := clean || autoCreatedCluster
 
 				acpRequestFields = map[string]string{
 					"cloud":         cloud,
@@ -331,8 +319,6 @@ func NewRunCmd() *cobra.Command {
 					"setup":         setup,
 					"run":           runCommand,
 					"mount":         mountDir,
-					"clean":         fmt.Sprintf("%v", shouldAutoCleanup),
-					"force_create":  "true",
 				}
 
 				// Add storage parameters if provided
@@ -351,8 +337,6 @@ func NewRunCmd() *cobra.Command {
 					"setup":        setup,
 					"run":          runCommand,
 					"mount":        mountDir,
-					"clean":        fmt.Sprintf("%v", clean),
-					"force_create": "false",
 				}
 
 				// Add storage parameters if provided
@@ -429,37 +413,10 @@ func NewRunCmd() *cobra.Command {
 			log.Info("Streaming job output:")
 			jobResult := richstreamer.StreamRealtime(runResp.Body)
 
-			// Determine job success based on backend reported status
-			jobSuccessful := jobResult.Success
-
-			if jobResult.Error != nil {
-				log.Error("Job execution failed! Contact Adviser Support.")
-				log.Error(fmt.Sprintf("Failure Detail: %v\n", jobResult.Error))
-				jobSuccessful = false
-			}
-
-			// Handle cleanup messaging based on whether cluster was auto-created or explicitly managed
-			if autoCreatedCluster {
-				if jobSuccessful {
-					log.Info("Automatically created cluster has been cleaned up by the backend since job completed successfully")
-				} else {
-					log.Info("Job failed - automatically created cluster cleanup was handled by the backend")
-				}
-			} else if clean {
-				// Manual cleanup for existing clusters when --clean flag was passed
-				if !jobSuccessful {
-					log.Info("Job failed - cluster will not be deleted despite --clean flag. You can manually delete it with 'adviser cluster delete'")
-				} else if clusterID != "" {
-					log.Info(fmt.Sprintf("Cleaning up cluster %s as --clean flag was passed and job completed successfully", clusterID))
-					if err := clusterutil.DeleteCluster(clusterID); err != nil {
-						log.Error(requestid.FormatError(fmt.Sprintf("Failed to delete cluster %s: %v", clusterID, err)))
-						log.Info("You may need to manually delete the cluster with 'adviser cluster delete'")
-					}
-				} else {
-					log.Info("No cluster to clean up (cluster was created and managed by the backend)")
-				}
+			if jobResult.Success {
+				log.Debug("Job probably succeeded as inferred from job output. For now we do not act on this information.")
 			} else {
-				log.Info("Cluster has been left running, since no --clean flag was passed. You can manually delete it with 'adviser cluster delete'")
+				log.Debug("Job probably failed as inferred from job output. For now we do not act on this information.")
 			}
 		},
 	}
@@ -471,9 +428,7 @@ func NewRunCmd() *cobra.Command {
 	runCmd.Flags().String("cloud", "", "Cloud provider (AWS, GCP, Azure)")
 	runCmd.Flags().String("region", "", "Region to use for cloud provider")
 	runCmd.Flags().String("instance-type", "", "Instance type to use if creating a cluster")
-	runCmd.Flags().String("id", "", "Cluster ID of already-running cluster; without this a cluster will be chosen, or created if force-create was passed")
-	runCmd.Flags().BoolP("clean", "c", false, "Clean up (shut down) the cluster when job finishes (default: cluster left running unless new cluster was created)")
-	runCmd.Flags().BoolP("force-create", "f", false, "If existing clusters are all already in-use, create a new cluster")
+	runCmd.Flags().String("id", "", "Cluster ID of already-running cluster; without this a cluster will be chosen, or created")
 	runCmd.Flags().String("storage-type", "", "Type of storage to provision")
 	runCmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
 
