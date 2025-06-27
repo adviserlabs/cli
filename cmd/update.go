@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/requestid"
 )
 
 const (
@@ -52,14 +53,14 @@ func NewCliUpdateCmd() *cobra.Command {
 			// Download the new binary
 			resp, err := http.Get(downloadURL)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to download new version: %s", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to download new version: %s", err)))
 				fmt.Printf("Error: Failed to download new version: %s\n", err)
 				return
 			}
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK {
-				log.Error(fmt.Sprintf("Failed to download new version. Status code: %d", resp.StatusCode))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to download new version. Status code: %d", resp.StatusCode)))
 				fmt.Printf("Error: Failed to download new version. Server returned status code: %d\n", resp.StatusCode)
 				return
 			}
@@ -67,7 +68,7 @@ func NewCliUpdateCmd() *cobra.Command {
 			// Create a temporary file for the download
 			tmpFile, err := os.CreateTemp("", "adviser-new-*")
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to create temporary file: %s", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create temporary file: %s", err)))
 				fmt.Printf("Error: Failed to create temporary file: %s\n", err)
 				return
 			}
@@ -76,7 +77,7 @@ func NewCliUpdateCmd() *cobra.Command {
 			// Make the new file executable
 			err = os.Chmod(tmpFile.Name(), 0755)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to make temporary file executable: %s", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to make temporary file executable: %s", err)))
 				fmt.Printf("Error: Failed to make temporary file executable: %s\n", err)
 				return
 			}
@@ -84,7 +85,7 @@ func NewCliUpdateCmd() *cobra.Command {
 			// Copy the downloaded content to the temporary file
 			_, err = io.Copy(tmpFile, resp.Body)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to write downloaded content: %s", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to write downloaded content: %s", err)))
 				fmt.Printf("Error: Failed to write downloaded content: %s\n", err)
 				return
 			}
@@ -95,7 +96,7 @@ func NewCliUpdateCmd() *cobra.Command {
 			// Get the current executable path
 			execPath, err := os.Executable()
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to determine current executable path: %s", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to determine current executable path: %s", err)))
 				fmt.Printf("Error: Failed to determine current executable path: %s\n", err)
 				return
 			}
@@ -103,7 +104,7 @@ func NewCliUpdateCmd() *cobra.Command {
 			// Get the absolute path to the executable
 			execPath, err = filepath.Abs(execPath)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to get absolute path: %s", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to get absolute path: %s", err)))
 				fmt.Printf("Error: Failed to get absolute path: %s\n", err)
 				return
 			}
@@ -115,7 +116,7 @@ func NewCliUpdateCmd() *cobra.Command {
 			backupPath := execPath + ".bak"
 			err = os.Rename(execPath, backupPath)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to create backup: %s", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create backup: %s", err)))
 				fmt.Printf("Error: Failed to create backup: %s\n", err)
 				return
 			}
@@ -127,13 +128,13 @@ func NewCliUpdateCmd() *cobra.Command {
 			err = os.Rename(tmpFile.Name(), execPath)
 			if err != nil {
 				// If we can't move the new version, try to restore the backup
-				log.Error(fmt.Sprintf("Failed to install new version: %s", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to install new version: %s", err)))
 				fmt.Printf("Error: Failed to install new version: %s\n", err)
 
 				// Try to restore the backup
 				restoreErr := os.Rename(backupPath, execPath)
 				if restoreErr != nil {
-					log.Error(fmt.Sprintf("Failed to restore backup: %s", restoreErr))
+					log.Error(requestid.FormatError(fmt.Sprintf("Failed to restore backup: %s", restoreErr)))
 					fmt.Printf("Error: Failed to restore backup: %s\n", restoreErr)
 					fmt.Printf("Please manually restore from backup at: %s\n", backupPath)
 				} else {

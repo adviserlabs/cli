@@ -19,7 +19,6 @@ type Field struct {
 	PreMessage  string // Optional message to display before the input field
 }
 
-
 // inputModel represents the model for a single text input field
 type inputModel struct {
 	textInput textinput.Model
@@ -42,7 +41,7 @@ func (m inputModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case tea.KeyEnter:
 			// Get the input value
 			input := strings.TrimSpace(m.textInput.Value())
-			
+
 			// Use default if input is empty and default is set
 			if input == "" && m.field.Default != "" {
 				input = m.field.Default
@@ -87,14 +86,18 @@ func CollectInputFields(fields []Field) map[string]string {
 
 		// Create text input model
 		ti := textinput.New()
-		
-		// Set placeholder to show the prompt, or default value if provided
+
+		// Set placeholder and prompt behavior based on whether there's a default
 		if field.Default != "" {
-			ti.Placeholder = fmt.Sprintf("%s (default: %s)", field.Prompt, field.Default)
+			// Show simplified prompt with default as placeholder text
+			fmt.Printf("%s (press ENTER for default)\n", field.Prompt)
+			ti.Placeholder = field.Default
+			ti.Prompt = "> "
 		} else {
 			ti.Placeholder = field.Prompt
+			ti.Prompt = "> "
 		}
-		
+
 		ti.Focus()
 		ti.CharLimit = 256
 		ti.Width = 80
@@ -128,8 +131,7 @@ func CollectInputFields(fields []Field) map[string]string {
 		// Extract the final value and show the completed result
 		if final, ok := finalModel.(inputModel); ok && final.done {
 			result[field.Key] = final.value
-			// Show the completed input in a clean format
-			// Remove "Enter the" from the prompt for display
+			// Overwrite the initial prompt line with the clean result
 			displayPrompt := strings.TrimPrefix(field.Prompt, "Enter the ")
 			displayPrompt = strings.TrimPrefix(displayPrompt, "Enter your ")
 			displayPrompt = strings.TrimPrefix(displayPrompt, "Enter ")
@@ -137,7 +139,8 @@ func CollectInputFields(fields []Field) map[string]string {
 			if len(displayPrompt) > 0 {
 				displayPrompt = strings.ToUpper(string(displayPrompt[0])) + displayPrompt[1:]
 			}
-			fmt.Printf("%s: %s\n", displayPrompt, final.value)
+			// Move cursor up one line, clear it, and write the clean result
+			fmt.Printf("\033[1A\033[K%s: %s\n", displayPrompt, final.value)
 		}
 	}
 

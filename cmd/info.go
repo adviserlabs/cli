@@ -125,6 +125,10 @@ func NewCliInfoCmd() *cobra.Command {
 			table := tablewriter.NewWriter(os.Stdout)
 			table.SetHeader([]string{"Info Type", "Info Value"})
 			table.SetBorder(false)
+			table.SetCenterSeparator("---")
+			table.SetColumnSeparator(" | ")
+			table.SetHeaderLine(true)
+			table.SetRowLine(false)
 			table.SetAutoWrapText(false)
 			table.SetColWidth(80)
 

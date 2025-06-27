@@ -16,6 +16,7 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/envutil"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/requestid"
 	"github.com/adviserlabs/cli/golang/utils/validation"
 )
 
@@ -40,7 +41,7 @@ func NewSignupCmd() *cobra.Command {
 
 			// 1. Personal Information
 			fmt.Println("1. Personal Information")
-			
+
 			// Collect name and email using improved input system
 			personalFields := []utils.Field{
 				{
@@ -64,7 +65,7 @@ func NewSignupCmd() *cobra.Command {
 			// Validate and normalize the email
 			emailInfo, err := validation.ValidateEmail(personalInfo["email"])
 			if err != nil {
-				log.Error(fmt.Sprintf("Email validation failed: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Email validation failed: %v", err)))
 				return
 			}
 			userSignupInfo["email"] = emailInfo.Normalized
@@ -77,32 +78,44 @@ func NewSignupCmd() *cobra.Command {
 				fmt.Print("New Password: ")
 				passwordBytes, err := term.ReadPassword(int(os.Stdin.Fd()))
 				if err != nil {
-					log.Error(fmt.Sprintf("Error reading password: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Error reading password: %v", err)))
 					return
 				}
 				fmt.Println() // Add newline after password input
 
 				password := string(passwordBytes)
-				if !validation.ValidatePassword(password) {
+				isValid, errorMessages := validation.ValidatePasswordWithErrors(password)
+				if !isValid {
+					// Move cursor up and overwrite with weakness indicator
+					fmt.Printf("\033[1A\033[KNew Password: Weak/Insecure\n")
+					// Now print validation errors
+					for _, message := range errorMessages {
+						fmt.Println(message)
+					}
 					continue
 				}
 
+				// Move cursor up and overwrite with strength indicator
+				fmt.Printf("\033[1A\033[KNew Password: Strong/Secure\n")
 				userSignupInfo["password"] = password
 
 				fmt.Print("Type the password again: ")
 				confirmPasswordBytes, err := term.ReadPassword(int(os.Stdin.Fd()))
 				if err != nil {
-					log.Error(fmt.Sprintf("Error reading confirmation password: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Error reading confirmation password: %v", err)))
 					return
 				}
 				fmt.Println() // Add newline after password input
 
 				confirmPassword := string(confirmPasswordBytes)
 				if userSignupInfo["password"] != confirmPassword {
-					fmt.Println("Passwords do not match")
+					// Move cursor up and overwrite with mismatch indicator
+					fmt.Printf("\033[1A\033[KType the password again: Passwords do not match\n")
 					continue
 				}
 
+				// Move cursor up and overwrite with matching confirmation
+				fmt.Printf("\033[1A\033[KType the password again: Matching Passwords Entered\n")
 				userSignupInfo["passwordConfirmation"] = confirmPassword
 				break
 			}
@@ -136,18 +149,23 @@ func NewSignupCmd() *cobra.Command {
 			// Prepare request body
 			jsonData, err := json.Marshal(userSignupInfo)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error marshalling signup data: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error marshalling signup data: %v", err)))
 				return
 			}
 
 			// Send signup request
-			resp, err := http.Post(
-				fmt.Sprintf("%s/api/v1/signup/", backendURL),
-				"application/json",
-				bytes.NewBuffer(jsonData),
-			)
+			req, err := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/signup/", backendURL), bytes.NewBuffer(jsonData))
 			if err != nil {
-				log.Error("Failed to signup due to error on signup API call!")
+				log.Error(requestid.FormatError(fmt.Sprintf("Error creating signup request: %v", err)))
+				return
+			}
+			req.Header.Set("Content-Type", "application/json")
+			requestid.AddToRequest(req)
+
+			client := &http.Client{}
+			resp, err := client.Do(req)
+			if err != nil {
+				log.Error(requestid.FormatError("Failed to signup due to error on signup API call!"))
 				log.Debug(fmt.Sprintf("Failure was due to %v", err))
 				return
 			}
@@ -163,7 +181,7 @@ func NewSignupCmd() *cobra.Command {
 
 				log.Info("Signup Initiated. Check your email to validate it and complete the signup process.")
 			} else {
-				log.Error("Back-end Signup Initiation Failure. Please contact your Adviser technical support team. Reference your email address.")
+				log.Error(requestid.FormatError("Back-end Signup Initiation Failure. Please contact your Adviser technical support team. Reference your email address."))
 				log.Debug(fmt.Sprintf("Failure on %s/api/v1/signup/ %d %s", backendURL, resp.StatusCode, string(body)))
 			}
 		},

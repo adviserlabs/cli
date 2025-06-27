@@ -22,6 +22,7 @@ import (
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/regionutil"
+	"github.com/adviserlabs/cli/golang/utils/requestid"
 	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 	"github.com/adviserlabs/cli/golang/utils/storageutil"
 	"github.com/adviserlabs/cli/golang/utils/timeutil"
@@ -44,12 +45,12 @@ type DeleteClusterRequest struct {
 
 // ClusterFilter contains parameters for filtering the list of clusters
 type ClusterFilter struct {
-	StatusFilters    []string
-	InstanceType     string
-	InstanceCount    int
-	Region           string
-	CloudProvider    string
-	OutputFormat     string
+	StatusFilters      []string
+	InstanceType       string
+	InstanceCount      int
+	Region             string
+	CloudProvider      string
+	OutputFormat       string
 	ShowingAllStatuses bool // True when --status=all is explicitly specified
 }
 
@@ -84,6 +85,7 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 		return nil, fmt.Errorf("error creating request: %v", err)
 	}
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+	requestid.AddToRequest(req)
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -97,7 +99,7 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 			log.Info("You probably need to login again or sign up first.")
 			log.Debug(fmt.Sprintf("4xx error: status=%d, response=%s", resp.StatusCode, string(body)))
 		} else if resp.StatusCode >= 500 {
-			log.Error("An uncertain error occurred on the server, contact support@adviser.sh.")
+			log.Error(requestid.FormatError("An uncertain error occurred on the server, contact support@adviser.sh."))
 			log.Debug(fmt.Sprintf("5xx error: status=%d, response=%s", resp.StatusCode, string(body)))
 		} else {
 			fmt.Printf("Non-OK response: %s\n%s\n", resp.Status, htmlutil.FormatResponseBody(body))
@@ -127,7 +129,7 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 		}
 
 		statusString := strings.ToLower(fmt.Sprintf("%v", status))
-		
+
 		if len(filter.StatusFilters) > 0 {
 			// Explicit status filters provided - include only matching statuses
 			statusMatch := false
@@ -242,7 +244,7 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 		// Convert to JSON and print
 		jsonOutput, err := json.MarshalIndent(clusters, "", "  ")
 		if err != nil {
-			log.Error(fmt.Sprintf("Error converting to JSON: %v", err))
+			log.Error(requestid.FormatError(fmt.Sprintf("Error converting to JSON: %v", err)))
 			return
 		}
 		fmt.Println(string(jsonOutput))
@@ -281,6 +283,10 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 		table := tablewriter.NewWriter(os.Stdout)
 		table.SetHeader([]string{"ID", "CLUSTER NAME", "STATUS", "CLOUD", "INSTANCE_TYPE", "INSTANCES", "REGION", "UPTIME"})
 		table.SetBorder(false)
+		table.SetCenterSeparator("---")
+		table.SetColumnSeparator(" | ")
+		table.SetHeaderLine(true)
+		table.SetRowLine(false)
 
 		// Populate the table with filtered results
 		for _, cluster := range clusters {
@@ -340,7 +346,7 @@ func NewClusterCmd() *cobra.Command {
 			// Load credentials
 			creds, err := credentials.LoadCredentials()
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to load credentials: %v", err)))
 				return
 			}
 
@@ -415,9 +421,9 @@ func NewClusterCmd() *cobra.Command {
 
 				// Create the input field with cloud-specific instance types
 				fields = append(fields, utils.Field{
-					Key:         "instanceType",
-					Prompt:      "Instance type",
-					PreMessage:  fmt.Sprintf("Suggestions for %s:%s", cloudValue, instanceTypesList),
+					Key:        "instanceType",
+					Prompt:     "Instance type",
+					PreMessage: fmt.Sprintf("Suggestions for %s:%s", cloudValue, instanceTypesList),
 					Validator: func(input string) bool {
 						// Prevent tiny instances using centralized validation
 						return !cloudtypes.IsInstanceTypeTooSmall(cloudValue, input)
@@ -499,7 +505,7 @@ func NewClusterCmd() *cobra.Command {
 			if storageSizeStr != "" {
 				storageBytes, err := storageutil.ParseStorageSize(storageSizeStr)
 				if err != nil {
-					log.Error(fmt.Sprintf("Invalid storage size format: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Invalid storage size format: %v", err)))
 					return
 				}
 				storageSizeGiB = storageBytes / (1024 * 1024 * 1024) // Convert bytes to GiB
@@ -518,13 +524,13 @@ func NewClusterCmd() *cobra.Command {
 			// Validate region is valid for the specified cloud provider
 			if !regionutil.IsValidRegion(cloud, region) {
 				validRegions := regionutil.GetValidRegionsString(cloud)
-				log.Error(fmt.Sprintf("Invalid region '%s' for %s. Valid regions are: %s", region, cloud, validRegions))
+				log.Error(requestid.FormatError(fmt.Sprintf("Invalid region '%s' for %s. Valid regions are: %s", region, cloud, validRegions)))
 				return
 			}
 
 			// Check for tiny instances across all cloud providers
 			if cloudtypes.IsInstanceTypeTooSmall(cloud, instanceType) {
-				log.Error(fmt.Sprintf("Small instances have insufficient resources to function properly. You specified instance type of %v for %v.", instanceType, cloud))
+				log.Error(requestid.FormatError(fmt.Sprintf("Small instances have insufficient resources to function properly. You specified instance type of %v for %v.", instanceType, cloud)))
 				return
 			}
 
@@ -534,7 +540,7 @@ func NewClusterCmd() *cobra.Command {
 				// Get the home directory
 				home, err := os.UserHomeDir()
 				if err != nil {
-					log.Error(fmt.Sprintf("Error getting homedir from os to fix ~ in %v", workDir))
+					log.Error(requestid.FormatError(fmt.Sprintf("Error getting homedir from os to fix ~ in %v", workDir)))
 					return
 				}
 				// Replace ~ with home directory
@@ -543,7 +549,7 @@ func NewClusterCmd() *cobra.Command {
 				// Convert workDir to absolute path
 				absWorkDirPath, err := filepath.Abs(workDir)
 				if err != nil {
-					log.Error(fmt.Sprintf("Error getting absolute path from %v", workDir))
+					log.Error(requestid.FormatError(fmt.Sprintf("Error getting absolute path from %v", workDir)))
 					return
 				}
 				workDir = absWorkDirPath
@@ -569,7 +575,7 @@ func NewClusterCmd() *cobra.Command {
 			}
 			for key, value := range acpRequestFields {
 				if err := writer.WriteField(key, value); err != nil {
-					log.Error(fmt.Sprintf("Error writing field %s: %v", key, err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Error writing field %s: %v", key, err)))
 					return
 				}
 			}
@@ -578,7 +584,7 @@ func NewClusterCmd() *cobra.Command {
 			zipPath := "Adviser-Cloudproxy-User-Workdir.zip"
 			workDir = clusterCreateInfo["workDir"]
 			if err := ziputil.CreateZipFile(zipPath, workDir); err != nil {
-				log.Error(fmt.Sprintf("Failed to create zipFile=%v for workDir=%v: %v", zipPath, workDir, err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create zipFile=%v for workDir=%v: %v", zipPath, workDir, err)))
 				os.Remove(zipPath)
 				return
 			}
@@ -586,20 +592,20 @@ func NewClusterCmd() *cobra.Command {
 			// Add zip file
 			zipFile, err := os.Open(zipPath)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error opening zip file: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error opening zip file: %v", err)))
 				os.Remove(zipPath)
 				return
 			}
 			defer zipFile.Close()
 			part, err := writer.CreateFormFile("zip_file", zipPath)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error creating form file: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error creating form file: %v", err)))
 				os.Remove(zipPath)
 				return
 			}
 			_, err = io.Copy(part, zipFile)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error copying zip file: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error copying zip file: %v", err)))
 				os.Remove(zipPath)
 				return
 			}
@@ -608,16 +614,17 @@ func NewClusterCmd() *cobra.Command {
 			// Create request
 			req, err := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/cluster/create/", acpURL), &acpRequestBody)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error creating request: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error creating request: %v", err)))
 				os.Remove(zipPath)
 				return
 			}
 			req.Header.Set("Content-Type", writer.FormDataContentType())
 			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+			requestid.AddToRequest(req)
 			client := &http.Client{}
 			resp, err := client.Do(req)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error sending request: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error sending request: %v", err)))
 				os.Remove(zipPath)
 				return
 			}
@@ -636,12 +643,12 @@ func NewClusterCmd() *cobra.Command {
 							if len(parts) > 1 {
 								// Extract the regions part and clean it up
 								regionsStr := strings.Trim(parts[1], " \"]}")
-								log.Error(fmt.Sprintf("Invalid region specified. Valid regions are: %s", regionsStr))
+								log.Error(requestid.FormatError(fmt.Sprintf("Invalid region specified. Valid regions are: %s", regionsStr)))
 							} else {
-								log.Error("Invalid region specified. Please check the region name and try again.")
+								log.Error(requestid.FormatError("Invalid region specified. Please check the region name and try again."))
 							}
 						} else {
-							log.Error("Invalid region specified. Please check the region name and try again.")
+							log.Error(requestid.FormatError("Invalid region specified. Please check the region name and try again."))
 						}
 						log.Debug(fmt.Sprintf("Region validation error: %s", bodyStr))
 					} else {
@@ -649,10 +656,10 @@ func NewClusterCmd() *cobra.Command {
 						log.Debug(fmt.Sprintf("4xx error: status=%d, response=%s", resp.StatusCode, string(body)))
 					}
 				} else if resp.StatusCode >= 500 {
-					log.Error("An uncertain error occurred on the server, contact support@adviser.sh.")
+					log.Error(requestid.FormatError("An uncertain error occurred on the server, contact support@adviser.sh."))
 					log.Debug(fmt.Sprintf("5xx error: status=%d, response=%s", resp.StatusCode, string(body)))
 				} else {
-					log.Error(fmt.Sprintf("Failed to retrieve clusters: status=%d, response=%s", resp.StatusCode, string(body)))
+					log.Error(requestid.FormatError(fmt.Sprintf("Failed to retrieve clusters: status=%d, response=%s", resp.StatusCode, string(body))))
 				}
 				os.Remove(zipPath)
 				return
@@ -664,10 +671,10 @@ func NewClusterCmd() *cobra.Command {
 			// Stream response with rich formatting in real-time
 			log.Info("Creating cluster...")
 			log.Debug("About to call real-time rich streamer")
-			err = richstreamer.StreamRealtime(resp.Body)
-			if err != nil {
-				log.Error("Cluster Creation Failed! Contact Adviser Support.")
-				log.Error(fmt.Sprintf("Failure Detail: %v\n", err))
+			jobResult := richstreamer.StreamRealtime(resp.Body)
+			if jobResult.Error != nil {
+				log.Error(requestid.FormatError("Cluster Creation Failed! Contact Adviser Support."))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failure Detail: %v\n", jobResult.Error)))
 			}
 			log.Debug("Real-time rich streamer completed")
 		},
@@ -684,13 +691,13 @@ func NewClusterCmd() *cobra.Command {
 			// Get cluster ID from --id flag
 			clusterIDRaw, err := cmd.Flags().GetString("id")
 			if err != nil {
-				log.Error(fmt.Sprintf("Error getting cluster ID: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error getting cluster ID: %v", err)))
 				return
 			}
 
 			// Delete cluster using utility function
 			if err := clusterutil.DeleteCluster(clusterIDRaw); err != nil {
-				log.Error(err.Error())
+				log.Error(requestid.FormatError(err.Error()))
 				return
 			}
 
@@ -755,7 +762,7 @@ func NewClusterCmd() *cobra.Command {
 			// Get filtered clusters
 			clusters, err := ListClusters(filter)
 			if err != nil {
-				log.Error(err.Error())
+				log.Error(requestid.FormatError(err.Error()))
 				return
 			}
 
@@ -801,20 +808,20 @@ func NewClusterCmd() *cobra.Command {
 			// Load credentials
 			creds, err := credentials.LoadCredentials()
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to load credentials: %v", err)))
 				return
 			}
 
 			// Get cluster ID from flag
 			clusterIDRaw, err := cmd.Flags().GetString("id")
 			if err != nil {
-				log.Error(fmt.Sprintf("Error getting cluster ID: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error getting cluster ID: %v", err)))
 				return
 			}
 
 			clusterID, err := clusterutil.ValidateAndExtractClusterID(clusterIDRaw)
 			if err != nil {
-				log.Error(err.Error())
+				log.Error(requestid.FormatError(err.Error()))
 				return
 			}
 
@@ -833,33 +840,34 @@ func NewClusterCmd() *cobra.Command {
 			}
 			jsonBody, err := json.Marshal(requestBody)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error marshaling request body: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error marshaling request body: %v", err)))
 				return
 			}
 
 			// Create and send request
 			req, err := http.NewRequest("PATCH", fmt.Sprintf("%s/api/v1/clusters/%s/status/", acpURL, clusterID), bytes.NewBuffer(jsonBody))
 			if err != nil {
-				log.Error(fmt.Sprintf("Error creating request: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error creating request: %v", err)))
 				return
 			}
 			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
 			req.Header.Set("Content-Type", "application/json")
+			requestid.AddToRequest(req)
 
 			client := &http.Client{}
 			resp, err := client.Do(req)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error sending request: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error sending request: %v", err)))
 				return
 			}
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK {
 				body, _ := io.ReadAll(resp.Body)
-				log.Error(fmt.Sprintf("Failed to update cluster status: status=%d, response=%s",
-					resp.StatusCode, string(body)))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to update cluster status: status=%d, response=%s",
+					resp.StatusCode, string(body))))
 				if resp.StatusCode == 403 {
-					log.Error("You probably need to login again.")
+					log.Error(requestid.FormatError("You probably need to login again."))
 				}
 				return
 			}

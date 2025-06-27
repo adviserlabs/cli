@@ -24,6 +24,7 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/cloudutil"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/requestid"
 	"github.com/adviserlabs/cli/golang/utils/timeutil"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
@@ -234,11 +235,11 @@ func NewJobCmd() *cobra.Command {
 			// Load credentials
 			creds, err := credentials.LoadCredentials()
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to load credentials: %v", err)))
 				return
 			}
 			if creds == nil || creds["accessToken"] == "" {
-				log.Error("Please log in to list jobs")
+				log.Error(requestid.FormatError("Please log in to list jobs"))
 				return
 			}
 
@@ -254,7 +255,7 @@ func NewJobCmd() *cobra.Command {
 			// Parse the since duration and calculate cutoff time first
 			sinceDuration, err := parseSinceTimeString(sinceFilter)
 			if err != nil {
-				log.Error(fmt.Sprintf("Invalid --since format: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Invalid --since format: %v", err)))
 				return
 			}
 
@@ -265,7 +266,7 @@ func NewJobCmd() *cobra.Command {
 			// Create request
 			req, err := http.NewRequest("GET", backendURL+"/api/v1/users/jobs/", nil)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to create request: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create request: %v", err)))
 				return
 			}
 
@@ -278,33 +279,34 @@ func NewJobCmd() *cobra.Command {
 
 			// Add authorization header
 			req.Header.Add("Authorization", "Bearer "+creds["accessToken"])
+			requestid.AddToRequest(req)
 
 			// Send request
 			client := &http.Client{}
 			resp, err := client.Do(req)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to list jobs: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to list jobs: %v", err)))
 				return
 			}
 			defer resp.Body.Close()
 
 			// Check status code
 			if resp.StatusCode != http.StatusOK {
-				log.Error("Failed to list jobs. You may need to login again.")
+				log.Error(requestid.FormatError("Failed to list jobs. You may need to login again."))
 				return
 			}
 
 			// Read and parse response
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to read response: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to read response: %v", err)))
 				return
 			}
 
 			var jobs []Job
 			err = json.Unmarshal(body, &jobs)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to parse response: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to parse response: %v", err)))
 				return
 			}
 
@@ -323,6 +325,10 @@ func NewJobCmd() *cobra.Command {
 			table := tablewriter.NewWriter(os.Stdout)
 			table.SetHeader([]string{"Job ID", "Status", "Region", "Cluster", "Created At", "Duration"})
 			table.SetBorder(false)
+			table.SetCenterSeparator("---")
+			table.SetColumnSeparator(" | ")
+			table.SetHeaderLine(true)
+			table.SetRowLine(false)
 
 			// Determine which jobs to show based on status filter
 			var showAllJobs bool
@@ -436,7 +442,7 @@ func NewJobCmd() *cobra.Command {
 			if _, err := os.Stat(destination); os.IsNotExist(err) {
 				err = os.MkdirAll(destination, 0755)
 				if err != nil {
-					log.Error(fmt.Sprintf("Failed to create destination directory: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Failed to create destination directory: %v", err)))
 					return
 				}
 			}
@@ -450,35 +456,36 @@ func NewJobCmd() *cobra.Command {
 			// Load credentials
 			creds, err := credentials.LoadCredentials()
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to load credentials: %v", err)))
 				return
 			}
 			if creds == nil || creds["accessToken"] == "" {
-				log.Error("Please log in to download job files")
+				log.Error(requestid.FormatError("Please log in to download job files"))
 				return
 			}
 
 			// Verify if job_id is valid
 			req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/users/jobs/%s/", backendURL, jobID), nil)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to create request: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create request: %v", err)))
 				return
 			}
 
 			req.Header.Add("Authorization", "Bearer "+creds["accessToken"])
+			requestid.AddToRequest(req)
 
 			client := &http.Client{}
 			resp, err := client.Do(req)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to get job details: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to get job details: %v", err)))
 				return
 			}
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK {
-				log.Error("Failed to get job details to download output files.")
+				log.Error(requestid.FormatError("Failed to get job details to download output files."))
 				if resp.StatusCode == http.StatusUnauthorized {
-					log.Error("You probably need to log in.")
+					log.Error(requestid.FormatError("You probably need to log in."))
 				}
 				return
 			}
@@ -486,26 +493,26 @@ func NewJobCmd() *cobra.Command {
 			// Read and parse job details
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to read response: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to read response: %v", err)))
 				return
 			}
 
 			var job map[string]interface{}
 			err = json.Unmarshal(body, &job)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to parse job details: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to parse job details: %v", err)))
 				return
 			}
 
 			if job == nil {
-				log.Error(fmt.Sprintf("Job with ID %s not found", jobID))
+				log.Error(requestid.FormatError(fmt.Sprintf("Job with ID %s not found", jobID)))
 				return
 			}
 
 			// Check which cloud provider was used
 			cloudRaw, ok := job["cloud"].(string)
 			if !ok {
-				log.Error("Could not determine cloud provider for job")
+				log.Error(requestid.FormatError("Could not determine cloud provider for job"))
 				return
 			}
 
@@ -517,14 +524,14 @@ func NewJobCmd() *cobra.Command {
 				// Validate credentials to ensure AWS keys are available
 				valid, errMsg := credentials.ValidateCredentials()
 				if !valid {
-					log.Error(fmt.Sprintf("Failed to validate credentials: %s", errMsg))
+					log.Error(requestid.FormatError(fmt.Sprintf("Failed to validate credentials: %s", errMsg)))
 					return
 				}
 
 				// Reload credentials after validation (which might have refreshed them)
 				creds, err = credentials.LoadCredentials()
 				if err != nil {
-					log.Error(fmt.Sprintf("Failed to load updated credentials: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Failed to load updated credentials: %v", err)))
 					return
 				}
 
@@ -549,7 +556,7 @@ func NewJobCmd() *cobra.Command {
 					Region: aws.String(jobRegion),
 				})
 				if err != nil {
-					log.Error(fmt.Sprintf("Failed to create AWS session: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Failed to create AWS session: %v", err)))
 					return
 				}
 
@@ -576,7 +583,7 @@ func NewJobCmd() *cobra.Command {
 						dir := destPath[:strings.LastIndex(destPath, "/")]
 						if dir != "" {
 							if err := os.MkdirAll(dir, 0755); err != nil {
-								log.Error(fmt.Sprintf("Failed to create directory %s: %v", dir, err))
+								log.Error(requestid.FormatError(fmt.Sprintf("Failed to create directory %s: %v", dir, err)))
 								continue
 							}
 						}
@@ -584,7 +591,7 @@ func NewJobCmd() *cobra.Command {
 						// Create a new file for downloading
 						file, err := os.Create(destPath)
 						if err != nil {
-							log.Error(fmt.Sprintf("Failed to create file %s: %v", destPath, err))
+							log.Error(requestid.FormatError(fmt.Sprintf("Failed to create file %s: %v", destPath, err)))
 							continue
 						}
 
@@ -597,7 +604,7 @@ func NewJobCmd() *cobra.Command {
 						// If object retrieval fails, log and continue with next object
 						if err != nil {
 							file.Close()
-							log.Error(fmt.Sprintf("Failed to download %s: %v", key, err))
+							log.Error(requestid.FormatError(fmt.Sprintf("Failed to download %s: %v", key, err)))
 							continue
 						}
 
@@ -607,7 +614,7 @@ func NewJobCmd() *cobra.Command {
 						file.Close()
 
 						if err != nil {
-							log.Error(fmt.Sprintf("Failed to save %s: %v", key, err))
+							log.Error(requestid.FormatError(fmt.Sprintf("Failed to save %s: %v", key, err)))
 							continue
 						}
 
@@ -619,7 +626,7 @@ func NewJobCmd() *cobra.Command {
 				// Debug output to show what was found in the bucket
 				log.Debug(fmt.Sprintf("S3 bucket scan complete. Found %d total objects: %v", totalObjects, objectNames))
 				if totalObjects == 0 {
-					log.Warning("No objects found in S3 bucket - the bucket appears to be empty")
+					log.Warning(requestid.FormatWarning("No objects found in S3 bucket - the bucket appears to be empty"))
 				}
 
 				// Check for BucketRegionError and retry with correct region
@@ -632,14 +639,14 @@ func NewJobCmd() *cobra.Command {
 
 					if len(matches) >= 2 && strings.Contains(errStr, "BucketRegionError") {
 						correctRegion := matches[1]
-						log.Warning(fmt.Sprintf("Job region '%s' was incorrect. Bucket is actually in '%s' region. Retrying with correct region.", jobRegion, correctRegion))
+						log.Warning(requestid.FormatWarning(fmt.Sprintf("Job region '%s' was incorrect. Bucket is actually in '%s' region. Retrying with correct region.", jobRegion, correctRegion)))
 
 						// Create new session with correct region
 						retrySession, retryErr := session.NewSession(&aws.Config{
 							Region: aws.String(correctRegion),
 						})
 						if retryErr != nil {
-							log.Error(fmt.Sprintf("Failed to create AWS session with correct region %s: %v", correctRegion, retryErr))
+							log.Error(requestid.FormatError(fmt.Sprintf("Failed to create AWS session with correct region %s: %v", correctRegion, retryErr)))
 							return
 						}
 
@@ -664,7 +671,7 @@ func NewJobCmd() *cobra.Command {
 								dir := destPath[:strings.LastIndex(destPath, "/")]
 								if dir != "" {
 									if err := os.MkdirAll(dir, 0755); err != nil {
-										log.Error(fmt.Sprintf("Failed to create directory %s: %v", dir, err))
+										log.Error(requestid.FormatError(fmt.Sprintf("Failed to create directory %s: %v", dir, err)))
 										continue
 									}
 								}
@@ -672,7 +679,7 @@ func NewJobCmd() *cobra.Command {
 								// Create a new file for downloading
 								file, err := os.Create(destPath)
 								if err != nil {
-									log.Error(fmt.Sprintf("Failed to create file %s: %v", destPath, err))
+									log.Error(requestid.FormatError(fmt.Sprintf("Failed to create file %s: %v", destPath, err)))
 									continue
 								}
 
@@ -685,7 +692,7 @@ func NewJobCmd() *cobra.Command {
 								// If object retrieval fails, log and continue with next object
 								if err != nil {
 									file.Close()
-									log.Error(fmt.Sprintf("Failed to download %s: %v", key, err))
+									log.Error(requestid.FormatError(fmt.Sprintf("Failed to download %s: %v", key, err)))
 									continue
 								}
 
@@ -695,7 +702,7 @@ func NewJobCmd() *cobra.Command {
 								file.Close()
 
 								if err != nil {
-									log.Error(fmt.Sprintf("Failed to save %s: %v", key, err))
+									log.Error(requestid.FormatError(fmt.Sprintf("Failed to save %s: %v", key, err)))
 									continue
 								}
 
@@ -707,15 +714,15 @@ func NewJobCmd() *cobra.Command {
 						// Debug output for retry operation
 						log.Debug(fmt.Sprintf("S3 retry bucket scan complete. Found %d total objects: %v", retryTotalObjects, retryObjectNames))
 						if retryTotalObjects == 0 {
-							log.Warning("No objects found in S3 bucket during retry - the bucket appears to be empty")
+							log.Warning(requestid.FormatWarning("No objects found in S3 bucket during retry - the bucket appears to be empty"))
 						}
 
 						if err != nil {
-							log.Error(fmt.Sprintf("Failed to list objects in bucket %s even with correct region %s: %v", bucketName, correctRegion, err))
+							log.Error(requestid.FormatError(fmt.Sprintf("Failed to list objects in bucket %s even with correct region %s: %v", bucketName, correctRegion, err)))
 							return
 						}
 					} else {
-						log.Error(fmt.Sprintf("Failed to list objects in bucket %s: %v", bucketName, err))
+						log.Error(requestid.FormatError(fmt.Sprintf("Failed to list objects in bucket %s: %v", bucketName, err)))
 						return
 					}
 				}
@@ -729,37 +736,38 @@ func NewJobCmd() *cobra.Command {
 				// Get Azure credentials from backend
 				azureReq, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/get-azure-credential/", backendURL), nil)
 				if err != nil {
-					log.Error(fmt.Sprintf("Failed to create Azure credentials request: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Failed to create Azure credentials request: %v", err)))
 					return
 				}
 
 				azureReq.Header.Add("Authorization", "Bearer "+creds["accessToken"])
+				requestid.AddToRequest(azureReq)
 
 				azureResp, err := client.Do(azureReq)
 				if err != nil {
-					log.Error(fmt.Sprintf("Failed to get Azure credentials: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Failed to get Azure credentials: %v", err)))
 					return
 				}
 				defer azureResp.Body.Close()
 
 				if azureResp.StatusCode != http.StatusOK {
-					log.Error("Failed to get Azure credentials from the backend")
+					log.Error(requestid.FormatError("Failed to get Azure credentials from the backend"))
 					if azureResp.StatusCode == http.StatusUnauthorized {
-						log.Error("Please log in again")
+						log.Error(requestid.FormatError("Please log in again"))
 					}
 					return
 				}
 
 				azureBody, err := io.ReadAll(azureResp.Body)
 				if err != nil {
-					log.Error(fmt.Sprintf("Failed to read Azure credentials response: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Failed to read Azure credentials response: %v", err)))
 					return
 				}
 
 				var azureCred map[string]interface{}
 				err = json.Unmarshal(azureBody, &azureCred)
 				if err != nil {
-					log.Error(fmt.Sprintf("Failed to parse Azure credentials: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Failed to parse Azure credentials: %v", err)))
 					return
 				}
 
@@ -777,20 +785,20 @@ func NewJobCmd() *cobra.Command {
 				// Create a new service client with token credential
 				credential, err := azidentity.NewDefaultAzureCredential(nil)
 				if err != nil {
-					log.Error(fmt.Sprintf("Failed to create Azure credential: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Failed to create Azure credential: %v", err)))
 					return
 				}
 
 				client, err := azblob.NewClient(accountURL, credential, nil)
 				if err != nil {
-					log.Error(fmt.Sprintf("Failed to create Azure blob client: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Failed to create Azure blob client: %v", err)))
 					return
 				}
 
 				downloadAllBlobs(client, bucketName, destination)
 
 			} else {
-				log.Error(fmt.Sprintf("Unsupported cloud provider: %s", cloud))
+				log.Error(requestid.FormatError(fmt.Sprintf("Unsupported cloud provider: %s", cloud)))
 				return
 			}
 		},

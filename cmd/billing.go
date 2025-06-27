@@ -18,6 +18,7 @@ import (
 
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/requestid"
 )
 
 type PaymentMethod struct {
@@ -82,7 +83,7 @@ func NewBillingCmd() *cobra.Command {
 			// Check existing payment methods
 			paymentMethods, err := getPaymentMethods()
 			if err != nil {
-				log.Error(err.Error())
+				log.Error(requestid.FormatError(err.Error()))
 				return
 			}
 
@@ -92,7 +93,12 @@ func NewBillingCmd() *cobra.Command {
 				fmt.Println("Here are your existing payment methods:")
 
 				table := tablewriter.NewWriter(os.Stdout)
-				table.SetHeader([]string{"NAME", "EMAIL", "LAST FOUR NUMBER OF CARD", "EXP MONTH", "EXP YEAR"})
+				table.SetHeader([]string{"NAME", "EMAIL", "CARD SUFFIX", "EXP MONTH", "EXP YEAR"})
+				table.SetBorder(false)
+				table.SetCenterSeparator("---")
+				table.SetColumnSeparator(" | ")
+				table.SetHeaderLine(true)
+				table.SetRowLine(false)
 				for _, pm := range paymentMethods {
 					table.Append([]string{pm.Name, pm.Email, pm.Last4, string(pm.ExpMonth), string(pm.ExpYear)})
 				}
@@ -111,20 +117,20 @@ func NewBillingCmd() *cobra.Command {
 			// Collect payment information
 			paymentInfo := collectPaymentInfo()
 			if paymentInfo == nil {
-				log.Error("Failed to collect payment information")
+				log.Error(requestid.FormatError("Failed to collect payment information"))
 				return
 			}
 
 			// Send payment information to backend
 			reqBody, err := json.Marshal(paymentInfo)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error marshaling payment info: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error marshaling payment info: %v", err)))
 				return
 			}
 
 			resp, err := fetchAPIWithAuth("POST", "/api/v1/payment/org/", reqBody)
 			if err != nil {
-				log.Error(err.Error())
+				log.Error(requestid.FormatError(err.Error()))
 				return
 			}
 			defer resp.Body.Close()
@@ -134,19 +140,19 @@ func NewBillingCmd() *cobra.Command {
 				body, readErr := io.ReadAll(resp.Body)
 				if readErr != nil {
 					log.Debug(fmt.Sprintf("Failed to read error response body: %v", readErr))
-					log.Error("Failed to create payment method: Unable to read server response")
+					log.Error(requestid.FormatError("Failed to create payment method: Unable to read server response"))
 				} else {
 					log.Debug(fmt.Sprintf("Payment method creation failed - Status: %d, Response: %s", resp.StatusCode, string(body)))
 					// Translate the error to a human-readable message
 					humanError := translatePaymentError(resp.StatusCode, string(body))
-					log.Error(humanError)
+					log.Error(requestid.FormatError(humanError))
 				}
 				return
 			}
 
 			var response PaymentMethodResponse
 			if err := json.NewDecoder(resp.Body).Decode(&response); err != nil {
-				log.Error(fmt.Sprintf("Error decoding response: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error decoding response: %v", err)))
 				return
 			}
 
@@ -166,7 +172,7 @@ func NewBillingCmd() *cobra.Command {
 			// Check existing payment methods
 			paymentMethods, err := getPaymentMethods()
 			if err != nil {
-				log.Error(err.Error())
+				log.Error(requestid.FormatError(err.Error()))
 				return
 			}
 
@@ -178,7 +184,12 @@ func NewBillingCmd() *cobra.Command {
 			}
 
 			table := tablewriter.NewWriter(os.Stdout)
-			table.SetHeader([]string{"NAME", "EMAIL", "LAST FOUR NUMBER OF CARD", "EXP MONTH", "EXP YEAR"})
+			table.SetHeader([]string{"NAME", "EMAIL", "CARD SUFFIX", "EXP MONTH", "EXP YEAR"})
+			table.SetBorder(false)
+			table.SetCenterSeparator("---")
+			table.SetColumnSeparator(" | ")
+			table.SetHeaderLine(true)
+			table.SetRowLine(false)
 			for _, pm := range paymentMethods {
 				table.Append([]string{pm.Name, pm.Email, pm.Last4, string(pm.ExpMonth), string(pm.ExpYear)})
 			}
@@ -205,6 +216,12 @@ func collectPaymentInfo() *PaymentMethodRequest {
 
 		if isValidCardNumber(cardNumber) {
 			info.CardNumber = cardNumber
+			// Mask the card number display: show first 4 and last 4 digits
+			if len(cardNumber) >= 8 {
+				masked := cardNumber[:4] + strings.Repeat("*", len(cardNumber)-8) + cardNumber[len(cardNumber)-4:]
+				// Move cursor up one line and overwrite the previous input
+				fmt.Printf("\033[1A\033[KEnter your credit card number: %s\n", masked)
+			}
 			break
 		}
 		fmt.Println("Invalid card number. It must be 13-19 digits long.")
@@ -236,6 +253,9 @@ func collectPaymentInfo() *PaymentMethodRequest {
 
 		if isValidCVC(cvc) {
 			info.CVC = cvc
+			// Mask the CVC display with asterisks
+			// Move cursor up one line and overwrite the previous input
+			fmt.Printf("\033[1A\033[KEnter CVC: %s\n", strings.Repeat("*", len(cvc)))
 			break
 		}
 		fmt.Println("Invalid CVC. It must be 3 or 4 digits.")
@@ -323,6 +343,7 @@ func fetchAPIWithAuth(method, endpoint string, body []byte) (*http.Response, err
 	if len(body) > 0 {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	requestid.AddToRequest(req)
 
 	client := &http.Client{}
 	resp, err := client.Do(req)

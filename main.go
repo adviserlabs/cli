@@ -9,6 +9,7 @@ import (
 
 	"github.com/adviserlabs/cli/golang/cmd"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/requestid"
 )
 
 func main() {
@@ -33,6 +34,9 @@ func main() {
 
 	log := logger.GetLogger()
 
+	// Generate request ID for this CLI invocation
+	reqID := requestid.Generate()
+
 	// Set up the root command
 	rootCmd := &cobra.Command{
 		Use:   "adviser",
@@ -53,7 +57,7 @@ func main() {
 	if aimlUrl == "" {
 		aimlUrl = "https://aiml.prod.adviser.sh"
 	}
-	log.Debug(fmt.Sprintf("DEBUG MODE - Servers\n  ACP=%v,\n  AIML=%v", acpUrl, aimlUrl))
+	log.Debug(fmt.Sprintf("reqID:%s API Servers\n  ACP=%v,\n  AIML=%v", reqID, acpUrl, aimlUrl))
 
 	// Add all subcommands
 	rootCmd.AddCommand(cmd.NewClusterCmd())

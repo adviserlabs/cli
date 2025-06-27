@@ -17,6 +17,7 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/cloudutil"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/requestid"
 )
 
 // InfraRecommendationRequest represents the request body for the infraRecommendation API
@@ -286,7 +287,7 @@ func NewAISuggestCmd() *cobra.Command {
 			// Analyze workdir to get sizes and detect libraries
 			workdirSize, datasetSize, codeSize, detectedLibraries, err := analyzeWorkdir(workDir)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to analyze workdir: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to analyze workdir: %v", err)))
 				return
 			}
 
@@ -325,7 +326,7 @@ func NewAISuggestCmd() *cobra.Command {
 			// Convert request to JSON
 			requestBody, err := json.Marshal(request)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to marshal request: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to marshal request: %v", err)))
 				return
 			}
 
@@ -340,7 +341,7 @@ func NewAISuggestCmd() *cobra.Command {
 
 			req, err := http.NewRequest("POST", aimlURL, bytes.NewBuffer(requestBody))
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to create HTTP request: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create HTTP request: %v", err)))
 				return
 			}
 
@@ -353,7 +354,7 @@ func NewAISuggestCmd() *cobra.Command {
 			client := &http.Client{}
 			resp, err := client.Do(req)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to send request: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to send request: %v", err)))
 				return
 			}
 			defer resp.Body.Close()
@@ -361,7 +362,7 @@ func NewAISuggestCmd() *cobra.Command {
 			// Check response status
 			if resp.StatusCode != http.StatusOK {
 				body, _ := io.ReadAll(resp.Body)
-				log.Error(fmt.Sprintf("API request failed with status %d: %s", resp.StatusCode, string(body)))
+				log.Error(requestid.FormatError(fmt.Sprintf("API request failed with status %d: %s", resp.StatusCode, string(body))))
 				return
 			}
 
@@ -369,13 +370,13 @@ func NewAISuggestCmd() *cobra.Command {
 			var recommendation InfraRecommendationResponse
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to read response body: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to read response body: %v", err)))
 				return
 			}
 
 			err = json.Unmarshal(body, &recommendation)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to parse response: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to parse response: %v", err)))
 				return
 			}
 

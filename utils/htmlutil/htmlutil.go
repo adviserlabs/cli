@@ -30,7 +30,7 @@ func ConvertHTMLToText(html string) string {
 		// Opening tags
 		openRegex := regexp.MustCompile(`(?i)<` + element + `[^>]*>`)
 		text = openRegex.ReplaceAllString(text, "\n")
-		
+
 		// Closing tags
 		closeRegex := regexp.MustCompile(`(?i)</` + element + `>`)
 		text = closeRegex.ReplaceAllString(text, "\n")
@@ -46,16 +46,16 @@ func ConvertHTMLToText(html string) string {
 
 	// Decode common HTML entities
 	entities := map[string]string{
-		"&amp;":    "&",
-		"&lt;":     "<",
-		"&gt;":     ">",
-		"&quot;":   "\"",
-		"&apos;":   "'",
-		"&nbsp;":   " ",
-		"&#x27;":   "'",
-		"&#x2F;":   "/",
-		"&#39;":    "'",
-		"&#47;":    "/",
+		"&amp;":  "&",
+		"&lt;":   "<",
+		"&gt;":   ">",
+		"&quot;": "\"",
+		"&apos;": "'",
+		"&nbsp;": " ",
+		"&#x27;": "'",
+		"&#x2F;": "/",
+		"&#39;":  "'",
+		"&#47;":  "/",
 	}
 
 	for entity, replacement := range entities {
@@ -90,10 +90,10 @@ func IsHTMLContent(content string) bool {
 	content = strings.TrimSpace(content)
 	return strings.HasPrefix(strings.ToLower(content), "<!doctype html") ||
 		strings.HasPrefix(strings.ToLower(content), "<html") ||
-		(strings.Contains(content, "<") && strings.Contains(content, ">") && 
-		 (strings.Contains(strings.ToLower(content), "<head>") || 
-		  strings.Contains(strings.ToLower(content), "<body>") ||
-		  strings.Contains(strings.ToLower(content), "<title>")))
+		(strings.Contains(content, "<") && strings.Contains(content, ">") &&
+			(strings.Contains(strings.ToLower(content), "<head>") ||
+				strings.Contains(strings.ToLower(content), "<body>") ||
+				strings.Contains(strings.ToLower(content), "<title>")))
 }
 
 // FormatResponseBody converts HTML responses to readable text, leaves other content as-is

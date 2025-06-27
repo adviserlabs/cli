@@ -1,20 +1,20 @@
 package cmd
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
-	"strings"
 
 	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
 
 	"github.com/adviserlabs/cli/golang/utils/credentials"
+	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/golang/utils/requestid"
 	"github.com/adviserlabs/cli/golang/utils/validation"
 )
 
@@ -48,51 +48,57 @@ func NewInviteCmd() *cobra.Command {
 			// Validate user credentials
 			valid, _ := credentials.ValidateCredentials()
 			if !valid {
-				log.Error("Please log in to invite users")
+				log.Error(requestid.FormatError("Please log in to invite users"))
 				return
 			}
 
 			// Load user credentials to get access token
 			userCredentials, err := credentials.LoadCredentials()
 			if err != nil {
-				log.Error(fmt.Sprintf("Error loading credentials: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error loading credentials: %v", err)))
 				return
 			}
 			accessToken, exists := userCredentials["accessToken"]
 			if !exists {
-				log.Error("Access token not found. Please log in again.")
+				log.Error(requestid.FormatError("Access token not found. Please log in again."))
 				return
 			}
 
 			// Get name from flag or prompt the user
-			reader := bufio.NewReader(os.Stdin)
 			if name == "" {
-				fmt.Print("Enter the name of the user to invite: ")
-				nameInput, _ := reader.ReadString('\n')
-				name = strings.TrimSpace(nameInput)
+				nameField := utils.Field{
+					Key:    "name",
+					Prompt: "Invitee Name",
+				}
+				nameResult := utils.CollectInputFields([]utils.Field{nameField})
+				name = nameResult["name"]
 			}
 
 			// Get email from flag or prompt the user with validation
 			if email == "" {
-				for {
-					fmt.Print("Enter the email of the user to invite: ")
-					emailInput, _ := reader.ReadString('\n')
-					emailInput = strings.TrimSpace(emailInput)
-
-					emailInfo, err := validation.ValidateEmail(emailInput)
-					if err != nil {
-						fmt.Printf("Invalid email address: %v\n", err)
-						continue
-					}
-
-					email = emailInfo.Normalized
-					break
+				emailField := utils.Field{
+					Key:    "email",
+					Prompt: "Invitee Email",
+					Validator: func(email string) bool {
+						_, err := validation.ValidateEmail(email)
+						return err == nil
+					},
+					ErrorPrompt: "Please enter a valid email address",
 				}
+				emailResult := utils.CollectInputFields([]utils.Field{emailField})
+
+				// Validate and normalize the email
+				emailInfo, err := validation.ValidateEmail(emailResult["email"])
+				if err != nil {
+					log.Error(requestid.FormatError(fmt.Sprintf("Email validation failed: %v", err)))
+					return
+				}
+				email = emailInfo.Normalized
 			} else {
 				// Validate the email provided via flag
 				emailInfo, err := validation.ValidateEmail(email)
 				if err != nil {
-					log.Error(fmt.Sprintf("Invalid email address: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Invalid email address: %v", err)))
 					return
 				}
 				email = emailInfo.Normalized
@@ -107,7 +113,7 @@ func NewInviteCmd() *cobra.Command {
 			// Convert to JSON
 			jsonData, err := json.Marshal(invitePayload)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error marshalling invite data: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error marshalling invite data: %v", err)))
 				return
 			}
 
@@ -119,16 +125,17 @@ func NewInviteCmd() *cobra.Command {
 				bytes.NewBuffer(jsonData),
 			)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error creating request: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error creating request: %v", err)))
 				return
 			}
 
 			req.Header.Set("Content-Type", "application/json")
 			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
+			requestid.AddToRequest(req)
 
 			resp, err := client.Do(req)
 			if err != nil {
-				log.Error(fmt.Sprintf("An error occurred while sending the invitation: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("An error occurred while sending the invitation: %v", err)))
 				return
 			}
 			defer resp.Body.Close()
@@ -137,22 +144,22 @@ func NewInviteCmd() *cobra.Command {
 			if resp.StatusCode == http.StatusOK {
 				body, err := io.ReadAll(resp.Body)
 				if err != nil {
-					log.Error(fmt.Sprintf("Error reading response: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Error reading response: %v", err)))
 					return
 				}
 
 				var inviteResp InviteResponse
 				if err := json.Unmarshal(body, &inviteResp); err != nil {
-					log.Error(fmt.Sprintf("Error parsing response: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Error parsing response: %v", err)))
 					return
 				}
 
-				log.Info(fmt.Sprintf("Invitation sent successfully to %s.", inviteResp.User.Email))
-				log.Info(fmt.Sprintf("Message: %s", inviteResp.Message))
+				log.Info(fmt.Sprintf("%s", inviteResp.Message))
+				log.Info(fmt.Sprintf("Invitation sent successfully to %s. Have them look for a PASSWORD RESET EMAIL from Auth0/Okta. That will allow them to set password.", inviteResp.User.Email))
 			} else {
 				body, _ := io.ReadAll(resp.Body)
-				log.Error(fmt.Sprintf("Failed to invite user. Status code: %d", resp.StatusCode))
-				log.Error(fmt.Sprintf("Error: %s", string(body)))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to invite user. Status code: %d", resp.StatusCode)))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error: %s", string(body))))
 			}
 		},
 	}
