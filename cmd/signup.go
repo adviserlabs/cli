@@ -102,7 +102,7 @@ func NewSignupCmd() *cobra.Command {
 				fmt.Print("Type the password again: ")
 				confirmPasswordBytes, err := term.ReadPassword(int(os.Stdin.Fd()))
 				if err != nil {
-					log.Error(fmt.Sprintf("Error reading confirmation password: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Error reading confirmation password: %v", err)))
 					return
 				}
 				fmt.Println() // Add newline after password input
@@ -149,7 +149,7 @@ func NewSignupCmd() *cobra.Command {
 			// Prepare request body
 			jsonData, err := json.Marshal(userSignupInfo)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error marshalling signup data: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error marshalling signup data: %v", err)))
 				return
 			}
 
@@ -165,7 +165,7 @@ func NewSignupCmd() *cobra.Command {
 			client := &http.Client{}
 			resp, err := client.Do(req)
 			if err != nil {
-				log.Error("Failed to signup due to error on signup API call!")
+				log.Error(requestid.FormatError("Failed to signup due to error on signup API call!"))
 				log.Debug(fmt.Sprintf("Failure was due to %v", err))
 				return
 			}
@@ -181,7 +181,7 @@ func NewSignupCmd() *cobra.Command {
 
 				log.Info("Signup Initiated. Check your email to validate it and complete the signup process.")
 			} else {
-				log.Error("Back-end Signup Initiation Failure. Please contact your Adviser technical support team. Reference your email address.")
+				log.Error(requestid.FormatError("Back-end Signup Initiation Failure. Please contact your Adviser technical support team. Reference your email address."))
 				log.Debug(fmt.Sprintf("Failure on %s/api/v1/signup/ %d %s", backendURL, resp.StatusCode, string(body)))
 			}
 		},

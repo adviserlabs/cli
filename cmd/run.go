@@ -40,7 +40,7 @@ func NewRunCmd() *cobra.Command {
 			// Load credentials
 			creds, err := credentials.LoadCredentials()
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to load credentials: %v", err)))
 				return
 			}
 
@@ -75,14 +75,13 @@ func NewRunCmd() *cobra.Command {
 			// We need to find or create an appropriate cluster
 			var selectedCluster map[string]interface{}
 			var clusterID string
-			var needToCreateCluster bool
 
-			// First, handle the case where a specific cluster ID is provided
+			// Handle cluster selection - if specific cluster ID provided, use it directly
 			if cluster != "" {
 				// Strip non-numeric characters from before the end of the string
 				match := regexp.MustCompile(`[0-9]+$`).FindStringSubmatch(cluster)
 				if match == nil || len(match) == 0 {
-					log.Error(fmt.Sprintf("Invalid cluster ID format: %s", cluster))
+					log.Error(requestid.FormatError(fmt.Sprintf("Invalid cluster ID format: %s", cluster)))
 					return
 				}
 
@@ -90,47 +89,29 @@ func NewRunCmd() *cobra.Command {
 
 				// Check if the resulting string is numeric
 				if !regexp.MustCompile(`^[0-9]+$`).MatchString(cluster) {
-					log.Error(fmt.Sprintf("Invalid cluster ID: %s", cluster))
+					log.Error(requestid.FormatError(fmt.Sprintf("Invalid cluster ID: %s", cluster)))
 					return
 				}
 
-				log.Debug(fmt.Sprintf("Looking up specific cluster with ID=%s", cluster))
+				clusterID = cluster
 
-				// Use the cluster list functionality to find the specified cluster
-				filter := ClusterFilter{
-					// Empty StatusFilters means "all statuses"
-					StatusFilters: []string{},
+				// Warn if user provided conflicting flags that will be ignored
+				var ignoredFlags []string
+				if cloudRaw != "" {
+					ignoredFlags = append(ignoredFlags, "--cloud")
+				}
+				if region != "" {
+					ignoredFlags = append(ignoredFlags, "--region")
+				}
+				if instanceType != "" {
+					ignoredFlags = append(ignoredFlags, "--instance-type")
 				}
 
-				clusters, err := ListClusters(filter)
-				if err != nil {
-					log.Error(fmt.Sprintf("Failed to list clusters: %v", err))
-					return
+				if len(ignoredFlags) > 0 {
+					log.Warning(requestid.FormatWarning(fmt.Sprintf("Cluster ID specified - ignoring flags: %s", strings.Join(ignoredFlags, ", "))))
 				}
 
-				// Find the specified cluster
-				for _, c := range clusters {
-					id := fmt.Sprintf("%v", c["id"])
-					if id == cluster {
-						selectedCluster = c
-						clusterID = id
-						break
-					}
-				}
-
-				if selectedCluster == nil {
-					log.Error(fmt.Sprintf("Cluster with ID %s not found", cluster))
-					return
-				}
-
-				// Check if the cluster is READY
-				status := strings.ToLower(fmt.Sprintf("%v", selectedCluster["status"]))
-				if status != "ready" {
-					log.Error(fmt.Sprintf("Cluster %s is not in READY state (current state: %s). Re-run without clusterid to create a new cluster.", clusterID, status))
-					return
-				} else {
-					log.Info(fmt.Sprintf("Using existing cluster %s in READY state", clusterID))
-				}
+				log.Info(fmt.Sprintf("Using cluster %s (backend will validate cluster state)", clusterID))
 			} else {
 				// No specific cluster ID provided, search for a matching READY cluster
 				log.Debug("Searching for a suitable READY cluster")
@@ -145,7 +126,7 @@ func NewRunCmd() *cobra.Command {
 
 				clusters, err := ListClusters(filter)
 				if err != nil {
-					log.Error(fmt.Sprintf("Failed to list clusters: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Failed to list clusters: %v", err)))
 					return
 				}
 
@@ -157,68 +138,42 @@ func NewRunCmd() *cobra.Command {
 					log.Info(fmt.Sprintf("Found matching READY cluster with ID %s", clusterID))
 				} else {
 					log.Debug("No matching READY clusters found, will create a new cluster")
-					needToCreateCluster = true
 				}
 			}
 
-			// If we found a cluster, try to use its attributes if we don't have them already
-			// TODO: Make sure the cluster has matching instance types/region/counts/etc before deciding to use it, if it doens't match, pick a different READY cluster
-			if selectedCluster != nil {
-				// Get the instance type from the selected cluster if not specified
-				if instanceType == "" {
-					if typeVal, exists := selectedCluster["instance_type"]; exists {
-						instanceType = fmt.Sprintf("%v", typeVal)
-						log.Debug(fmt.Sprintf("Using instance type %s from selected cluster", instanceType))
-					}
-				}
-
-				// Get the region from the selected cluster if not specified
-				if region == "" {
-					if regionVal, exists := selectedCluster["region"]; exists {
-						region = fmt.Sprintf("%v", regionVal)
-						log.Debug(fmt.Sprintf("Using region %s from selected cluster", region))
-					}
-				}
-
-				// Get the cloud provider from the selected cluster if not specified
+			// Only validate cloud/region/instance-type when no cluster ID is specified
+			if clusterID == "" {
+				// Set cloud and instance type defaults if still not specified
 				if cloud == "" {
-					if cloudVal, exists := selectedCluster["cloud"]; exists {
-						cloud = cloudutil.NormalizeCloudProvider(fmt.Sprintf("%v", cloudVal))
-						log.Debug(fmt.Sprintf("Using cloud %s from selected cluster", cloud))
-					}
+					// TODO: ask AIML to suggest a cloud, fallback on this dumb default if timeout in 2s
+					cloud = "aws"
+					log.Info("Cloud not specified, defaulting to 'AWS'")
 				}
-			}
+				cloud = strings.ToLower(cloud)
 
-			// Set cloud and instance type defaults if still not specified
-			if cloud == "" {
-				// TODO: ask AIML to suggest a cloud, fallback on this dumb default if timeout in 2s
-				cloud = "aws"
-				log.Info("Cloud not specified, defaulting to 'AWS'")
-			}
-			cloud = strings.ToLower(cloud)
+				// Set region default if not specified
+				if region == "" {
+					// TODO: have regionutil use AIML to suggest a region, fallback on this dumb default if timeout in 2s
+					region = regionutil.GetDefaultRegion(cloud)
+					log.Info(fmt.Sprintf("Region not specified, defaulting to '%s'", region))
+				}
 
-			// Set region default if not specified
-			if region == "" {
-				// TODO: have regionutil use AIML to suggest a region, fallback on this dumb default if timeout in 2s
-				region = regionutil.GetDefaultRegion(cloud)
-				log.Info(fmt.Sprintf("Region not specified, defaulting to '%s'", region))
-			}
+				if instanceType == "" {
+					instanceType = cloudtypes.GetDefaultInstanceType(cloud)
+				}
 
-			if instanceType == "" {
-				instanceType = cloudtypes.GetDefaultInstanceType(cloud)
-			}
+				// Validate region is valid for the specified cloud provider
+				if !regionutil.IsValidRegion(cloud, region) {
+					validRegions := regionutil.GetValidRegionsString(cloud)
+					log.Error(requestid.FormatError(fmt.Sprintf("Invalid region '%s' for %s. Valid regions are: %s", region, cloud, validRegions)))
+					return
+				}
 
-			// Validate region is valid for the specified cloud provider
-			if !regionutil.IsValidRegion(cloud, region) {
-				validRegions := regionutil.GetValidRegionsString(cloud)
-				log.Error(fmt.Sprintf("Invalid region '%s' for %s. Valid regions are: %s", region, cloud, validRegions))
-				return
-			}
-
-			// Check for tiny instances that have insufficient resources
-			if cloudtypes.IsInstanceTypeTooSmall(cloud, instanceType) {
-				log.Error(fmt.Sprintf("Small instances have insufficient resources to function properly. You specified instance type of %v for %v.", instanceType, cloud))
-				return
+				// Check for tiny instances that have insufficient resources
+				if cloudtypes.IsInstanceTypeTooSmall(cloud, instanceType) {
+					log.Error(requestid.FormatError(fmt.Sprintf("Small instances have insufficient resources to function properly. You specified instance type of %v for %v.", instanceType, cloud)))
+					return
+				}
 			}
 
 			// Validate setup command for common issues
@@ -230,7 +185,7 @@ func NewRunCmd() *cobra.Command {
 				log.Info(fmt.Sprintf("Creating output directory: %s", outputPath))
 				err = os.MkdirAll(outputPath, os.ModePerm)
 				if err != nil {
-					log.Error(fmt.Sprintf("Failed to create output directory: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Failed to create output directory: %v", err)))
 					return
 				}
 			}
@@ -238,11 +193,11 @@ func NewRunCmd() *cobra.Command {
 			// Check if the output directory is empty
 			isEmpty, err := dirutil.IsDirEmpty(outputPath)
 			if err != nil {
-				log.Error(fmt.Sprintf("Failed to read output directory: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to read output directory: %v", err)))
 				return
 			}
 			if !isEmpty {
-				log.Error(fmt.Sprintf("Output directory '%s' is not empty. Please set a different output directory using the --mount flag or clear the existing directory.", outputPath))
+				log.Error(requestid.FormatError(fmt.Sprintf("Output directory '%s' is not empty. Please set a different output directory using the --mount flag or clear the existing directory.", outputPath)))
 				return
 			}
 
@@ -256,7 +211,7 @@ func NewRunCmd() *cobra.Command {
 			if storageSizeStr != "" {
 				storageBytes, err := storageutil.ParseStorageSize(storageSizeStr)
 				if err != nil {
-					log.Error(fmt.Sprintf("Invalid storage size format: %v", err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Invalid storage size format: %v", err)))
 					return
 				}
 				storageSizeGiB = storageBytes / (1024 * 1024 * 1024) // Convert bytes to GiB
@@ -275,7 +230,7 @@ func NewRunCmd() *cobra.Command {
 			zipPath := "Adviser-Cloudproxy-User-Workdir.zip"
 			exclusions := []string{mountDir} // Exclude the output directory from the zip
 			if err := ziputil.CreateZipFileWithExclusions(zipPath, workDir, exclusions); err != nil {
-				log.Error(fmt.Sprintf("Failed to create zipFile=%v for workDir=%v: %v", zipPath, workDir, err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create zipFile=%v for workDir=%v: %v", zipPath, workDir, err)))
 				os.Remove(zipPath)
 				return
 			} else {
@@ -286,8 +241,8 @@ func NewRunCmd() *cobra.Command {
 			var acpRequestBody bytes.Buffer
 			writer := multipart.NewWriter(&acpRequestBody)
 
-			// Only prompt for region if we don't have one from flags or selected cluster
-			if region == "" {
+			// Only prompt for region when no cluster ID is specified
+			if clusterID == "" && region == "" {
 				// If cloud is set, prompt with appropriate default
 				if cloud != "" {
 					fields := []utils.Field{
@@ -305,52 +260,41 @@ func NewRunCmd() *cobra.Command {
 				}
 			}
 
-			var acpRequestFields map[string]string
+			// Prepare request fields for backend
+			acpRequestFields := map[string]string{
+				"work_dir": workDir,
+				"setup":    setup,
+				"run":      runCommand,
+				"mount":    mountDir,
+			}
 
-			if needToCreateCluster {
-				// Creating a new cluster
-				log.Info("Creating a new cluster with the specified parameters")
-
-				acpRequestFields = map[string]string{
-					"cloud":         cloud,
-					"region":        region,
-					"instance_type": instanceType,
-					"work_dir":      workDir,
-					"setup":         setup,
-					"run":           runCommand,
-					"mount":         mountDir,
-				}
-
-				// Add storage parameters if provided
-				if storageType != "" {
-					acpRequestFields["storage_type"] = storageType
-				}
-				if storageSizeStr != "" {
-					acpRequestFields["storage_size_gib"] = fmt.Sprintf("%d", storageSizeGiB)
-				}
+			// Add cluster ID if specified (backend handles cluster selection)
+			if clusterID != "" {
+				acpRequestFields["cluster_id"] = clusterID
 			} else {
-				// Using existing cluster
-				log.Info(fmt.Sprintf("Using existing cluster %s", clusterID))
-				acpRequestFields = map[string]string{
-					"cluster_id": clusterID,
-					"work_dir":   workDir,
-					"setup":      setup,
-					"run":        runCommand,
-					"mount":      mountDir,
+				// No cluster ID - provide cloud/region/instance-type for potential cluster creation
+				if cloud != "" {
+					acpRequestFields["cloud"] = cloud
 				}
+				if region != "" {
+					acpRequestFields["region"] = region
+				}
+				if instanceType != "" {
+					acpRequestFields["instance_type"] = instanceType
+				}
+			}
 
-				// Add storage parameters if provided
-				if storageType != "" {
-					acpRequestFields["storage_type"] = storageType
-				}
-				if storageSizeStr != "" {
-					acpRequestFields["storage_size"] = storageSizeStr
-				}
+			// Add storage parameters if provided
+			if storageType != "" {
+				acpRequestFields["storage_type"] = storageType
+			}
+			if storageSizeStr != "" {
+				acpRequestFields["storage_size_gib"] = fmt.Sprintf("%d", storageSizeGiB)
 			}
 
 			for key, value := range acpRequestFields {
 				if err := writer.WriteField(key, value); err != nil {
-					log.Error(fmt.Sprintf("Error writing field %s: %v", key, err))
+					log.Error(requestid.FormatError(fmt.Sprintf("Error writing field %s: %v", key, err)))
 					os.Remove(zipPath)
 					return
 				}
@@ -359,20 +303,20 @@ func NewRunCmd() *cobra.Command {
 			// Add zip file
 			zipFile, err := os.Open(zipPath)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error opening zip file: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error opening zip file: %v", err)))
 				os.Remove(zipPath)
 				return
 			}
 			defer zipFile.Close()
 			part, err := writer.CreateFormFile("zip_file", zipPath)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error creating form file: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error creating form file: %v", err)))
 				os.Remove(zipPath)
 				return
 			}
 			_, err = io.Copy(part, zipFile)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error copying zip file: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error copying zip file: %v", err)))
 				os.Remove(zipPath)
 				return
 			}
@@ -381,7 +325,7 @@ func NewRunCmd() *cobra.Command {
 			// Create request to execute job
 			runReq, err := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/job/run/", acpURL), &acpRequestBody)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error creating request: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error creating request: %v", err)))
 				os.Remove(zipPath)
 				return
 			}
@@ -393,7 +337,7 @@ func NewRunCmd() *cobra.Command {
 			client := &http.Client{}
 			runResp, err := client.Do(runReq)
 			if err != nil {
-				log.Error(fmt.Sprintf("Error sending request: %v", err))
+				log.Error(requestid.FormatError(fmt.Sprintf("Error sending request: %v", err)))
 				os.Remove(zipPath)
 				return
 			}
@@ -401,7 +345,7 @@ func NewRunCmd() *cobra.Command {
 
 			if runResp.StatusCode != http.StatusOK {
 				body, _ := io.ReadAll(runResp.Body)
-				fmt.Printf("Non-OK response: %s\n%s\n", runResp.Status, htmlutil.FormatResponseBody(body))
+				log.Error(requestid.FormatError(fmt.Sprintf("Job execution failed: %s - %s", runResp.Status, htmlutil.FormatResponseBody(body))))
 				os.Remove(zipPath)
 				return
 			}
