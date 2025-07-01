@@ -64,6 +64,11 @@ func NewInviteCmd() *cobra.Command {
 				return
 			}
 
+			// Get email from positional argument first, then flag, then prompt
+			if len(args) > 0 && email == "" {
+				email = args[0]
+			}
+
 			// Get name from flag or prompt the user
 			if name == "" {
 				nameField := utils.Field{
