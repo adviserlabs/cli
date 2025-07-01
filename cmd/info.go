@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -33,6 +34,23 @@ type UserProfile struct {
 	Organization struct {
 		Name string `json:"name"`
 	} `json:"organization"`
+}
+
+// removeOrgPrefix removes three-letter prefix and dash from organization names
+// e.g., "ABC-Company Name" becomes "Company Name"
+func removeOrgPrefix(orgName string) string {
+	// Check if the organization name matches the pattern: 3 letters + dash + rest
+	if len(orgName) > 4 && strings.Contains(orgName, "-") {
+		parts := strings.SplitN(orgName, "-", 2)
+		if len(parts) == 2 && len(parts[0]) == 3 {
+			// Check if first part is exactly 3 letters
+			firstPart := strings.ToUpper(parts[0])
+			if len(firstPart) == 3 {
+				return strings.TrimSpace(parts[1])
+			}
+		}
+	}
+	return orgName
 }
 
 // GetPlatformInfo returns the platform (OS and architecture) the binary is running on, version, and other useful info
@@ -95,7 +113,7 @@ func NewCliInfoCmd() *cobra.Command {
 										// Successfully got user profile data
 										userName = userProfile.Name
 										userEmail = userProfile.Email
-										orgName = userProfile.Organization.Name
+										orgName = removeOrgPrefix(userProfile.Organization.Name)
 										apiCallSuccessful = true
 									}
 								}
@@ -118,7 +136,7 @@ func NewCliInfoCmd() *cobra.Command {
 					userEmail = fmt.Sprintf("%s (Not Logged In)", cachedEmail)
 				}
 				if cachedOrg != "" {
-					orgName = fmt.Sprintf("%s (Not Logged In)", cachedOrg)
+					orgName = fmt.Sprintf("%s (Not Logged In)", removeOrgPrefix(cachedOrg))
 				}
 			}
 

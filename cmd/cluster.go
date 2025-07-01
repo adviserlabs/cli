@@ -77,47 +77,74 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 	if backendURL == "" {
 		backendURL = "https://acp.prod.adviser.sh"
 	}
-	// Choose endpoint based on organization-wide flag
-	var listClustersURL string
-	if filter.OrganizationWide {
-		listClustersURL = fmt.Sprintf("%s/api/v1/clusters/org", backendURL)
-	} else {
-		listClustersURL = fmt.Sprintf("%s/api/v1/users/clusters/", backendURL)
-	}
 
-	// Fetch the clusters from backend
-	client := &http.Client{}
-	req, err := http.NewRequest("GET", listClustersURL, nil)
-	if err != nil {
-		return nil, fmt.Errorf("error creating request: %v", err)
-	}
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
-	requestid.AddToRequest(req)
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("error fetching clusters: %v", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		if resp.StatusCode >= 400 && resp.StatusCode < 500 {
-			log.Info("You probably need to login again or sign up first.")
-			log.Debug(fmt.Sprintf("4xx error: status=%d, response=%s", resp.StatusCode, string(body)))
-		} else if resp.StatusCode >= 500 {
-			log.Error(requestid.FormatError("An uncertain error occurred on the server, contact support@adviser.sh."))
-			log.Debug(fmt.Sprintf("5xx error: status=%d, response=%s", resp.StatusCode, string(body)))
-		} else {
-			fmt.Printf("Non-OK response: %s\n%s\n", resp.Status, htmlutil.FormatResponseBody(body))
+	// Helper function to fetch clusters from a specific endpoint
+	fetchClustersFromEndpoint := func(endpoint string) ([]map[string]interface{}, error) {
+		client := &http.Client{}
+		req, err := http.NewRequest("GET", endpoint, nil)
+		if err != nil {
+			return nil, fmt.Errorf("error creating request: %v", err)
 		}
-		return nil, fmt.Errorf("Failed to retrieve clusters: status=%d, response=%s", resp.StatusCode, string(body))
+		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+		requestid.AddToRequest(req)
+
+		resp, err := client.Do(req)
+		if err != nil {
+			return nil, fmt.Errorf("error fetching clusters: %v", err)
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			body, _ := io.ReadAll(resp.Body)
+			if resp.StatusCode >= 400 && resp.StatusCode < 500 {
+				log.Info("You probably need to login again or sign up first.")
+				log.Debug(fmt.Sprintf("4xx error: status=%d, response=%s", resp.StatusCode, string(body)))
+			} else if resp.StatusCode >= 500 {
+				log.Error(requestid.FormatError("An uncertain error occurred on the server, contact support@adviser.sh."))
+				log.Debug(fmt.Sprintf("5xx error: status=%d, response=%s", resp.StatusCode, string(body)))
+			} else {
+				fmt.Printf("Non-OK response: %s\n%s\n", resp.Status, htmlutil.FormatResponseBody(body))
+			}
+			return nil, fmt.Errorf("Failed to retrieve clusters: status=%d, response=%s", resp.StatusCode, string(body))
+		}
+
+		// Parse the response
+		var clusters []map[string]interface{}
+		if err := json.NewDecoder(resp.Body).Decode(&clusters); err != nil {
+			return nil, fmt.Errorf("error parsing response: %v", err)
+		}
+		return clusters, nil
 	}
 
-	// Parse the response
 	var clusters []map[string]interface{}
-	if err := json.NewDecoder(resp.Body).Decode(&clusters); err != nil {
-		return nil, fmt.Errorf("error parsing response: %v", err)
+	
+	if filter.OrganizationWide {
+		// Fetch both user clusters and org clusters, then combine them
+		userClustersURL := fmt.Sprintf("%s/api/v1/users/clusters/", backendURL)
+		orgClustersURL := fmt.Sprintf("%s/api/v1/clusters/org?include_deleted=true", backendURL)
+		
+		// Fetch user clusters
+		userClusters, err := fetchClustersFromEndpoint(userClustersURL)
+		if err != nil {
+			return nil, fmt.Errorf("error fetching user clusters: %v", err)
+		}
+		
+		// Fetch org clusters
+		orgClusters, err := fetchClustersFromEndpoint(orgClustersURL)
+		if err != nil {
+			return nil, fmt.Errorf("error fetching org clusters: %v", err)
+		}
+		
+		// Combine both sets
+		clusters = append(userClusters, orgClusters...)
+	} else {
+		// Just fetch user clusters
+		userClustersURL := fmt.Sprintf("%s/api/v1/users/clusters/", backendURL)
+		var err error
+		clusters, err = fetchClustersFromEndpoint(userClustersURL)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Check if there are clusters
