@@ -448,7 +448,8 @@ func NewClusterCmd() *cobra.Command {
 					workDirValue = "." // Default if not provided
 				}
 
-				defaultSetup := "echo 'NoSetupAtClusterCreate'"
+				// I think Sky needs setup cmd on cluster create so make it a no-op
+				defaultSetup := "echo 'Adviser Empty Cluster Setup'"
 
 				// Check for Python
 				_, reqTxtErr := os.Stat(filepath.Join(workDirValue, "requirements.txt"))
@@ -498,6 +499,12 @@ func NewClusterCmd() *cobra.Command {
 			}
 			if setup != "" {
 				clusterCreateInfo["setup"] = setup
+			}
+			
+			// Check if setup command from input is empty and substitute with echo command
+			if setupFromInput, exists := clusterCreateInfo["setup"]; exists && setupFromInput == "" {
+				clusterCreateInfo["setup"] = "echo 'Adviser Empty Cluster Setup'"
+				log.Info("Cluster setup command cannot be blank. Using simple echo command which is quick and has no side-effects.")
 			}
 
 			// Validate storage size if provided and convert to GiB

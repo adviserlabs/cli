@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -430,7 +429,7 @@ func NewJobCmd() *cobra.Command {
 		Long:  "Download results from a completed job",
 		Args:  cobra.ExactArgs(1),
 		Run: func(cmd *cobra.Command, args []string) {
-			log.Debug("Running job download command")
+			log.Info("Running job download command")
 
 			jobID := args[0]
 			destination, _ := cmd.Flags().GetString("destination")
@@ -578,9 +577,9 @@ func NewJobCmd() *cobra.Command {
 						// Get the relative path and create directories if needed
 						key := *obj.Key
 						
-						// Skip files named "Adviser_Output_Directory"
-						if strings.Contains(key, "Adviser_Output_Directory") {
-							log.Debug(fmt.Sprintf("Skipping file: %s (contains 'Adviser_Output_Directory')", key))
+						// Skip files named exactly "Adviser_Output_Directory"
+						if filepath.Base(key) == "Adviser_Output_Directory" {
+							log.Debug(fmt.Sprintf("Skipping file: %s (exact match 'Adviser_Output_Directory')", key))
 							continue
 						}
 						
@@ -735,7 +734,7 @@ func NewJobCmd() *cobra.Command {
 				}
 
 				if totalObjects > 0 {
-					log.Info(fmt.Sprintf("Successfully downloaded %d files from S3 bucket %s to %s", totalObjects, bucketName, destination))
+					log.Info(fmt.Sprintf("Received %d objects from AWS storage to local directory '%s'.", totalObjects, destination))
 				} else {
 					log.Info(fmt.Sprintf("No files to download from S3 bucket %s - bucket is empty", bucketName))
 				}
@@ -802,7 +801,10 @@ func NewJobCmd() *cobra.Command {
 					return
 				}
 
-				downloadAllBlobs(client, bucketName, destination)
+				totalObjects := downloadAllBlobs(client, bucketName, destination)
+				if totalObjects > 0 {
+					log.Info(fmt.Sprintf("Received %d objects from Azure storage to local directory '%s'.", totalObjects, destination))
+				}
 
 			} else {
 				log.Error(requestid.FormatError(fmt.Sprintf("Unsupported cloud provider: %s", cloud)))
@@ -833,48 +835,55 @@ func NewJobCmd() *cobra.Command {
 
 // Downloads a single blob to a local file
 func downloadBlobToFile(client *azblob.Client, containerName string, blobName string, downloadPath string) {
+	log := logger.GetLogger()
 	file, err := os.Create(downloadPath)
 	if err != nil {
-		log.Printf("Failed to create file %s: %v", downloadPath, err)
+		log.Error(requestid.FormatError(fmt.Sprintf("Failed to create file %s: %v", downloadPath, err)))
 		return
 	}
 	defer file.Close()
 
 	_, err = client.DownloadFile(context.TODO(), containerName, blobName, file, nil)
 	if err != nil {
-		log.Printf("Failed to download blob %s: %v", blobName, err)
+		log.Error(requestid.FormatError(fmt.Sprintf("Failed to download blob %s: %v", blobName, err)))
 		return
 	}
-	log.Printf("Downloaded: %s", blobName)
+	log.Debug(fmt.Sprintf("Downloaded: %s", blobName))
 }
 
-// Downloads all blobs in a container to a local directory
-func downloadAllBlobs(client *azblob.Client, containerName string, downloadDir string) {
+// Downloads all files in Azure storage container to a local directory
+func downloadAllBlobs(client *azblob.Client, containerName string, downloadDir string) int {
+	log := logger.GetLogger()
 	pager := client.NewListBlobsFlatPager(containerName, nil)
+	totalObjects := 0
 
 	for pager.More() {
 		page, err := pager.NextPage(context.TODO())
 		if err != nil {
-			log.Fatalf("Failed to list blobs: %v", err)
+			log.Error(requestid.FormatError(fmt.Sprintf("Failed to list blobs: %v", err)))
+			return 0
 		}
 		for _, blob := range page.Segment.BlobItems {
 			blobName := *blob.Name
 			
-			// Skip files named "Adviser_Output_Directory"
-			if strings.Contains(blobName, "Adviser_Output_Directory") {
-				log.Printf("Skipping blob: %s (contains 'Adviser_Output_Directory')", blobName)
+			// Skip files named exactly "Adviser_Output_Directory"
+			if filepath.Base(blobName) == "Adviser_Output_Directory" {
+				log.Debug(fmt.Sprintf("Skipping file: %s (exact match 'Adviser_Output_Directory')", blobName))
 				continue
 			}
+			
+			totalObjects++
 			
 			localPath := filepath.Join(downloadDir, blobName)
 
 			// Ensure subdirectories exist if blobName contains "/"
 			if err := os.MkdirAll(filepath.Dir(localPath), os.ModePerm); err != nil {
-				log.Printf("Failed to create directories for %s: %v", localPath, err)
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create directories for %s: %v", localPath, err)))
 				continue
 			}
 
 			downloadBlobToFile(client, containerName, blobName, localPath)
 		}
 	}
+	return totalObjects
 }
