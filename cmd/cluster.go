@@ -52,6 +52,7 @@ type ClusterFilter struct {
 	CloudProvider      string
 	OutputFormat       string
 	ShowingAllStatuses bool // True when --status=all is explicitly specified
+	OrganizationWide   bool // True when --org flag is used
 }
 
 // ListClusters retrieves and optionally filters clusters for the current user.
@@ -76,7 +77,13 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 	if backendURL == "" {
 		backendURL = "https://acp.prod.adviser.sh"
 	}
-	listClustersURL := fmt.Sprintf("%s/api/v1/users/clusters/", backendURL)
+	// Choose endpoint based on organization-wide flag
+	var listClustersURL string
+	if filter.OrganizationWide {
+		listClustersURL = fmt.Sprintf("%s/api/v1/clusters/org", backendURL)
+	} else {
+		listClustersURL = fmt.Sprintf("%s/api/v1/users/clusters/", backendURL)
+	}
 
 	// Fetch the clusters from backend
 	client := &http.Client{}
@@ -500,7 +507,7 @@ func NewClusterCmd() *cobra.Command {
 			if setup != "" {
 				clusterCreateInfo["setup"] = setup
 			}
-			
+
 			// Check if setup command from input is empty and substitute with echo command
 			if setupFromInput, exists := clusterCreateInfo["setup"]; exists && setupFromInput == "" {
 				clusterCreateInfo["setup"] = "echo 'Adviser Empty Cluster Setup'"
@@ -724,6 +731,7 @@ func NewClusterCmd() *cobra.Command {
 			region, _ := cmd.Flags().GetString("region")
 			cloudRaw, _ := cmd.Flags().GetString("cloud")
 			outputFormat, _ := cmd.Flags().GetString("output")
+			organizationWide, _ := cmd.Flags().GetBool("org")
 
 			// Only normalize cloud provider if explicitly provided
 			var cloudProvider string
@@ -764,6 +772,7 @@ func NewClusterCmd() *cobra.Command {
 				CloudProvider:      cloudProvider,
 				OutputFormat:       outputFormat,
 				ShowingAllStatuses: showingAllStatuses,
+				OrganizationWide:   organizationWide,
 			}
 
 			// Get filtered clusters
@@ -771,6 +780,19 @@ func NewClusterCmd() *cobra.Command {
 			if err != nil {
 				log.Error(requestid.FormatError(err.Error()))
 				return
+			}
+
+			// If no clusters returned and not using --org flag, try organization-wide listing
+			if len(clusters) == 0 && !organizationWide {
+				log.Warning(requestid.FormatWarning("You do not have any clusters. Listing all clusters in your organization."))
+
+				// Retry with organization-wide flag
+				filter.OrganizationWide = true
+				clusters, err = ListClusters(filter)
+				if err != nil {
+					log.Error(requestid.FormatError(err.Error()))
+					return
+				}
 			}
 
 			// Render the output in the requested format
@@ -785,6 +807,7 @@ func NewClusterCmd() *cobra.Command {
 	listCmd.Flags().String("region", "", "Filter clusters by region (substring match)")
 	listCmd.Flags().String("cloud", "", "Filter clusters by cloud provider (substring match)")
 	listCmd.Flags().String("output", "table", "Output format: table, json, or csv (default: table)")
+	listCmd.Flags().Bool("org", false, "List all clusters in your organization instead of just your own")
 
 	// Add flags for delete command
 	deleteCmd.Flags().String("id", "", "Cluster ID to delete")

@@ -42,7 +42,7 @@ func (m inputModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// Get the raw input value first
 			rawInput := m.textInput.Value()
 			var input string
-			
+
 			// Allow single space as a way to force empty value
 			if rawInput == " " {
 				input = ""

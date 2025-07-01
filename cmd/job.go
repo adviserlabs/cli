@@ -576,13 +576,13 @@ func NewJobCmd() *cobra.Command {
 						objectNames = append(objectNames, *obj.Key)
 						// Get the relative path and create directories if needed
 						key := *obj.Key
-						
+
 						// Skip files named exactly "Adviser_Output_Directory"
 						if filepath.Base(key) == "Adviser_Output_Directory" {
 							log.Debug(fmt.Sprintf("Skipping file: %s (exact match 'Adviser_Output_Directory')", key))
 							continue
 						}
-						
+
 						destPath := fmt.Sprintf("%s/%s", destination, key)
 
 						// Create parent directories if they don't exist
@@ -865,15 +865,15 @@ func downloadAllBlobs(client *azblob.Client, containerName string, downloadDir s
 		}
 		for _, blob := range page.Segment.BlobItems {
 			blobName := *blob.Name
-			
+
 			// Skip files named exactly "Adviser_Output_Directory"
 			if filepath.Base(blobName) == "Adviser_Output_Directory" {
 				log.Debug(fmt.Sprintf("Skipping file: %s (exact match 'Adviser_Output_Directory')", blobName))
 				continue
 			}
-			
+
 			totalObjects++
-			
+
 			localPath := filepath.Join(downloadDir, blobName)
 
 			// Ensure subdirectories exist if blobName contains "/"
