@@ -117,24 +117,24 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 	}
 
 	var clusters []map[string]interface{}
-	
+
 	if filter.OrganizationWide {
 		// Fetch both user clusters and org clusters, then combine them
 		userClustersURL := fmt.Sprintf("%s/api/v1/users/clusters/", backendURL)
 		orgClustersURL := fmt.Sprintf("%s/api/v1/clusters/org?include_deleted=true", backendURL)
-		
+
 		// Fetch user clusters
 		userClusters, err := fetchClustersFromEndpoint(userClustersURL)
 		if err != nil {
 			return nil, fmt.Errorf("error fetching user clusters: %v", err)
 		}
-		
+
 		// Fetch org clusters
 		orgClusters, err := fetchClustersFromEndpoint(orgClustersURL)
 		if err != nil {
 			return nil, fmt.Errorf("error fetching org clusters: %v", err)
 		}
-		
+
 		// Combine both sets
 		clusters = append(userClusters, orgClusters...)
 	} else {
@@ -399,6 +399,7 @@ func NewClusterCmd() *cobra.Command {
 			workDir, _ := cmd.Flags().GetString("workdir")
 			setup, _ := cmd.Flags().GetString("setup")
 			storageSizeStr, _ := cmd.Flags().GetString("storage-size")
+			imageID, _ := cmd.Flags().GetString("image-id")
 
 			// Only prompt for values that weren't provided as flags
 			fields := []utils.Field{}
@@ -533,6 +534,9 @@ func NewClusterCmd() *cobra.Command {
 			}
 			if setup != "" {
 				clusterCreateInfo["setup"] = setup
+			}
+			if imageID != "" {
+				clusterCreateInfo["image_id"] = imageID
 			}
 
 			// Check if setup command from input is empty and substitute with echo command
@@ -847,6 +851,7 @@ func NewClusterCmd() *cobra.Command {
 	createCmd.Flags().String("workdir", "", "Working directory to upload to the cluster")
 	createCmd.Flags().String("setup", "", "Setup command to run in the cluster")
 	createCmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
+	createCmd.Flags().String("image-id", "", "OS image ID for the instance (mainly for AWS)")
 
 	// Status subcommand
 	statusCmd := &cobra.Command{

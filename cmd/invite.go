@@ -160,7 +160,7 @@ func NewInviteCmd() *cobra.Command {
 				}
 
 				log.Info(fmt.Sprintf("%s", inviteResp.Message))
-				log.Info(fmt.Sprintf("Invitation sent successfully to %s. Have them look for a PASSWORD RESET EMAIL from Auth0/Okta. That will allow them to set password.", inviteResp.User.Email))
+				log.Info(fmt.Sprintf("Invitation sent successfully to %s. They should see an email titled 'Welcome to Adviser' from 'noreply@adviser.sh'", inviteResp.User.Email))
 			} else {
 				body, _ := io.ReadAll(resp.Body)
 				log.Error(requestid.FormatError(fmt.Sprintf("Failed to invite user. Status code: %d", resp.StatusCode)))
