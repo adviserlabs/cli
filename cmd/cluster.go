@@ -52,6 +52,7 @@ type ClusterFilter struct {
 	CloudProvider      string
 	OutputFormat       string
 	ShowingAllStatuses bool // True when --status=all is explicitly specified
+	OrganizationWide   bool // True when --org flag is used
 }
 
 // ListClusters retrieves and optionally filters clusters for the current user.
@@ -76,41 +77,74 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 	if backendURL == "" {
 		backendURL = "https://acp.prod.adviser.sh"
 	}
-	listClustersURL := fmt.Sprintf("%s/api/v1/users/clusters/", backendURL)
 
-	// Fetch the clusters from backend
-	client := &http.Client{}
-	req, err := http.NewRequest("GET", listClustersURL, nil)
-	if err != nil {
-		return nil, fmt.Errorf("error creating request: %v", err)
-	}
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
-	requestid.AddToRequest(req)
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("error fetching clusters: %v", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		if resp.StatusCode >= 400 && resp.StatusCode < 500 {
-			log.Info("You probably need to login again or sign up first.")
-			log.Debug(fmt.Sprintf("4xx error: status=%d, response=%s", resp.StatusCode, string(body)))
-		} else if resp.StatusCode >= 500 {
-			log.Error(requestid.FormatError("An uncertain error occurred on the server, contact support@adviser.sh."))
-			log.Debug(fmt.Sprintf("5xx error: status=%d, response=%s", resp.StatusCode, string(body)))
-		} else {
-			fmt.Printf("Non-OK response: %s\n%s\n", resp.Status, htmlutil.FormatResponseBody(body))
+	// Helper function to fetch clusters from a specific endpoint
+	fetchClustersFromEndpoint := func(endpoint string) ([]map[string]interface{}, error) {
+		client := &http.Client{}
+		req, err := http.NewRequest("GET", endpoint, nil)
+		if err != nil {
+			return nil, fmt.Errorf("error creating request: %v", err)
 		}
-		return nil, fmt.Errorf("Failed to retrieve clusters: status=%d, response=%s", resp.StatusCode, string(body))
+		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+		requestid.AddToRequest(req)
+
+		resp, err := client.Do(req)
+		if err != nil {
+			return nil, fmt.Errorf("error fetching clusters: %v", err)
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			body, _ := io.ReadAll(resp.Body)
+			if resp.StatusCode >= 400 && resp.StatusCode < 500 {
+				log.Info("You probably need to login again or sign up first.")
+				log.Debug(fmt.Sprintf("4xx error: status=%d, response=%s", resp.StatusCode, string(body)))
+			} else if resp.StatusCode >= 500 {
+				log.Error(requestid.FormatError("An uncertain error occurred on the server, contact support@adviser.sh."))
+				log.Debug(fmt.Sprintf("5xx error: status=%d, response=%s", resp.StatusCode, string(body)))
+			} else {
+				fmt.Printf("Non-OK response: %s\n%s\n", resp.Status, htmlutil.FormatResponseBody(body))
+			}
+			return nil, fmt.Errorf("Failed to retrieve clusters: status=%d, response=%s", resp.StatusCode, string(body))
+		}
+
+		// Parse the response
+		var clusters []map[string]interface{}
+		if err := json.NewDecoder(resp.Body).Decode(&clusters); err != nil {
+			return nil, fmt.Errorf("error parsing response: %v", err)
+		}
+		return clusters, nil
 	}
 
-	// Parse the response
 	var clusters []map[string]interface{}
-	if err := json.NewDecoder(resp.Body).Decode(&clusters); err != nil {
-		return nil, fmt.Errorf("error parsing response: %v", err)
+
+	if filter.OrganizationWide {
+		// Fetch both user clusters and org clusters, then combine them
+		userClustersURL := fmt.Sprintf("%s/api/v1/users/clusters/", backendURL)
+		orgClustersURL := fmt.Sprintf("%s/api/v1/clusters/org?include_deleted=true", backendURL)
+
+		// Fetch user clusters
+		userClusters, err := fetchClustersFromEndpoint(userClustersURL)
+		if err != nil {
+			return nil, fmt.Errorf("error fetching user clusters: %v", err)
+		}
+
+		// Fetch org clusters
+		orgClusters, err := fetchClustersFromEndpoint(orgClustersURL)
+		if err != nil {
+			return nil, fmt.Errorf("error fetching org clusters: %v", err)
+		}
+
+		// Combine both sets
+		clusters = append(userClusters, orgClusters...)
+	} else {
+		// Just fetch user clusters
+		userClustersURL := fmt.Sprintf("%s/api/v1/users/clusters/", backendURL)
+		var err error
+		clusters, err = fetchClustersFromEndpoint(userClustersURL)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Check if there are clusters
@@ -365,6 +399,7 @@ func NewClusterCmd() *cobra.Command {
 			workDir, _ := cmd.Flags().GetString("workdir")
 			setup, _ := cmd.Flags().GetString("setup")
 			storageSizeStr, _ := cmd.Flags().GetString("storage-size")
+			imageID, _ := cmd.Flags().GetString("image-id")
 
 			// Only prompt for values that weren't provided as flags
 			fields := []utils.Field{}
@@ -448,7 +483,8 @@ func NewClusterCmd() *cobra.Command {
 					workDirValue = "." // Default if not provided
 				}
 
-				defaultSetup := "echo 'NoSetupAtClusterCreate'"
+				// I think Sky needs setup cmd on cluster create so make it a no-op
+				defaultSetup := "echo 'Adviser Empty Cluster Setup'"
 
 				// Check for Python
 				_, reqTxtErr := os.Stat(filepath.Join(workDirValue, "requirements.txt"))
@@ -498,6 +534,15 @@ func NewClusterCmd() *cobra.Command {
 			}
 			if setup != "" {
 				clusterCreateInfo["setup"] = setup
+			}
+			if imageID != "" {
+				clusterCreateInfo["image_id"] = imageID
+			}
+
+			// Check if setup command from input is empty and substitute with echo command
+			if setupFromInput, exists := clusterCreateInfo["setup"]; exists && setupFromInput == "" {
+				clusterCreateInfo["setup"] = "echo 'Adviser Empty Cluster Setup'"
+				log.Info("Cluster setup command cannot be blank. Using simple echo command which is quick and has no side-effects.")
 			}
 
 			// Validate storage size if provided and convert to GiB
@@ -717,6 +762,7 @@ func NewClusterCmd() *cobra.Command {
 			region, _ := cmd.Flags().GetString("region")
 			cloudRaw, _ := cmd.Flags().GetString("cloud")
 			outputFormat, _ := cmd.Flags().GetString("output")
+			organizationWide, _ := cmd.Flags().GetBool("org")
 
 			// Only normalize cloud provider if explicitly provided
 			var cloudProvider string
@@ -757,6 +803,7 @@ func NewClusterCmd() *cobra.Command {
 				CloudProvider:      cloudProvider,
 				OutputFormat:       outputFormat,
 				ShowingAllStatuses: showingAllStatuses,
+				OrganizationWide:   organizationWide,
 			}
 
 			// Get filtered clusters
@@ -764,6 +811,19 @@ func NewClusterCmd() *cobra.Command {
 			if err != nil {
 				log.Error(requestid.FormatError(err.Error()))
 				return
+			}
+
+			// If no clusters returned and not using --org flag, try organization-wide listing
+			if len(clusters) == 0 && !organizationWide {
+				log.Warning(requestid.FormatWarning("You do not have any clusters. Listing all clusters in your organization."))
+
+				// Retry with organization-wide flag
+				filter.OrganizationWide = true
+				clusters, err = ListClusters(filter)
+				if err != nil {
+					log.Error(requestid.FormatError(err.Error()))
+					return
+				}
 			}
 
 			// Render the output in the requested format
@@ -778,6 +838,7 @@ func NewClusterCmd() *cobra.Command {
 	listCmd.Flags().String("region", "", "Filter clusters by region (substring match)")
 	listCmd.Flags().String("cloud", "", "Filter clusters by cloud provider (substring match)")
 	listCmd.Flags().String("output", "table", "Output format: table, json, or csv (default: table)")
+	listCmd.Flags().Bool("org", false, "List all clusters in your organization instead of just your own")
 
 	// Add flags for delete command
 	deleteCmd.Flags().String("id", "", "Cluster ID to delete")
@@ -790,6 +851,7 @@ func NewClusterCmd() *cobra.Command {
 	createCmd.Flags().String("workdir", "", "Working directory to upload to the cluster")
 	createCmd.Flags().String("setup", "", "Setup command to run in the cluster")
 	createCmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
+	createCmd.Flags().String("image-id", "", "OS image ID for the instance (mainly for AWS)")
 
 	// Status subcommand
 	statusCmd := &cobra.Command{

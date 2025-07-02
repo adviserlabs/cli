@@ -39,12 +39,19 @@ func (m inputModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		switch msg.Type {
 		case tea.KeyEnter:
-			// Get the input value
-			input := strings.TrimSpace(m.textInput.Value())
+			// Get the raw input value first
+			rawInput := m.textInput.Value()
+			var input string
 
-			// Use default if input is empty and default is set
-			if input == "" && m.field.Default != "" {
-				input = m.field.Default
+			// Allow single space as a way to force empty value
+			if rawInput == " " {
+				input = ""
+			} else {
+				input = strings.TrimSpace(rawInput)
+				// Use default if input is empty and default is set
+				if input == "" && m.field.Default != "" {
+					input = m.field.Default
+				}
 			}
 
 			// Validate input if validator exists

@@ -69,7 +69,7 @@ func NewRunCmd() *cobra.Command {
 
 			// Unlike cluster create, setup should only happen if explicitly requested
 			if setup == "" {
-				setup = "echo 'NO-OP'"
+				setup = ""
 			}
 
 			// We need to find or create an appropriate cluster
@@ -197,7 +197,7 @@ func NewRunCmd() *cobra.Command {
 				return
 			}
 			if !isEmpty {
-				log.Error(requestid.FormatError(fmt.Sprintf("Output directory '%s' is not empty. Please set a different output directory using the --mount flag or clear the existing directory.", outputPath)))
+				log.Error(requestid.FormatError(fmt.Sprintf("Output directory '%s' on local workstation is not empty. Please set a different output directory using the --mount flag or clear the existing directory.", outputPath)))
 				return
 			}
 

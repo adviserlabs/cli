@@ -64,6 +64,11 @@ func NewInviteCmd() *cobra.Command {
 				return
 			}
 
+			// Get email from positional argument first, then flag, then prompt
+			if len(args) > 0 && email == "" {
+				email = args[0]
+			}
+
 			// Get name from flag or prompt the user
 			if name == "" {
 				nameField := utils.Field{
@@ -155,7 +160,7 @@ func NewInviteCmd() *cobra.Command {
 				}
 
 				log.Info(fmt.Sprintf("%s", inviteResp.Message))
-				log.Info(fmt.Sprintf("Invitation sent successfully to %s. Have them look for a PASSWORD RESET EMAIL from Auth0/Okta. That will allow them to set password.", inviteResp.User.Email))
+				log.Info(fmt.Sprintf("Invitation sent successfully to %s. They should see an email titled 'Welcome to Adviser' from 'noreply@adviser.sh'", inviteResp.User.Email))
 			} else {
 				body, _ := io.ReadAll(resp.Body)
 				log.Error(requestid.FormatError(fmt.Sprintf("Failed to invite user. Status code: %d", resp.StatusCode)))

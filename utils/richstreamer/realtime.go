@@ -37,6 +37,10 @@ func StreamRealtime(reader io.Reader) JobResult {
 		if strings.Contains(lowerLine, "exit code") && !strings.Contains(lowerLine, "exit code 0") {
 			jobSuccessful = false
 		}
+		// Check for general error/failure keywords
+		if strings.Contains(lowerLine, "error:") || strings.Contains(lowerLine, "failed") {
+			jobSuccessful = false
+		}
 	}
 
 	// Complete any pending progress line
