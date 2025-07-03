@@ -138,13 +138,13 @@ sign-darwin:
 	@for arch in arm64 amd64; do \
 		echo "Performing codesigning and notarization for (darwin, $$arch)"; \
 		echo "Signing binary..."; \
-		codesign -s "Developer ID Application: Adviser Labs Inc. (7SJSP86HCT)" -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch --options=runtime ; \
+		codesign -s "Developer ID Application: Adviser Labs Inc. (7SJSP86HCT)" -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch --options=runtime || exit 1; \
 		echo "Creating archive to notarize..."; \
-		zip "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
+		zip "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch || exit 1; \
 		echo "Creating archive to notarize..."; \
-		zip "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch; \
+		zip "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch || exit 1; \
 		echo "Submitting archive for Apple notarization (this can take a few minutes)..." ; \
-		xcrun notarytool submit "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" --apple-id ${AC_USERNAME} --password ${AC_PASSWORD} --team-id 7SJSP86HCT --wait ; \
+		xcrun notarytool submit "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" --apple-id ${AC_USERNAME} --password ${AC_PASSWORD} --team-id 7SJSP86HCT --wait || exit 1; \
 		rm -f "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip"; \
 		echo ""; \
 	done
@@ -153,8 +153,8 @@ sign-darwin:
 sign-windows:
 	@mkdir -p $(BUILD_DIR)/signed
 	@for arch in arm64 amd64; do \
-		java -jar $(CODE_SIGN_TOOL) sign -username="${SSLCOM_USERNAME}" -password="${SSLCOM_PASSWORD}" -input_file_path=$(BUILD_DIR)/$(BINARY_NAME)-windows-$${arch}.exe -output_dir_path=$(BUILD_DIR)/signed/ -program_name=Adviser -totp_secret="${SSLCOM_TOTP_SECRET}"; \
-		mv $(BUILD_DIR)/signed/$(BINARY_NAME)-windows-$${arch}.exe $(BUILD_DIR)/ ; \
+		java -jar $(CODE_SIGN_TOOL) sign -username="${SSLCOM_USERNAME}" -password="${SSLCOM_PASSWORD}" -input_file_path=$(BUILD_DIR)/$(BINARY_NAME)-windows-$${arch}.exe -output_dir_path=$(BUILD_DIR)/signed/ -program_name=Adviser -totp_secret="${SSLCOM_TOTP_SECRET}" || exit 1; \
+		mv $(BUILD_DIR)/signed/$(BINARY_NAME)-windows-$${arch}.exe $(BUILD_DIR)/ || exit 1; \
 	done
 	@rm -rf $(BUILD_DIR)/signed
 

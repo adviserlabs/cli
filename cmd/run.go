@@ -56,6 +56,7 @@ func NewRunCmd() *cobra.Command {
 			cluster, _ := cmd.Flags().GetString("id")
 			storageType, _ := cmd.Flags().GetString("storage-type")
 			storageSizeStr, _ := cmd.Flags().GetString("storage-size")
+			imageID, _ := cmd.Flags().GetString("image-id")
 
 			// Set defaults
 			if workDir == "" {
@@ -291,6 +292,10 @@ func NewRunCmd() *cobra.Command {
 			if storageSizeStr != "" {
 				acpRequestFields["storage_size_gib"] = fmt.Sprintf("%d", storageSizeGiB)
 			}
+			// Add image ID if provided
+			if imageID != "" {
+				acpRequestFields["image_id"] = imageID
+			}
 
 			for key, value := range acpRequestFields {
 				if err := writer.WriteField(key, value); err != nil {
@@ -375,6 +380,7 @@ func NewRunCmd() *cobra.Command {
 	runCmd.Flags().String("id", "", "Cluster ID of already-running cluster; without this a cluster will be chosen, or created")
 	runCmd.Flags().String("storage-type", "", "Type of storage to provision")
 	runCmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
+	runCmd.Flags().String("image-id", "", "OS image ID for the instance (mainly for AWS)")
 
 	return runCmd
 }
