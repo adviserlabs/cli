@@ -140,9 +140,9 @@ sign-darwin:
 		echo "Signing binary..."; \
 		codesign -s "Developer ID Application: Adviser Labs Inc. (7SJSP86HCT)" -v $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch --options=runtime || exit 1; \
 		echo "Creating archive to notarize..."; \
-		zip "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch || exit 1; \
+		zip "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch ; \
 		echo "Creating archive to notarize..."; \
-		zip "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch || exit 1; \
+		zip "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" $(BUILD_DIR)/$(BINARY_NAME)-darwin-$$arch ; \
 		echo "Submitting archive for Apple notarization (this can take a few minutes)..." ; \
 		xcrun notarytool submit "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip" --apple-id ${AC_USERNAME} --password ${AC_PASSWORD} --team-id 7SJSP86HCT --wait || exit 1; \
 		rm -f "$(BUILD_DIR)/$(BINARY_NAME)-darwin-$${arch}_signed.zip"; \
