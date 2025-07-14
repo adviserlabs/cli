@@ -68,6 +68,8 @@ ACP_URL=https://acp.prod.adviser.sh
 AIML_URL=https://aiml.prod.adviser.sh
 ```
 
+Setup Stripe mock service for testing if needed: See docs [here](https://github.com/adviserlabs/adviser-fe/blob/3dbc7b206b6b0a86ed699ffd6d78ed7501cc577b/README.md?plain=1#L61-L86)
+
 # CLI Documentation
 
 The CLI generates its own documentation in Markdown format. Run:
