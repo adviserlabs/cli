@@ -54,19 +54,19 @@ func GetCloudInstanceTypes() CloudInstanceTypes {
 		},
 		Azure: InstanceTypesByCategory{
 			Compute: []InstanceType{
-				{Name: "Standard_D2s_v3", Description: "2 vCPU, 8 GiB RAM", Default: true},
+				{Name: "Standard_B2ms", Description: "2 vCPU, 8 GiB RAM, burstable performance", Default: true},
+				{Name: "Standard_D2s_v5", Description: "2 vCPU, 8 GiB RAM, general purpose"},
 				{Name: "Standard_F4s_v2", Description: "4 vCPU, 8 GiB RAM, compute-optimized"},
-				{Name: "Standard_F8s_v2", Description: "8 vCPU, 16 GiB RAM, compute-optimized"},
 			},
 			GPU: []InstanceType{
-				{Name: "Standard_NC6s_v3", Description: "1 NVIDIA V100 GPU, 6 vCPU, 112 GiB RAM", Default: true},
-				{Name: "Standard_NC4as_T4_v3", Description: "1 NVIDIA T4 GPU, 4 vCPU, 28 GiB RAM"},
+				{Name: "Standard_NC4as_T4_v3", Description: "1 NVIDIA T4 GPU, 4 vCPU, 28 GiB RAM", Default: true},
 				{Name: "Standard_NC8as_T4_v3", Description: "1 NVIDIA T4 GPU, 8 vCPU, 56 GiB RAM"},
+				{Name: "Standard_NC16as_T4_v3", Description: "1 NVIDIA T4 GPU, 16 vCPU, 110 GiB RAM"},
 			},
 			Storage: []InstanceType{
-				{Name: "Standard_L4s", Description: "4 vCPU, 32 GiB RAM, SSD local disk", Default: true},
-				{Name: "Standard_L8s", Description: "8 vCPU, 64 GiB RAM, SSD local disk"},
-				{Name: "Standard_E4s_v3", Description: "4 vCPU, 32 GiB RAM, memory-optimized"},
+				{Name: "Standard_L8s_v3", Description: "8 vCPU, 64 GiB RAM, NVMe SSD storage-optimized", Default: true},
+				{Name: "Standard_L16s_v3", Description: "16 vCPU, 128 GiB RAM, NVMe SSD storage-optimized"},
+				{Name: "Standard_L8as_v3", Description: "8 vCPU, 64 GiB RAM, NVMe SSD storage-optimized (AMD)"},
 			},
 		},
 		GCP: InstanceTypesByCategory{

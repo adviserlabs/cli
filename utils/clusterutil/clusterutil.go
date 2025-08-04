@@ -10,6 +10,7 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/requestid"
+	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 )
 
 // validateAndExtractClusterID extracts numeric cluster ID from input and validates it
@@ -81,6 +82,23 @@ func DeleteCluster(clusterID string) error {
 		return fmt.Errorf("failed to delete cluster: status=%d, response=%s", resp.StatusCode, string(body))
 	}
 
-	log.Info("Cluster deleted successfully")
+	// Check if debug mode is enabled by checking LOG_LEVEL environment variable
+	isDebugMode := os.Getenv("LOG_LEVEL") == "DEBUG"
+
+	if isDebugMode {
+		// Stream response with rich formatting in real-time (like cluster create)
+		log.Info("Deleting cluster...")
+		log.Debug("About to call real-time rich streamer for cluster delete")
+		jobResult := richstreamer.StreamRealtime(resp.Body)
+		if jobResult.Error != nil {
+			return fmt.Errorf("cluster deletion failed: %v", jobResult.Error)
+		}
+		log.Debug("Real-time rich streamer completed for cluster delete")
+	} else {
+		// Default behavior - just consume the response body and show simple message
+		_, _ = io.Copy(io.Discard, resp.Body)
+		log.Info("Cluster deleted successfully")
+	}
+
 	return nil
 }
