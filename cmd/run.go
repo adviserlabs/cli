@@ -360,7 +360,7 @@ func NewRunCmd() *cobra.Command {
 
 			// Stream response with rich formatting in real-time
 			log.Info("Streaming job output:")
-			jobResult := richstreamer.StreamRealtime(runResp.Body)
+			jobResult := richstreamer.StreamRealtimeWithProgress(runResp.Body, clusterID)
 
 			if jobResult.Success {
 				log.Debug("Job probably succeeded as inferred from job output. For now we do not act on this information.")

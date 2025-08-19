@@ -4,18 +4,19 @@ import (
 	"bufio"
 	"fmt"
 	"io"
-	"log"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/adviserlabs/cli/golang/utils/envutil"
+	"github.com/adviserlabs/cli/golang/utils/logger"
 )
 
 // StreamRealtimeWithProgress processes an HTTP response stream with progress tracking
 // clusterID can be provided, or will be extracted from the stream
 func StreamRealtimeWithProgress(reader io.Reader, initialClusterID string) JobResult {
+	log := logger.GetLogger()
+	log.Debug(fmt.Sprintf("StreamRealtimeWithProgress started with initialClusterID: %s", initialClusterID))
 	streamer := NewStatefulStreamer()
 	scanner := bufio.NewScanner(reader)
 
@@ -31,20 +32,22 @@ func StreamRealtimeWithProgress(reader io.Reader, initialClusterID string) JobRe
 			progressKey := fmt.Sprintf("CLUSTER_%s_PROGRESS", clusterID)
 			envutil.UpdateEnvValue(progressKey, strconv.Itoa(progress))
 			// Debug logging
-			if os.Getenv("DEBUG") != "" {
-				log.Printf("Progress update: %s = %d%%", progressKey, progress)
-			}
+			log.Debug(fmt.Sprintf("Progress update: %s = %d%%", progressKey, progress))
 		}
 	}
 
 	updateJobProgress := func(newProgress int) {
-		if jobID != "" {
-			progressKey := fmt.Sprintf("JOB_%s_PROGRESS", jobID)
-			envutil.UpdateEnvValue(progressKey, strconv.Itoa(newProgress))
-			// Debug logging
-			if os.Getenv("DEBUG") != "" {
-				log.Printf("Job progress update: %s = %d%%", progressKey, newProgress)
+		if jobID != "" && clusterID != "" {
+			progressKey := fmt.Sprintf("CLUSTER_%s_JOB_%s_PROGRESS", clusterID, jobID)
+			log.Debug(fmt.Sprintf("Updating job progress: %s = %d%%", progressKey, newProgress))
+			err := envutil.UpdateEnvValue(progressKey, strconv.Itoa(newProgress))
+			if err != nil {
+				log.Debug(fmt.Sprintf("Error updating job progress: %v", err))
+			} else {
+				log.Debug("Successfully updated job progress in .env")
 			}
+		} else {
+			log.Debug(fmt.Sprintf("Cannot update job progress - missing jobID (%s) or clusterID (%s)", jobID, clusterID))
 		}
 	}
 
@@ -59,9 +62,10 @@ func StreamRealtimeWithProgress(reader io.Reader, initialClusterID string) JobRe
 		streamer.ProcessLine(line)
 
 		// Debug logging - show all lines when DEBUG is set
-		if os.Getenv("DEBUG") != "" {
-			log.Printf("Stream line: %s", line)
-		}
+		log.Debug(fmt.Sprintf("Stream line: %s", line))
+
+		// Track progress based on specific messages
+		lowerLine := strings.ToLower(line)
 
 		// Extract cluster ID if we don't have one yet
 		if clusterID == "" {
@@ -79,9 +83,7 @@ func StreamRealtimeWithProgress(reader io.Reader, initialClusterID string) JobRe
 				if matches := clusterIDRegex.FindStringSubmatch(line); len(matches) > 1 {
 					clusterID = matches[1]
 					// Debug logging
-					if os.Getenv("DEBUG") != "" {
-						log.Printf("Extracted cluster ID: %s from line: %s", clusterID, line)
-					}
+					log.Debug(fmt.Sprintf("Extracted cluster ID: %s from line: %s", clusterID, line))
 					updateProgress(1) // Set initial progress now that we have an ID
 					break
 				}
@@ -90,31 +92,26 @@ func StreamRealtimeWithProgress(reader io.Reader, initialClusterID string) JobRe
 
 		// Extract job ID if we don't have one yet
 		if jobID == "" && strings.Contains(lowerLine, "job submitted, id") {
-			// Look for "Job submitted, ID: 1234" pattern
-			jobIDRegex := regexp.MustCompile(`(?i)job\s+submitted,\s+id\s*:?\s*(\d+)`)
+			// Look for "Job submitted, ID: Adviser-772" pattern and extract just the numeric part
+			jobIDRegex := regexp.MustCompile(`(?i)job\s+submitted,\s+id\s*:?\s*[A-Za-z]*-?(\d+)`)
 			if matches := jobIDRegex.FindStringSubmatch(line); len(matches) > 1 {
 				jobID = matches[1]
 				// Debug logging
-				if os.Getenv("DEBUG") != "" {
-					log.Printf("Extracted job ID: %s from line: %s", jobID, line)
-				}
+				log.Debug(fmt.Sprintf("Extracted job ID: %s from line: %s", jobID, line))
+				log.Debug(fmt.Sprintf("ClusterID: %s, JobID: %s - attempting job progress update", clusterID, jobID))
 				updateJobProgress(10) // Set initial job progress
+			} else {
+				// Debug - log when regex doesn't match
+				log.Debug(fmt.Sprintf("Job ID regex did not match line: %s", line))
 			}
 		}
 
-		// Track progress based on specific messages
-		lowerLine := strings.ToLower(line)
-
 		// Update progress based on streaming messages
 		if strings.Contains(lowerLine, "starting cluster creation") {
-			if os.Getenv("DEBUG") != "" {
-				log.Printf("Found 'starting cluster creation' - updating to 5%%")
-			}
+			log.Debug("Found 'starting cluster creation' - updating to 5%")
 			updateProgress(5)
 		} else if strings.Contains(lowerLine, "launch command completed") {
-			if os.Getenv("DEBUG") != "" {
-				log.Printf("Found 'launch command completed' - updating to 20%%")
-			}
+			log.Debug("Found 'launch command completed' - updating to 20%")
 			updateProgress(20)
 		} else if strings.Contains(lowerLine, "is still initializing") {
 			if initializingCount == 0 {
