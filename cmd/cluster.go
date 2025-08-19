@@ -285,7 +285,7 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 
 	case "csv":
 		// Print as CSV
-		fmt.Println("ID,CLUSTER NAME,STATUS,CLOUD,INSTANCE_TYPE,INSTANCES,REGION,UPTIME")
+		fmt.Println("ID,CLUSTER NAME,STATUS,CLOUD,INSTANCE_TYPE,NODES,REGION,UPTIME")
 		for _, cluster := range clusters {
 			// Get values with safe fallbacks
 			regionVal := "N/A"
@@ -315,7 +315,7 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 	default: // "table" or any other unrecognized format
 		// Create a table for output
 		table := tablewriter.NewWriter(os.Stdout)
-		table.SetHeader([]string{"ID", "CLUSTER NAME", "STATUS", "CLOUD", "INSTANCE_TYPE", "INSTANCES", "REGION", "UPTIME"})
+		table.SetHeader([]string{"ID", "CLUSTER NAME", "STATUS", "CLOUD", "INSTANCE_TYPE", "NODES", "REGION", "UPTIME"})
 		table.SetBorder(false)
 		table.SetCenterSeparator("---")
 		table.SetColumnSeparator(" | ")
@@ -713,15 +713,21 @@ func NewClusterCmd() *cobra.Command {
 			// Delete the created zip file
 			os.Remove(zipPath)
 
-			// Stream response with rich formatting in real-time
+			// Stream response with rich formatting and progress tracking in real-time
 			log.Info("Creating cluster...")
-			log.Debug("About to call real-time rich streamer")
-			jobResult := richstreamer.StreamRealtime(resp.Body)
+			log.Debug("About to call real-time rich streamer with progress tracking")
+			
+			// Extract cluster ID from response headers or initial response
+			// For now, we'll use a placeholder - the real cluster ID should be extracted
+			// from the streaming response or response headers when available
+			clusterID := "" // Will be extracted from response when available
+			
+			jobResult := richstreamer.StreamRealtimeWithProgress(resp.Body, clusterID)
 			if jobResult.Error != nil {
 				log.Error(requestid.FormatError("Cluster Creation Failed! Contact Adviser Support."))
 				log.Error(requestid.FormatError(fmt.Sprintf("Failure Detail: %v\n", jobResult.Error)))
 			}
-			log.Debug("Real-time rich streamer completed")
+			log.Debug("Real-time rich streamer with progress tracking completed")
 		},
 	}
 

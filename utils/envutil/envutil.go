@@ -59,3 +59,29 @@ func UpdateEnvValue(key, value string) error {
 func GetEnvValue(key string) string {
 	return os.Getenv(key)
 }
+
+// GetEnvValueFromFile reads a value directly from the .env file (bypasses cached env vars)
+func GetEnvValueFromFile(key string) string {
+	envFile := ".env"
+	
+	file, err := os.Open(envFile)
+	if err != nil {
+		return ""
+	}
+	defer file.Close()
+	
+	keyPrefix := key + "="
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if strings.HasPrefix(line, keyPrefix) {
+			// Extract the value after the "="
+			if len(line) > len(keyPrefix) {
+				return line[len(keyPrefix):]
+			}
+			return ""
+		}
+	}
+	
+	return ""
+}

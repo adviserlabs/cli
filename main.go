@@ -70,6 +70,7 @@ func main() {
 	rootCmd.AddCommand(cmd.NewBillingCmd())
 	rootCmd.AddCommand(cmd.NewCliCmd())
 	rootCmd.AddCommand(cmd.NewAISuggestCmd())
+	rootCmd.AddCommand(cmd.NewStatusCmd())
 
 	// Execute the command
 	if err := rootCmd.Execute(); err != nil {
