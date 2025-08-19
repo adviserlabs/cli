@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -313,7 +314,14 @@ func getJobCounts() (map[string]int, error) {
 }
 
 func getStatusProgress(clusterID, status string) int {
-	// Try to get progress from .env file first (read directly from file to get latest values)
+	// For INUSE clusters, check for job progress first
+	if strings.ToUpper(status) == "INUSE" {
+		if jobProgress := getLatestJobProgress(clusterID); jobProgress != -1 {
+			return jobProgress
+		}
+	}
+
+	// Try to get cluster progress from .env file first (read directly from file to get latest values)
 	progressKey := fmt.Sprintf("CLUSTER_%s_PROGRESS", clusterID)
 	progressStr := envutil.GetEnvValueFromFile(progressKey)
 
@@ -328,7 +336,7 @@ func getStatusProgress(clusterID, status string) int {
 		case "READY":
 			progress = 100
 		case "INUSE":
-			progress = 33
+			progress = 10
 		case "PENDING":
 			progress = 50
 		case "DELETED":
@@ -348,6 +356,60 @@ func getStatusProgress(clusterID, status string) int {
 	}
 
 	return progress
+}
+
+func getLatestJobProgress(clusterID string) int {
+	// Read the entire .env file to find all job progress variables for this cluster
+	envFile := ".env"
+	file, err := os.Open(envFile)
+	if err != nil {
+		return -1 // No .env file
+	}
+	defer file.Close()
+
+	pattern := fmt.Sprintf("CLUSTER_%s_JOB_", clusterID)
+	maxJobID := -1
+	maxJobProgress := -1
+
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if strings.HasPrefix(line, pattern) && strings.Contains(line, "_PROGRESS=") {
+			// Extract job ID from CLUSTER_nnn_JOB_jjj_PROGRESS=p
+			parts := strings.Split(line, "=")
+			if len(parts) != 2 {
+				continue
+			}
+
+			// Extract job ID from the key
+			key := parts[0]
+			progressStr := parts[1]
+
+			// Parse job ID from CLUSTER_nnn_JOB_jjj_PROGRESS
+			jobIDStart := len(pattern)
+			progressStart := strings.Index(key, "_PROGRESS")
+			if progressStart == -1 || jobIDStart >= progressStart {
+				continue
+			}
+
+			jobIDStr := key[jobIDStart:progressStart]
+			if jobID, err := strconv.Atoi(jobIDStr); err == nil {
+				if jobID > maxJobID {
+					if progress, err := strconv.Atoi(progressStr); err == nil {
+						maxJobID = jobID
+						maxJobProgress = progress
+					}
+				}
+			}
+		}
+	}
+
+	// Debug output
+	if os.Getenv("DEBUG") != "" && maxJobProgress != -1 {
+		fmt.Printf("[DEBUG] Cluster %s: Found latest job progress: JOB_%d = %d%%\n", clusterID, maxJobID, maxJobProgress)
+	}
+
+	return maxJobProgress
 }
 
 func getStatusColor(status string) string {
