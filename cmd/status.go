@@ -358,9 +358,30 @@ func getStatusColor(status string) string {
 		return "\033[36m" // Cyan
 	case "PENDING":
 		return "\033[33m" // Yellow
+	case "DELETED":
+		return "\033[37m" // Grey (bright white)
 	default:
 		return "\033[37m" // White
 	}
+}
+
+func getLabelColor(status string) string {
+	switch status {
+	case "READY":
+		return "\033[32m" // Green
+	case "INUSE":
+		return "\033[36m" // Cyan
+	case "PENDING":
+		return "\033[33m" // Yellow
+	case "DELETED":
+		return "\033[90m" // Dark grey
+	default:
+		return "\033[37m" // White
+	}
+}
+
+func getBarColor() string {
+	return "\033[90m" // Dark grey for all bars
 }
 
 func renderStatusCardsToString(output *strings.Builder, cards []StatusCardData, maxJobs, maxNodes int) {
@@ -445,42 +466,82 @@ func renderCardRowToString(output *strings.Builder, cards []StatusCardData, maxN
 	}
 	output.WriteString("\r\n")
 	
-	// Print status line (37 characters content width, padded to 39)
+	// Print status line 
 	for i, card := range cards {
-		statusBar := generateBar(card.StatusProgress, contentWidth-12) // 37 - "     Status: " (12 chars)
-		line := fmt.Sprintf("     Status: %s", statusBar)
-		output.WriteString(fmt.Sprintf("%-*s", cardWidth, line)) // Pad to full card width (39)
+		// Format without colors first to ensure exact 39 chars
+		statusBar := generateBarPlain(card.StatusProgress, 25)
+		plainLine := fmt.Sprintf("     Status: %s", statusBar)
+		paddedLine := fmt.Sprintf("%-39s", plainLine) // Pad to exactly 39 chars
+		
+		// Now insert colors
+		labelColor := getLabelColor(card.Status)
+		barColor := getBarColor()
+		reset := "\033[0m"
+		
+		// Replace parts with colored versions
+		coloredLine := strings.Replace(paddedLine, "Status:", labelColor+"Status:"+reset, 1)
+		coloredLine = strings.Replace(coloredLine, strings.Repeat("•", (card.StatusProgress*25)/100), 
+			barColor+strings.Repeat("•", (card.StatusProgress*25)/100)+reset, 1)
+		
+		output.WriteString(coloredLine)
 		if i < len(cards)-1 {
 			output.WriteString("  ")
 		}
 	}
 	output.WriteString("\r\n")
 	
-	// Print jobs line (37 characters content width, padded to 39)
+	// Print jobs line
 	for i, card := range cards {
-		jobLabel := fmt.Sprintf("  Jobs (%02d):", card.JobCount)
-		barWidth := contentWidth - len(jobLabel)
-		jobBar := generateBar(card.JobCountPercent, barWidth)
-		line := fmt.Sprintf("%s %s", jobLabel, jobBar)
-		output.WriteString(fmt.Sprintf("%-*s", cardWidth, line)) // Pad to full card width (39)
+		// Format without colors first to ensure exact 39 chars
+		jobBar := generateCountBarPlain(card.JobCount, 25)
+		plainLine := fmt.Sprintf("  Jobs (%02d): %s", card.JobCount, jobBar)
+		paddedLine := fmt.Sprintf("%-39s", plainLine) // Pad to exactly 39 chars
+		
+		// Now insert colors
+		labelColor := getLabelColor(card.Status)
+		barColor := getBarColor()
+		reset := "\033[0m"
+		
+		// Replace parts with colored versions
+		jobLabel := fmt.Sprintf("Jobs (%02d):", card.JobCount)
+		coloredLine := strings.Replace(paddedLine, jobLabel, labelColor+jobLabel+reset, 1)
+		// For count bars, we need to color the actual bar content (excluding trailing spaces)
+		plainBar := generateCountBarPlain(card.JobCount, 25)
+		barContent := strings.TrimRight(plainBar, " ")
+		if barContent != "" {
+			coloredLine = strings.Replace(coloredLine, barContent, barColor+barContent+reset, 1)
+		}
+		
+		output.WriteString(coloredLine)
 		if i < len(cards)-1 {
 			output.WriteString("  ")
 		}
 	}
 	output.WriteString("\r\n")
 	
-	// Print nodes line (37 characters content width, padded to 39)
+	// Print nodes line
 	for i, card := range cards {
-		nodeLabel := fmt.Sprintf(" Nodes (%02d):", card.NodeCount)
-		barWidth := contentWidth - len(nodeLabel)
-		// Calculate node bar percentage based on max nodes
-		var nodePercent int
-		if maxNodes > 0 {
-			nodePercent = (card.NodeCount * 100) / maxNodes
+		// Format without colors first to ensure exact 39 chars
+		nodeBar := generateCountBarPlain(card.NodeCount, 25)
+		plainLine := fmt.Sprintf(" Nodes (%02d): %s", card.NodeCount, nodeBar)
+		paddedLine := fmt.Sprintf("%-39s", plainLine) // Pad to exactly 39 chars
+		
+		// Now insert colors
+		labelColor := getLabelColor(card.Status)
+		barColor := getBarColor()
+		reset := "\033[0m"
+		
+		// Replace parts with colored versions
+		nodeLabel := fmt.Sprintf("Nodes (%02d):", card.NodeCount)
+		coloredLine := strings.Replace(paddedLine, nodeLabel, labelColor+nodeLabel+reset, 1)
+		// For count bars, we need to color the actual bar content (excluding trailing spaces)
+		plainBar := generateCountBarPlain(card.NodeCount, 25)
+		barContent := strings.TrimRight(plainBar, " ")
+		if barContent != "" {
+			coloredLine = strings.Replace(coloredLine, barContent, barColor+barContent+reset, 1)
 		}
-		nodeBar := generateBar(nodePercent, barWidth)
-		line := fmt.Sprintf("%s %s", nodeLabel, nodeBar)
-		output.WriteString(fmt.Sprintf("%-*s", cardWidth, line)) // Pad to full card width (39)
+		
+		output.WriteString(coloredLine)
 		if i < len(cards)-1 {
 			output.WriteString("  ")
 		}
@@ -514,42 +575,82 @@ func renderCardRow(cards []StatusCardData, maxNodes int) {
 	}
 	fmt.Print("\r\n")
 	
-	// Print status line (37 characters content width, padded to 39)
+	// Print status line
 	for i, card := range cards {
-		statusBar := generateBar(card.StatusProgress, contentWidth-12) // 37 - "     Status: " (12 chars)
-		line := fmt.Sprintf("     Status: %s", statusBar)
-		fmt.Printf("%-*s", cardWidth, line) // Pad to full card width (39)
+		// Format without colors first to ensure exact 39 chars
+		statusBar := generateBarPlain(card.StatusProgress, 25)
+		plainLine := fmt.Sprintf("     Status: %s", statusBar)
+		paddedLine := fmt.Sprintf("%-39s", plainLine) // Pad to exactly 39 chars
+		
+		// Now insert colors
+		labelColor := getLabelColor(card.Status)
+		barColor := getBarColor()
+		reset := "\033[0m"
+		
+		// Replace parts with colored versions
+		coloredLine := strings.Replace(paddedLine, "Status:", labelColor+"Status:"+reset, 1)
+		coloredLine = strings.Replace(coloredLine, strings.Repeat("•", (card.StatusProgress*25)/100), 
+			barColor+strings.Repeat("•", (card.StatusProgress*25)/100)+reset, 1)
+		
+		fmt.Print(coloredLine)
 		if i < len(cards)-1 {
 			fmt.Print("  ")
 		}
 	}
 	fmt.Print("\r\n")
 	
-	// Print jobs line (37 characters content width, padded to 39)
+	// Print jobs line
 	for i, card := range cards {
-		jobLabel := fmt.Sprintf("  Jobs (%02d):", card.JobCount)
-		barWidth := contentWidth - len(jobLabel)
-		jobBar := generateBar(card.JobCountPercent, barWidth)
-		line := fmt.Sprintf("%s %s", jobLabel, jobBar)
-		fmt.Printf("%-*s", cardWidth, line) // Pad to full card width (39)
+		// Format without colors first to ensure exact 39 chars
+		jobBar := generateCountBarPlain(card.JobCount, 25)
+		plainLine := fmt.Sprintf("  Jobs (%02d): %s", card.JobCount, jobBar)
+		paddedLine := fmt.Sprintf("%-39s", plainLine) // Pad to exactly 39 chars
+		
+		// Now insert colors
+		labelColor := getLabelColor(card.Status)
+		barColor := getBarColor()
+		reset := "\033[0m"
+		
+		// Replace parts with colored versions
+		jobLabel := fmt.Sprintf("Jobs (%02d):", card.JobCount)
+		coloredLine := strings.Replace(paddedLine, jobLabel, labelColor+jobLabel+reset, 1)
+		// For count bars, we need to color the actual bar content (excluding trailing spaces)
+		plainBar := generateCountBarPlain(card.JobCount, 25)
+		barContent := strings.TrimRight(plainBar, " ")
+		if barContent != "" {
+			coloredLine = strings.Replace(coloredLine, barContent, barColor+barContent+reset, 1)
+		}
+		
+		fmt.Print(coloredLine)
 		if i < len(cards)-1 {
 			fmt.Print("  ")
 		}
 	}
 	fmt.Print("\r\n")
 	
-	// Print nodes line (37 characters content width, padded to 39)
+	// Print nodes line
 	for i, card := range cards {
-		nodeLabel := fmt.Sprintf(" Nodes (%02d):", card.NodeCount)
-		barWidth := contentWidth - len(nodeLabel)
-		// Calculate node bar percentage based on max nodes
-		var nodePercent int
-		if maxNodes > 0 {
-			nodePercent = (card.NodeCount * 100) / maxNodes
+		// Format without colors first to ensure exact 39 chars
+		nodeBar := generateCountBarPlain(card.NodeCount, 25)
+		plainLine := fmt.Sprintf(" Nodes (%02d): %s", card.NodeCount, nodeBar)
+		paddedLine := fmt.Sprintf("%-39s", plainLine) // Pad to exactly 39 chars
+		
+		// Now insert colors
+		labelColor := getLabelColor(card.Status)
+		barColor := getBarColor()
+		reset := "\033[0m"
+		
+		// Replace parts with colored versions
+		nodeLabel := fmt.Sprintf("Nodes (%02d):", card.NodeCount)
+		coloredLine := strings.Replace(paddedLine, nodeLabel, labelColor+nodeLabel+reset, 1)
+		// For count bars, we need to color the actual bar content (excluding trailing spaces)
+		plainBar := generateCountBarPlain(card.NodeCount, 25)
+		barContent := strings.TrimRight(plainBar, " ")
+		if barContent != "" {
+			coloredLine = strings.Replace(coloredLine, barContent, barColor+barContent+reset, 1)
 		}
-		nodeBar := generateBar(nodePercent, barWidth)
-		line := fmt.Sprintf("%s %s", nodeLabel, nodeBar)
-		fmt.Printf("%-*s", cardWidth, line) // Pad to full card width (39)
+		
+		fmt.Print(coloredLine)
 		if i < len(cards)-1 {
 			fmt.Print("  ")
 		}
@@ -560,7 +661,7 @@ func renderCardRow(cards []StatusCardData, maxNodes int) {
 	fmt.Print("\r\n")
 }
 
-func generateBar(percentage, maxWidth int) string {
+func generateBarPlain(percentage, maxWidth int) string {
 	if percentage <= 0 {
 		return strings.Repeat(" ", maxWidth) // Empty bar (spaces only)
 	}
@@ -578,7 +679,26 @@ func generateBar(percentage, maxWidth int) string {
 		fmt.Printf("[DEBUG] generateBar: %d%% of %d chars = %d chars filled\n", percentage, maxWidth, filledWidth)
 	}
 	
-	return strings.Repeat("-", filledWidth) + strings.Repeat(" ", maxWidth-filledWidth)
+	return strings.Repeat("•", filledWidth) + strings.Repeat(" ", maxWidth-filledWidth)
+}
+
+func generateCountBarPlain(count, maxWidth int) string {
+	if count <= 0 {
+		return strings.Repeat(" ", maxWidth) // Empty bar (spaces only)
+	}
+	
+	if count <= maxWidth {
+		// Show one • per count
+		filledWidth := count
+		return strings.Repeat("•", filledWidth) + strings.Repeat(" ", maxWidth-filledWidth)
+	} else {
+		// Too many to show, use (+) suffix
+		dotsWidth := maxWidth - 3 // Reserve 3 chars for "(+)"
+		if dotsWidth < 1 {
+			dotsWidth = 1
+		}
+		return strings.Repeat("•", dotsWidth) + "(+)" + strings.Repeat(" ", maxWidth-dotsWidth-3)
+	}
 }
 
 func runStatusWatch(intervalSeconds int) {
