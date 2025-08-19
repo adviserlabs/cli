@@ -63,13 +63,13 @@ func GetEnvValue(key string) string {
 // GetEnvValueFromFile reads a value directly from the .env file (bypasses cached env vars)
 func GetEnvValueFromFile(key string) string {
 	envFile := ".env"
-	
+
 	file, err := os.Open(envFile)
 	if err != nil {
 		return ""
 	}
 	defer file.Close()
-	
+
 	keyPrefix := key + "="
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
@@ -82,6 +82,6 @@ func GetEnvValueFromFile(key string) string {
 			return ""
 		}
 	}
-	
+
 	return ""
 }

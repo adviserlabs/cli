@@ -716,12 +716,12 @@ func NewClusterCmd() *cobra.Command {
 			// Stream response with rich formatting and progress tracking in real-time
 			log.Info("Creating cluster...")
 			log.Debug("About to call real-time rich streamer with progress tracking")
-			
+
 			// Extract cluster ID from response headers or initial response
 			// For now, we'll use a placeholder - the real cluster ID should be extracted
 			// from the streaming response or response headers when available
 			clusterID := "" // Will be extracted from response when available
-			
+
 			jobResult := richstreamer.StreamRealtimeWithProgress(resp.Body, clusterID)
 			if jobResult.Error != nil {
 				log.Error(requestid.FormatError("Cluster Creation Failed! Contact Adviser Support."))

@@ -23,6 +23,7 @@ func StreamRealtimeWithProgress(reader io.Reader, initialClusterID string) JobRe
 	progress := 1 // Start at 1%
 	initializingCount := 0
 	clusterID := initialClusterID
+	jobID := ""
 
 	updateProgress := func(newProgress int) {
 		if clusterID != "" && newProgress != progress {
@@ -36,6 +37,17 @@ func StreamRealtimeWithProgress(reader io.Reader, initialClusterID string) JobRe
 		}
 	}
 
+	updateJobProgress := func(newProgress int) {
+		if jobID != "" {
+			progressKey := fmt.Sprintf("JOB_%s_PROGRESS", jobID)
+			envutil.UpdateEnvValue(progressKey, strconv.Itoa(newProgress))
+			// Debug logging
+			if os.Getenv("DEBUG") != "" {
+				log.Printf("Job progress update: %s = %d%%", progressKey, newProgress)
+			}
+		}
+	}
+
 	// Set initial progress if we have a cluster ID
 	if clusterID != "" {
 		updateProgress(1)
@@ -45,7 +57,7 @@ func StreamRealtimeWithProgress(reader io.Reader, initialClusterID string) JobRe
 	for scanner.Scan() {
 		line := scanner.Text()
 		streamer.ProcessLine(line)
-		
+
 		// Debug logging - show all lines when DEBUG is set
 		if os.Getenv("DEBUG") != "" {
 			log.Printf("Stream line: %s", line)
@@ -55,13 +67,13 @@ func StreamRealtimeWithProgress(reader io.Reader, initialClusterID string) JobRe
 		if clusterID == "" {
 			// Look for various patterns that might contain cluster ID
 			patterns := []string{
-				`(?i)(?:cluster\s*(?:id|#)?\s*:?\s*)(\d+)`,        // "Cluster ID: 1234"
-				`(?i)(?:cluster[-_])(\d+)`,                        // "cluster-1234" or "cluster_1234"
-				`(?i)(?:id\s*:?\s*)(\d+)`,                         // "ID: 1234" or "id 1234"
-				`(?i)(?:#)(\d+)`,                                  // "#1234"
-				`\b(\d{3,})\b`,                                    // Any 3+ digit number as fallback
+				`(?i)(?:cluster\s*(?:id|#)?\s*:?\s*)(\d+)`, // "Cluster ID: 1234"
+				`(?i)(?:cluster[-_])(\d+)`,                 // "cluster-1234" or "cluster_1234"
+				`(?i)(?:id\s*:?\s*)(\d+)`,                  // "ID: 1234" or "id 1234"
+				`(?i)(?:#)(\d+)`,                           // "#1234"
+				`\b(\d{3,})\b`,                             // Any 3+ digit number as fallback
 			}
-			
+
 			for _, pattern := range patterns {
 				clusterIDRegex := regexp.MustCompile(pattern)
 				if matches := clusterIDRegex.FindStringSubmatch(line); len(matches) > 1 {
@@ -73,6 +85,20 @@ func StreamRealtimeWithProgress(reader io.Reader, initialClusterID string) JobRe
 					updateProgress(1) // Set initial progress now that we have an ID
 					break
 				}
+			}
+		}
+
+		// Extract job ID if we don't have one yet
+		if jobID == "" && strings.Contains(lowerLine, "job submitted, id") {
+			// Look for "Job submitted, ID: 1234" pattern
+			jobIDRegex := regexp.MustCompile(`(?i)job\s+submitted,\s+id\s*:?\s*(\d+)`)
+			if matches := jobIDRegex.FindStringSubmatch(line); len(matches) > 1 {
+				jobID = matches[1]
+				// Debug logging
+				if os.Getenv("DEBUG") != "" {
+					log.Printf("Extracted job ID: %s from line: %s", jobID, line)
+				}
+				updateJobProgress(10) // Set initial job progress
 			}
 		}
 
@@ -119,6 +145,35 @@ func StreamRealtimeWithProgress(reader io.Reader, initialClusterID string) JobRe
 			strings.Contains(lowerLine, "cluster creation completed") ||
 			strings.Contains(lowerLine, "successfully created") {
 			updateProgress(100)
+		}
+
+		// Job progress tracking
+		if jobID != "" {
+			if strings.Contains(lowerLine, "syncing files") {
+				updateJobProgress(20)
+			} else if strings.Contains(lowerLine, "waiting for task resources") {
+				updateJobProgress(30)
+			} else if strings.Contains(lowerLine, "job started. streaming logs") {
+				updateJobProgress(35)
+			} else if strings.Contains(lowerLine, "adviser job percent complete") {
+				// Extract percentage from "Adviser job percent complete=NNN"
+				percentRegex := regexp.MustCompile(`(?i)adviser\s+job\s+percent\s+complete\s*=\s*(\d+)`)
+				if matches := percentRegex.FindStringSubmatch(line); len(matches) > 1 {
+					if percent, err := strconv.Atoi(matches[1]); err == nil {
+						jobProgress := 35 + (percent / 2) // 35 + (NNN/2)
+						if jobProgress > 90 {
+							jobProgress = 90 // Cap at 90 until job finished
+						}
+						updateJobProgress(jobProgress)
+					}
+				}
+			} else if strings.Contains(lowerLine, "job finished") {
+				updateJobProgress(90)
+			} else if strings.Contains(lowerLine, "seconds for storage sync to complete") {
+				updateJobProgress(95)
+			} else if strings.Contains(lowerLine, "storage sync wait period completed") {
+				updateJobProgress(100)
+			}
 		}
 
 		// Check for job failure indicators in the stream
