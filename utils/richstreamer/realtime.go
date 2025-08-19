@@ -32,6 +32,7 @@ func StreamRealtime(reader io.Reader, clusterID ...string) JobResult {
 	initializingCount := 0
 	actualClusterID := ""
 	jobID := ""
+	jobCompleted := false // Track if we've already processed job completion
 
 	// Extract cluster ID if provided
 	if len(clusterID) > 0 {
@@ -61,6 +62,19 @@ func StreamRealtime(reader io.Reader, clusterID ...string) JobResult {
 			}
 		} else {
 			log.Debug(fmt.Sprintf("Cannot update job progress - missing jobID (%s) or clusterID (%s)", jobID, actualClusterID))
+		}
+	}
+
+	removeJobProgress := func() {
+		if jobID != "" && actualClusterID != "" {
+			progressKey := fmt.Sprintf("CLUSTER_%s_JOB_%s_PROGRESS", actualClusterID, jobID)
+			log.Debug(fmt.Sprintf("Removing completed job progress: %s", progressKey))
+			err := envutil.RemoveEnvValue(progressKey)
+			if err != nil {
+				log.Debug(fmt.Sprintf("Error removing job progress: %v", err))
+			} else {
+				log.Debug("Successfully removed completed job progress from .env")
+			}
 		}
 	}
 
@@ -183,22 +197,40 @@ func StreamRealtime(reader io.Reader, clusterID ...string) JobResult {
 				updateJobProgress(95)
 			} else if strings.Contains(lowerLine, "storage sync wait period completed") {
 				updateJobProgress(100)
+				// Job completed successfully, remove progress entry
+				if !jobCompleted {
+					jobCompleted = true
+					removeJobProgress()
+				}
 			}
 		}
 
 		// Check for job failure indicators in the stream
 		if strings.Contains(lowerLine, "! error:") && strings.Contains(lowerLine, "failed") {
 			jobSuccessful = false
+			if !jobCompleted {
+				jobCompleted = true
+				removeJobProgress()
+			}
 		}
 		if strings.Contains(lowerLine, "! info: job failed") {
 			jobSuccessful = false
+			if !jobCompleted {
+				jobCompleted = true
+				removeJobProgress()
+			}
 		}
 		if strings.Contains(lowerLine, "exit code") && !strings.Contains(lowerLine, "exit code 0") {
 			jobSuccessful = false
+			if !jobCompleted {
+				jobCompleted = true
+				removeJobProgress()
+			}
 		}
 		// Check for general error/failure keywords
 		if strings.Contains(lowerLine, "error:") || strings.Contains(lowerLine, "failed") {
 			jobSuccessful = false
+			// Don't remove progress here as this is too general and might trigger multiple times
 		}
 	}
 

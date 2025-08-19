@@ -85,3 +85,47 @@ func GetEnvValueFromFile(key string) string {
 
 	return ""
 }
+
+// RemoveEnvValue removes a key from the .env file
+func RemoveEnvValue(key string) error {
+	envFile := ".env"
+
+	// Read existing content
+	var lines []string
+	if file, err := os.Open(envFile); err == nil {
+		defer file.Close()
+		scanner := bufio.NewScanner(file)
+		for scanner.Scan() {
+			lines = append(lines, scanner.Text())
+		}
+	} else {
+		// File doesn't exist, nothing to remove
+		return nil
+	}
+
+	// Filter out the key we want to remove
+	keyPrefix := key + "="
+	var filteredLines []string
+
+	for _, line := range lines {
+		if !strings.HasPrefix(line, keyPrefix) {
+			filteredLines = append(filteredLines, line)
+		}
+	}
+
+	// Write back to file
+	file, err := os.Create(envFile)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	for _, line := range filteredLines {
+		_, err := file.WriteString(line + "\n")
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}

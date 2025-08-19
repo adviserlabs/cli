@@ -446,6 +446,19 @@ func getBarColor() string {
 	return "\033[90m" // Dark grey for all bars
 }
 
+func getStatusBarColor(status string) string {
+	switch status {
+	case "READY":
+		return "\033[32m" // Green
+	case "INUSE":
+		return "\033[36m" // Cyan
+	case "PENDING":
+		return "\033[33m" // Yellow
+	default:
+		return "\033[90m" // Dark grey for other statuses
+	}
+}
+
 func renderStatusCardsToString(output *strings.Builder, cards []StatusCardData, maxJobs, maxNodes int) {
 	if len(cards) == 0 {
 		output.WriteString("No clusters found\r\n")
@@ -537,7 +550,7 @@ func renderCardRowToString(output *strings.Builder, cards []StatusCardData, maxN
 
 		// Now insert colors
 		labelColor := getLabelColor(card.Status)
-		barColor := getBarColor()
+		barColor := getStatusBarColor(card.Status) // Use status-specific color for status dots
 		reset := "\033[0m"
 
 		// Replace parts with colored versions
@@ -646,7 +659,7 @@ func renderCardRow(cards []StatusCardData, maxNodes int) {
 
 		// Now insert colors
 		labelColor := getLabelColor(card.Status)
-		barColor := getBarColor()
+		barColor := getStatusBarColor(card.Status) // Use status-specific color for status dots
 		reset := "\033[0m"
 
 		// Replace parts with colored versions
