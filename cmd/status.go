@@ -473,15 +473,31 @@ func GenerateCardColorAnnotations(card StatusCardData, lines []string) []ColorAn
 		Color: "\033[33m", // Yellow
 	})
 
+	// Color the space between ID and status
+	spaceStart := idEnd
+	spaceEnd := spaceStart + 1
+	annotations = append(annotations, ColorAnnotation{
+		Line: 0, Start: spaceStart, End: spaceEnd,
+		Color: borderColor,
+	})
+
 	// Color the status
-	statusStart := idEnd + 1 // +1 for space
+	statusStart := spaceEnd
 	statusEnd := statusStart + utf8.RuneCountInString(card.Status)
 	annotations = append(annotations, ColorAnnotation{
 		Line: 0, Start: statusStart, End: statusEnd,
 		Color: getStatusColor(card.Status),
 	})
 
-	// Color the rest of the border
+	// Color the closing bracket and space
+	bracketStart := statusEnd
+	bracketEnd := bracketStart + 2 // " ]"
+	annotations = append(annotations, ColorAnnotation{
+		Line: 0, Start: bracketStart, End: bracketEnd,
+		Color: borderColor,
+	})
+
+	// Color the rest of the border (dashes and closing ╮)
 	restStart := utf8.RuneCountInString("╭──[ " + headerText + " ]")
 	annotations = append(annotations, ColorAnnotation{
 		Line: 0, Start: restStart, End: utf8.RuneCountInString(lines[0]),
