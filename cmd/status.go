@@ -517,11 +517,38 @@ func GenerateCardColorAnnotations(card StatusCardData, lines []string) []ColorAn
 	statusBarStart := statusLabelEnd + 1                // +1 for space
 	statusBarLength := (card.StatusProgress * 23) / 100 // 23 char bar width
 	if statusBarLength > 0 {
-		statusBarEnd := statusBarStart + statusBarLength
-		annotations = append(annotations, ColorAnnotation{
-			Line: 1, Start: statusBarStart, End: statusBarEnd,
-			Color: statusBarColor,
-		})
+		if card.StatusProgress < 100 {
+			// When <100%, color most characters normally, but rightmost in red
+			if statusBarLength > 1 {
+				// Color all but the last character normally
+				statusBarEnd := statusBarStart + statusBarLength - 1
+				annotations = append(annotations, ColorAnnotation{
+					Line: 1, Start: statusBarStart, End: statusBarEnd,
+					Color: statusBarColor,
+				})
+				// Color the rightmost character red
+				rightmostStart := statusBarEnd
+				rightmostEnd := statusBarStart + statusBarLength
+				annotations = append(annotations, ColorAnnotation{
+					Line: 1, Start: rightmostStart, End: rightmostEnd,
+					Color: "\033[31m", // Red
+				})
+			} else {
+				// Only one character, make it red
+				statusBarEnd := statusBarStart + statusBarLength
+				annotations = append(annotations, ColorAnnotation{
+					Line: 1, Start: statusBarStart, End: statusBarEnd,
+					Color: "\033[31m", // Red
+				})
+			}
+		} else {
+			// When 100%, color all characters normally
+			statusBarEnd := statusBarStart + statusBarLength
+			annotations = append(annotations, ColorAnnotation{
+				Line: 1, Start: statusBarStart, End: statusBarEnd,
+				Color: statusBarColor,
+			})
+		}
 	}
 
 	// Color the borders
@@ -691,8 +718,8 @@ func RenderCardsToString(output *strings.Builder, cards []StatusCardData, colorO
 	if len(cards) == 0 {
 		// Simple no clusters card
 		noClusterCard := []string{
-			"╭──[ 0 NONE ]" + strings.Repeat("─", 22) + "╮",
-			"│" + fmt.Sprintf("%-37s", "No clusters.") + "│",
+			"╭──[ 0 NONE ]" + strings.Repeat("─", 25) + "╮",
+			"│" + fmt.Sprintf("%-37s", " No clusters.") + "│",
 			"╰" + strings.Repeat("─", 37) + "╯",
 		}
 		for _, line := range noClusterCard {
