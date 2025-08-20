@@ -83,7 +83,7 @@ func TestMultipleCards(t *testing.T) {
 	}
 
 	var output strings.Builder
-	cmd.RenderCardsToString(&output, cards)
+	cmd.RenderCardsToString(&output, cards, false) // Test without colors
 
 	result := output.String()
 	lines := strings.Split(result, "\r\n")
@@ -114,7 +114,7 @@ func TestMultipleCards(t *testing.T) {
 func TestNoCardsScenario(t *testing.T) {
 	// Test with empty cards slice
 	var output strings.Builder
-	cmd.RenderCardsToString(&output, []cmd.StatusCardData{})
+	cmd.RenderCardsToString(&output, []cmd.StatusCardData{}, false) // Test without colors
 
 	result := output.String()
 	if !strings.Contains(result, "No clusters") {

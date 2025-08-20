@@ -52,24 +52,29 @@ func NewStatusCmd() *cobra.Command {
 		Long:  "Display cluster and job status information formatted as visual cards with optional watch mode",
 		Run: func(cmd *cobra.Command, args []string) {
 			watchInterval, _ := cmd.Flags().GetInt("watch")
+			noColour, _ := cmd.Flags().GetBool("no-colour")
+			noColor, _ := cmd.Flags().GetBool("no-color")
+			colorOption := !(noColour || noColor) // true = colored, false = no color
 
 			if watchInterval > 0 {
-				runStatusWatch(watchInterval)
+				runStatusWatch(watchInterval, colorOption)
 			} else if cmd.Flags().Changed("watch") {
 				// --watch was specified without a value, use default of 2 seconds
-				runStatusWatch(2)
+				runStatusWatch(2, colorOption)
 			} else {
-				displayStatus()
+				displayStatus(colorOption)
 			}
 		},
 	}
 
 	statusCmd.Flags().Int("watch", 0, "Run repeatedly every N seconds until Q or ESC is pressed (default: 2 seconds if no value specified)")
+	statusCmd.Flags().Bool("no-colour", false, "Disable colored output")
+	statusCmd.Flags().Bool("no-color", false, "Disable colored output (alias for --no-colour)")
 
 	return statusCmd
 }
 
-func prepareStatusOutput() string {
+func prepareStatusOutput(colorOption bool) string {
 	var output strings.Builder
 
 	// Get clusters using existing ListClusters function
@@ -164,13 +169,13 @@ func prepareStatusOutput() string {
 	}
 
 	// Use the unified rendering system
-	RenderCardsToString(&output, cards)
+	RenderCardsToString(&output, cards, colorOption)
 
 	return output.String()
 }
 
-func displayStatus() {
-	output := prepareStatusOutput()
+func displayStatus(colorOption bool) {
+	output := prepareStatusOutput(colorOption)
 	fmt.Print(output)
 }
 
@@ -404,7 +409,7 @@ func renderStatusCardsToString(output *strings.Builder, cards []StatusCardData, 
 
 	// Render cards in columns
 	for i := 0; i < len(cards); i += columns {
-		RenderCardsToString(output, cards[i:min(i+columns, len(cards))])
+		RenderCardsToString(output, cards[i:min(i+columns, len(cards))], true)
 		if i+columns < len(cards) {
 			output.WriteString("\r\n") // One line between rows (already have one from card end)
 		}
@@ -518,6 +523,146 @@ func GeneratePlainCard(card StatusCardData) []string {
 	return lines
 }
 
+// GenerateCardColorAnnotations creates color annotations for a plain card
+func GenerateCardColorAnnotations(card StatusCardData, lines []string) []ColorAnnotation {
+	annotations := []ColorAnnotation{}
+
+	// Get colors for this card status
+	borderColor := getLabelColor(card.Status)
+	statusBarColor := getStatusBarColor(card.Status)
+	barColor := getBarColor()
+	labelColor := getLabelColor(card.Status)
+
+	// Line 0: Header with colored borders and status
+	// ╭──[ 432 READY ]──────────────────────╮
+	headerText := fmt.Sprintf("%s %s", card.ID, card.Status)
+
+	// Color the entire border
+	annotations = append(annotations, ColorAnnotation{
+		Line: 0, Start: 0, End: utf8.RuneCountInString("╭──["),
+		Color: borderColor,
+	})
+
+	// Color the cluster ID (yellow)
+	idStart := utf8.RuneCountInString("╭──[ ")
+	idEnd := idStart + utf8.RuneCountInString(card.ID)
+	annotations = append(annotations, ColorAnnotation{
+		Line: 0, Start: idStart, End: idEnd,
+		Color: "\033[33m", // Yellow
+	})
+
+	// Color the status
+	statusStart := idEnd + 1 // +1 for space
+	statusEnd := statusStart + utf8.RuneCountInString(card.Status)
+	annotations = append(annotations, ColorAnnotation{
+		Line: 0, Start: statusStart, End: statusEnd,
+		Color: getStatusColor(card.Status),
+	})
+
+	// Color the rest of the border
+	restStart := utf8.RuneCountInString("╭──[ " + headerText + " ]")
+	annotations = append(annotations, ColorAnnotation{
+		Line: 0, Start: restStart, End: utf8.RuneCountInString(lines[0]),
+		Color: borderColor,
+	})
+
+	// Line 1: Status line with colored label and bar
+	// │     Status: ••••••••••••••••••••••••│
+	statusLabelStart := utf8.RuneCountInString("│     ")
+	statusLabelEnd := statusLabelStart + utf8.RuneCountInString("Status:")
+	annotations = append(annotations, ColorAnnotation{
+		Line: 1, Start: statusLabelStart, End: statusLabelEnd,
+		Color: labelColor,
+	})
+
+	// Color the status bar dots
+	statusBarStart := statusLabelEnd + 1                // +1 for space
+	statusBarLength := (card.StatusProgress * 23) / 100 // 23 char bar width
+	if statusBarLength > 0 {
+		statusBarEnd := statusBarStart + statusBarLength
+		annotations = append(annotations, ColorAnnotation{
+			Line: 1, Start: statusBarStart, End: statusBarEnd,
+			Color: statusBarColor,
+		})
+	}
+
+	// Color the borders
+	annotations = append(annotations, ColorAnnotation{
+		Line: 1, Start: 0, End: 1, Color: borderColor,
+	})
+	annotations = append(annotations, ColorAnnotation{
+		Line: 1, Start: 38, End: 39, Color: borderColor,
+	})
+
+	// Line 2: Jobs line with colored label and bar
+	jobLabelStart := utf8.RuneCountInString("│  ")
+	jobLabelEnd := jobLabelStart + utf8.RuneCountInString(fmt.Sprintf("Jobs (%02d):", card.JobCount))
+	annotations = append(annotations, ColorAnnotation{
+		Line: 2, Start: jobLabelStart, End: jobLabelEnd,
+		Color: labelColor,
+	})
+
+	// Color the job bar
+	if card.JobCount > 0 {
+		jobBarStart := jobLabelEnd + 1 // +1 for space
+		jobBarLength := card.JobCount
+		if jobBarLength > 25 { // Max bar width
+			jobBarLength = 22 // Account for "(+)" suffix
+		}
+		jobBarEnd := jobBarStart + jobBarLength
+		annotations = append(annotations, ColorAnnotation{
+			Line: 2, Start: jobBarStart, End: jobBarEnd,
+			Color: barColor,
+		})
+	}
+
+	// Color the borders
+	annotations = append(annotations, ColorAnnotation{
+		Line: 2, Start: 0, End: 1, Color: borderColor,
+	})
+	annotations = append(annotations, ColorAnnotation{
+		Line: 2, Start: 38, End: 39, Color: borderColor,
+	})
+
+	// Line 3: Nodes line with colored label and bar
+	nodeLabelStart := utf8.RuneCountInString("│ ")
+	nodeLabelEnd := nodeLabelStart + utf8.RuneCountInString(fmt.Sprintf("Nodes (%02d):", card.NodeCount))
+	annotations = append(annotations, ColorAnnotation{
+		Line: 3, Start: nodeLabelStart, End: nodeLabelEnd,
+		Color: labelColor,
+	})
+
+	// Color the node bar
+	if card.NodeCount > 0 {
+		nodeBarStart := nodeLabelEnd + 1 // +1 for space
+		nodeBarLength := card.NodeCount
+		if nodeBarLength > 25 { // Max bar width
+			nodeBarLength = 22 // Account for "(+)" suffix
+		}
+		nodeBarEnd := nodeBarStart + nodeBarLength
+		annotations = append(annotations, ColorAnnotation{
+			Line: 3, Start: nodeBarStart, End: nodeBarEnd,
+			Color: barColor,
+		})
+	}
+
+	// Color the borders
+	annotations = append(annotations, ColorAnnotation{
+		Line: 3, Start: 0, End: 1, Color: borderColor,
+	})
+	annotations = append(annotations, ColorAnnotation{
+		Line: 3, Start: 38, End: 39, Color: borderColor,
+	})
+
+	// Line 4: Bottom border
+	annotations = append(annotations, ColorAnnotation{
+		Line: 4, Start: 0, End: utf8.RuneCountInString(lines[4]),
+		Color: borderColor,
+	})
+
+	return annotations
+}
+
 // renderContent applies color annotations to plain text content using rune-based positions
 func renderContent(content CardContent, useColors bool) string {
 	if !useColors {
@@ -603,8 +748,8 @@ func renderContent(content CardContent, useColors bool) string {
 	return result.String()
 }
 
-// RenderCardsToString renders cards using the unified plain text system
-func RenderCardsToString(output *strings.Builder, cards []StatusCardData) {
+// RenderCardsToString renders cards using the unified text system with optional colors
+func RenderCardsToString(output *strings.Builder, cards []StatusCardData, colorOption bool) {
 	if len(cards) == 0 {
 		// Simple no clusters card
 		noClusterCard := []string{
@@ -635,21 +780,42 @@ func RenderCardsToString(output *strings.Builder, cards []StatusCardData) {
 	for i := 0; i < len(cards); i += columns {
 		rowCards := cards[i:min(i+columns, len(cards))]
 
-		// Generate plain cards for this row
-		cardLines := make([][]string, len(rowCards))
+		// Generate cards for this row
+		cardContents := make([]CardContent, len(rowCards))
 		for j, card := range rowCards {
-			cardLines[j] = GeneratePlainCard(card)
+			lines := GeneratePlainCard(card)
+			var annotations []ColorAnnotation
+			if colorOption {
+				annotations = GenerateCardColorAnnotations(card, lines)
+			}
+			cardContents[j] = CardContent{
+				Lines:       lines,
+				Annotations: annotations,
+			}
 		}
 
 		// Render each line of all cards in this row side by side
 		for lineNum := 0; lineNum < 5; lineNum++ {
-			for j, lines := range cardLines {
-				if lineNum < len(lines) {
-					output.WriteString(lines[lineNum])
+			for j, cardContent := range cardContents {
+				if lineNum < len(cardContent.Lines) {
+					// Create a single-line CardContent to render just this line
+					lineContent := CardContent{
+						Lines:       []string{cardContent.Lines[lineNum]},
+						Annotations: []ColorAnnotation{},
+					}
+					// Copy annotations for this line only
+					for _, ann := range cardContent.Annotations {
+						if ann.Line == lineNum {
+							newAnn := ann
+							newAnn.Line = 0 // Adjust to single-line content
+							lineContent.Annotations = append(lineContent.Annotations, newAnn)
+						}
+					}
+					output.WriteString(renderContent(lineContent, colorOption))
 				}
 
 				// Add spacing between cards
-				if j < len(cardLines)-1 {
+				if j < len(cardContents)-1 {
 					output.WriteString(" ")
 				}
 			}
@@ -813,7 +979,7 @@ func generateCountBarPlain(count, maxWidth int, char string) string {
 	}
 }
 
-func runStatusWatch(intervalSeconds int) {
+func runStatusWatch(intervalSeconds int, colorOption bool) {
 	log := logger.GetLogger()
 
 	// Set up signal handling for Ctrl+C
@@ -854,7 +1020,7 @@ func runStatusWatch(intervalSeconds int) {
 	// Helper function to prepare and display status
 	displayStatusForWatch := func() {
 		// Prepare all data first before clearing screen
-		statusOutput := prepareStatusOutput()
+		statusOutput := prepareStatusOutput(colorOption)
 
 		// Now clear screen and immediately display prepared content
 		clearScreen()
