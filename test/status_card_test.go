@@ -3,6 +3,7 @@ package test
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/adviserlabs/cli/golang/cmd"
 )
@@ -25,10 +26,11 @@ func TestCardGeneration(t *testing.T) {
 		t.Errorf("Expected 5 lines, got %d", len(lines))
 	}
 
-	// Verify each line is exactly 39 characters
+	// Verify each line is exactly 39 visual characters
 	for i, line := range lines {
-		if len(line) != 39 {
-			t.Errorf("Line %d has length %d, expected 39. Line: '%s'", i, len(line), line)
+		runeCount := utf8.RuneCountInString(line)
+		if runeCount != 39 {
+			t.Errorf("Line %d has %d visual characters, expected 39. Line: '%s'", i, runeCount, line)
 		}
 	}
 
@@ -68,7 +70,7 @@ func TestCardGeneration(t *testing.T) {
 	// Print the actual output for manual inspection
 	t.Logf("Generated card:")
 	for i, line := range lines {
-		t.Logf("Line %d (%d chars): '%s'", i, len(line), line)
+		t.Logf("Line %d (%d visual chars): '%s'", i, utf8.RuneCountInString(line), line)
 	}
 }
 
@@ -91,17 +93,20 @@ func TestMultipleCards(t *testing.T) {
 		t.Errorf("Expected at least 5 lines, got %d", len(lines))
 	}
 
-	// Check that each card row has the expected number of cards (3 cards = 39+2+39+2+39 = 121 chars minimum)
+	// Check that each card row has the expected number of cards (3 cards = 39+1+39+1+39 = 119 visual chars minimum)
 	for i := 0; i < 5; i++ {
-		if i < len(lines) && len(lines[i]) < 115 { // Allow some tolerance
-			t.Errorf("Line %d seems too short for 3 cards (length %d): '%s'", i, len(lines[i]), lines[i])
+		if i < len(lines) {
+			runeCount := utf8.RuneCountInString(lines[i])
+			if runeCount < 115 { // Allow some tolerance
+				t.Errorf("Line %d seems too short for 3 cards (%d visual chars): '%s'", i, runeCount, lines[i])
+			}
 		}
 	}
 
 	t.Logf("Multiple cards output:")
 	for i, line := range lines {
 		if line != "" {
-			t.Logf("Line %d (%d chars): '%s'", i, len(line), line)
+			t.Logf("Line %d (%d visual chars): '%s'", i, utf8.RuneCountInString(line), line)
 		}
 	}
 }
@@ -120,7 +125,7 @@ func TestNoCardsScenario(t *testing.T) {
 	lines := strings.Split(result, "\r\n")
 	for i, line := range lines {
 		if line != "" {
-			t.Logf("Line %d (%d chars): '%s'", i, len(line), line)
+			t.Logf("Line %d (%d visual chars): '%s'", i, utf8.RuneCountInString(line), line)
 		}
 	}
 }

@@ -44,7 +44,7 @@ func StreamRealtime(reader io.Reader, clusterID ...string) JobResult {
 		if actualClusterID != "" && newProgress != progress {
 			progress = newProgress
 			progressKey := fmt.Sprintf("CLUSTER_%s_PROGRESS", actualClusterID)
-			envutil.UpdateEnvValue(progressKey, strconv.Itoa(progress))
+			envutil.UpdateClusterValue(actualClusterID, progressKey, strconv.Itoa(progress))
 			// Debug logging
 			log.Debug(fmt.Sprintf("Progress update: %s = %d%%", progressKey, progress))
 		}
@@ -54,11 +54,11 @@ func StreamRealtime(reader io.Reader, clusterID ...string) JobResult {
 		if jobID != "" && actualClusterID != "" {
 			progressKey := fmt.Sprintf("CLUSTER_%s_JOB_%s_PROGRESS", actualClusterID, jobID)
 			log.Debug(fmt.Sprintf("Updating job progress: %s = %d%%", progressKey, newProgress))
-			err := envutil.UpdateEnvValue(progressKey, strconv.Itoa(newProgress))
+			err := envutil.UpdateClusterValue(actualClusterID, progressKey, strconv.Itoa(newProgress))
 			if err != nil {
 				log.Debug(fmt.Sprintf("Error updating job progress: %v", err))
 			} else {
-				log.Debug("Successfully updated job progress in .env")
+				log.Debug("Successfully updated job progress in cluster file")
 			}
 		} else {
 			log.Debug(fmt.Sprintf("Cannot update job progress - missing jobID (%s) or clusterID (%s)", jobID, actualClusterID))
@@ -69,11 +69,11 @@ func StreamRealtime(reader io.Reader, clusterID ...string) JobResult {
 		if jobID != "" && actualClusterID != "" {
 			progressKey := fmt.Sprintf("CLUSTER_%s_JOB_%s_PROGRESS", actualClusterID, jobID)
 			log.Debug(fmt.Sprintf("Removing completed job progress: %s", progressKey))
-			err := envutil.RemoveEnvValue(progressKey)
+			err := envutil.RemoveClusterValue(actualClusterID, progressKey)
 			if err != nil {
 				log.Debug(fmt.Sprintf("Error removing job progress: %v", err))
 			} else {
-				log.Debug("Successfully removed completed job progress from .env")
+				log.Debug("Successfully removed completed job progress from cluster file")
 			}
 		}
 	}

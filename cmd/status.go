@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"bufio"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -12,6 +11,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/envutil"
@@ -29,6 +29,20 @@ type StatusCardData struct {
 	JobCountPercent int // normalized percentage for bar display
 	NodeCount       int
 	StateLabel      string
+}
+
+// ColorAnnotation represents where to apply color in a string
+type ColorAnnotation struct {
+	Line  int    // 0-based line number
+	Start int    // 0-based character position in line
+	End   int    // 0-based end position (exclusive)
+	Color string // ANSI color code
+}
+
+// CardContent holds the plain text content and color annotations for a card
+type CardContent struct {
+	Lines       []string          // Plain text lines (no ANSI codes)
+	Annotations []ColorAnnotation // Where to apply colors
 }
 
 func NewStatusCmd() *cobra.Command {
@@ -83,14 +97,14 @@ func prepareStatusOutput() string {
 		clusterID := fmt.Sprintf("%v", cluster["id"])
 		status := fmt.Sprintf("%v", cluster["status"])
 
-		// Filter DELETED clusters - only show if deleted within last 30 minutes
+		// Filter DELETED clusters - only show if deleted within last 20 minutes
 		if strings.ToUpper(status) == "DELETED" {
 			deletedAt, exists := cluster["deleted_at"]
 			if exists && deletedAt != nil {
 				deletedAtStr := fmt.Sprintf("%v", deletedAt)
 				if deletedTime, err := time.Parse(time.RFC3339, deletedAtStr); err == nil {
-					// Only show if deleted within last 30 minutes
-					if time.Since(deletedTime) > 30*time.Minute {
+					// Only show if deleted within last 20 minutes
+					if time.Since(deletedTime) > 20*time.Minute {
 						continue // Skip this deleted cluster
 					}
 				} else {
@@ -149,110 +163,15 @@ func prepareStatusOutput() string {
 		// Note: NodeCount is kept as actual count for display, not normalized to percentage
 	}
 
-	// Render cards to string
-	renderStatusCardsToString(&output, cards, maxJobs, maxNodes)
+	// Use the unified rendering system
+	RenderCardsToString(&output, cards)
 
 	return output.String()
 }
 
 func displayStatus() {
-	log := logger.GetLogger()
-
-	// Get clusters using existing ListClusters function
-	filter := ClusterFilter{
-		ShowingAllStatuses: true, // Show all statuses including deleted
-	}
-
-	clusters, err := ListClusters(filter)
-	if err != nil {
-		log.Error(requestid.FormatError(fmt.Sprintf("Failed to get clusters: %v", err)))
-		return
-	}
-
-	// Get job counts for each cluster
-	jobCounts, err := getJobCounts()
-	if err != nil {
-		log.Error(requestid.FormatError(fmt.Sprintf("Failed to get job counts: %v", err)))
-		return
-	}
-
-	// Convert clusters to card data
-	cards := make([]StatusCardData, 0, len(clusters))
-	maxJobs := 0
-	maxNodes := 0
-
-	for _, cluster := range clusters {
-		clusterID := fmt.Sprintf("%v", cluster["id"])
-		status := fmt.Sprintf("%v", cluster["status"])
-
-		// Filter DELETED clusters - only show if deleted within last 30 minutes
-		if strings.ToUpper(status) == "DELETED" {
-			deletedAt, exists := cluster["deleted_at"]
-			if exists && deletedAt != nil {
-				deletedAtStr := fmt.Sprintf("%v", deletedAt)
-				if deletedTime, err := time.Parse(time.RFC3339, deletedAtStr); err == nil {
-					// Only show if deleted within last 30 minutes
-					if time.Since(deletedTime) > 30*time.Minute {
-						continue // Skip this deleted cluster
-					}
-				} else {
-					// If we can't parse the deleted_at time, skip it
-					continue
-				}
-			} else {
-				// If no deleted_at field, skip deleted clusters
-				continue
-			}
-		}
-
-		jobCount := 0
-		if count, exists := jobCounts[clusterID]; exists {
-			jobCount = count
-			if jobCount > maxJobs {
-				maxJobs = jobCount
-			}
-		}
-
-		nodeCount := 0
-		if val, exists := cluster["instance_count"]; exists {
-			switch v := val.(type) {
-			case float64:
-				nodeCount = int(v)
-			case int:
-				nodeCount = v
-			case string:
-				if parsed, err := strconv.Atoi(v); err == nil {
-					nodeCount = parsed
-				}
-			}
-		}
-		if nodeCount > maxNodes {
-			maxNodes = nodeCount
-		}
-
-		// Get status progress from .env file or default based on status
-		statusProgress := getStatusProgress(clusterID, status)
-
-		cards = append(cards, StatusCardData{
-			ID:             clusterID,
-			Status:         strings.ToUpper(status),
-			StatusProgress: statusProgress,
-			JobCount:       jobCount,
-			NodeCount:      nodeCount,
-			StateLabel:     fmt.Sprintf("%v", cluster["status"]),
-		})
-	}
-
-	// Calculate normalized percentages for bar display
-	for i := range cards {
-		if maxJobs > 0 {
-			cards[i].JobCountPercent = (cards[i].JobCount * 100) / maxJobs
-		}
-		// Note: NodeCount is kept as actual count for display, not normalized to percentage
-	}
-
-	// Render cards
-	renderStatusCards(cards, maxJobs, maxNodes)
+	output := prepareStatusOutput()
+	fmt.Print(output)
 }
 
 func getJobCounts() (map[string]int, error) {
@@ -321,9 +240,9 @@ func getStatusProgress(clusterID, status string) int {
 		}
 	}
 
-	// Try to get cluster progress from .env file first (read directly from file to get latest values)
+	// Try to get cluster progress from cluster file first (read directly from file to get latest values)
 	progressKey := fmt.Sprintf("CLUSTER_%s_PROGRESS", clusterID)
-	progressStr := envutil.GetEnvValueFromFile(progressKey)
+	progressStr := envutil.GetClusterValueFromFile(clusterID, progressKey)
 
 	var progress int
 	if progressStr != "" {
@@ -351,7 +270,7 @@ func getStatusProgress(clusterID, status string) int {
 		if progressStr != "" {
 			fmt.Printf("[DEBUG] Cluster %s: Found %s=%s, using %d%%\n", clusterID, progressKey, progressStr, progress)
 		} else {
-			fmt.Printf("[DEBUG] Cluster %s: No .env value found, using default %d%% for status %s\n", clusterID, progress, status)
+			fmt.Printf("[DEBUG] Cluster %s: No cluster file value found, using default %d%% for status %s\n", clusterID, progress, status)
 		}
 	}
 
@@ -359,32 +278,18 @@ func getStatusProgress(clusterID, status string) int {
 }
 
 func getLatestJobProgress(clusterID string) int {
-	// Read the entire .env file to find all job progress variables for this cluster
-	envFile := ".env"
-	file, err := os.Open(envFile)
+	// Read the entire cluster file to find all job progress variables for this cluster
+	variables, err := envutil.GetClusterProgressVariables(clusterID)
 	if err != nil {
-		return -1 // No .env file
+		return -1 // No cluster file or error reading
 	}
-	defer file.Close()
 
 	pattern := fmt.Sprintf("CLUSTER_%s_JOB_", clusterID)
 	maxJobID := -1
 	maxJobProgress := -1
 
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if strings.HasPrefix(line, pattern) && strings.Contains(line, "_PROGRESS=") {
-			// Extract job ID from CLUSTER_nnn_JOB_jjj_PROGRESS=p
-			parts := strings.Split(line, "=")
-			if len(parts) != 2 {
-				continue
-			}
-
-			// Extract job ID from the key
-			key := parts[0]
-			progressStr := parts[1]
-
+	for key, progressStr := range variables {
+		if strings.HasPrefix(key, pattern) && strings.Contains(key, "_PROGRESS") {
 			// Parse job ID from CLUSTER_nnn_JOB_jjj_PROGRESS
 			jobIDStart := len(pattern)
 			progressStart := strings.Index(key, "_PROGRESS")
@@ -461,7 +366,24 @@ func getStatusBarColor(status string) string {
 
 func renderStatusCardsToString(output *strings.Builder, cards []StatusCardData, maxJobs, maxNodes int) {
 	if len(cards) == 0 {
-		output.WriteString("No clusters found\r\n")
+		// Create a special "no clusters" card for watch mode display
+		const reset = "\033[0m"
+		const green = "\033[32m"
+		const grey = "\033[90m"
+
+		// Top border
+		header := fmt.Sprintf("%s╭──[ 0 NONE ]%s╮", green, strings.Repeat("─", 20)+reset)
+		output.WriteString(header + "\r\n")
+
+		// Content with side borders
+		content := fmt.Sprintf("%sNo clusters.%s", grey, reset)
+		paddedContent := fmt.Sprintf("%-37s", content) // 37 chars inside borders
+		output.WriteString(green + "│" + reset + paddedContent + green + "│" + reset + "\r\n")
+
+		// Bottom border
+		bottomBorder := fmt.Sprintf("%s╰%s╯", green, strings.Repeat("─", 37)+reset)
+		output.WriteString(bottomBorder + "\r\n")
+		output.WriteString("\r\n") // Extra blank line
 		return
 	}
 
@@ -482,16 +404,17 @@ func renderStatusCardsToString(output *strings.Builder, cards []StatusCardData, 
 
 	// Render cards in columns
 	for i := 0; i < len(cards); i += columns {
-		renderCardRowToString(output, cards[i:min(i+columns, len(cards))], maxNodes)
+		RenderCardsToString(output, cards[i:min(i+columns, len(cards))])
 		if i+columns < len(cards) {
-			output.WriteString("\r\n") // Empty line between rows
+			output.WriteString("\r\n") // One line between rows (already have one from card end)
 		}
 	}
 }
 
 func renderStatusCards(cards []StatusCardData, maxJobs, maxNodes int) {
 	if len(cards) == 0 {
-		fmt.Println("No clusters found")
+		log := logger.GetLogger()
+		log.Info("No clusters found. All are probably DELETED.")
 		return
 	}
 
@@ -519,112 +442,225 @@ func renderStatusCards(cards []StatusCardData, maxJobs, maxNodes int) {
 	}
 }
 
-func renderCardRowToString(output *strings.Builder, cards []StatusCardData, maxNodes int) {
-	const reset = "\033[0m"
-	const green = "\033[32m"
-	const yellow = "\033[33m"
-	const cardWidth = 39    // Full card width
-	const contentWidth = 37 // Content width inside cards
+// GeneratePlainCard creates a single card as plain text with exact 39 character width
+func GeneratePlainCard(card StatusCardData) []string {
+	lines := make([]string, 5)
 
-	// Print headers (39 characters wide)
-	for i, card := range cards {
-		statusColor := getStatusColor(card.Status)
-		headerText := fmt.Sprintf("%s %s", card.ID, card.Status)
-		headerDashes := cardWidth - len(headerText) - 6 // Account for --[ ] format
-		header := fmt.Sprintf("%s--[%s %s%s%s %s%s%s ]%s%s", green, yellow, card.ID, reset, statusColor, card.Status, reset, green, strings.Repeat("-", headerDashes), reset)
-		output.WriteString(header)
+	// Calculate content first, then build lines
+	headerText := fmt.Sprintf("%s %s", card.ID, card.Status)
+	statusBar := generateBarPlain(card.StatusProgress, 23, "•")
+	jobBar := generateCountBarPlain(card.JobCount, 25, "⏺")
+	nodeBar := generateCountBarPlain(card.NodeCount, 25, "⏺")
 
-		// Add spacing between cards
-		if i < len(cards)-1 {
-			output.WriteString("  ")
+	// Line 0: Top border - exactly 39 visual characters
+	// Format: ╭──[ headerText ]────────╮
+	// Count: ╭(1) ──(2) [(1) text ](1) dashes ╮(1) = 39 visual chars
+	prefix := "╭──[ " + headerText + " ]"
+	suffix := "╮"
+	// Use RuneCountInString to count visual characters, not bytes
+	dashesNeeded := 39 - utf8.RuneCountInString(prefix) - utf8.RuneCountInString(suffix)
+	if dashesNeeded < 0 {
+		// Header too long, truncate text
+		maxHeaderLen := 39 - 7 - 1 // 39 - "╭──[ ]" - "╮" visual chars
+		if utf8.RuneCountInString(headerText) > maxHeaderLen {
+			// Truncate by runes, not bytes
+			runes := []rune(headerText)
+			if len(runes) > maxHeaderLen-3 {
+				headerText = string(runes[:maxHeaderLen-3]) + "..."
+			}
+		}
+		prefix = "╭──[ " + headerText + " ]"
+		dashesNeeded = 39 - utf8.RuneCountInString(prefix) - utf8.RuneCountInString(suffix)
+	}
+	if dashesNeeded < 0 {
+		dashesNeeded = 0
+	}
+	lines[0] = prefix + strings.Repeat("─", dashesNeeded) + suffix
+
+	// Line 1: Status line - │ + 37 visual chars content + │
+	statusContent := "     Status: " + statusBar
+	// Ensure exactly 37 visual characters inside
+	if utf8.RuneCountInString(statusContent) > 37 {
+		runes := []rune(statusContent)
+		statusContent = string(runes[:37])
+	}
+	// Pad to exactly 37 visual chars
+	for utf8.RuneCountInString(statusContent) < 37 {
+		statusContent += " "
+	}
+	lines[1] = "│" + statusContent + "│"
+
+	// Line 2: Jobs line
+	jobContent := fmt.Sprintf("  Jobs (%02d): %s", card.JobCount, jobBar)
+	if utf8.RuneCountInString(jobContent) > 37 {
+		runes := []rune(jobContent)
+		jobContent = string(runes[:37])
+	}
+	for utf8.RuneCountInString(jobContent) < 37 {
+		jobContent += " "
+	}
+	lines[2] = "│" + jobContent + "│"
+
+	// Line 3: Nodes line
+	nodeContent := fmt.Sprintf(" Nodes (%02d): %s", card.NodeCount, nodeBar)
+	if utf8.RuneCountInString(nodeContent) > 37 {
+		runes := []rune(nodeContent)
+		nodeContent = string(runes[:37])
+	}
+	for utf8.RuneCountInString(nodeContent) < 37 {
+		nodeContent += " "
+	}
+	lines[3] = "│" + nodeContent + "│"
+
+	// Line 4: Bottom border
+	lines[4] = "╰" + strings.Repeat("─", 37) + "╯"
+
+	return lines
+}
+
+// renderContent applies color annotations to plain text content using rune-based positions
+func renderContent(content CardContent, useColors bool) string {
+	if !useColors {
+		return strings.Join(content.Lines, "\r\n")
+	}
+
+	var result strings.Builder
+
+	for lineNum, line := range content.Lines {
+		if lineNum > 0 {
+			result.WriteString("\r\n")
+		}
+
+		// Find annotations for this line
+		lineAnnotations := make([]ColorAnnotation, 0)
+		for _, ann := range content.Annotations {
+			if ann.Line == lineNum {
+				lineAnnotations = append(lineAnnotations, ann)
+			}
+		}
+
+		// Sort annotations by start position
+		for i := 0; i < len(lineAnnotations); i++ {
+			for j := i + 1; j < len(lineAnnotations); j++ {
+				if lineAnnotations[i].Start > lineAnnotations[j].Start {
+					lineAnnotations[i], lineAnnotations[j] = lineAnnotations[j], lineAnnotations[i]
+				}
+			}
+		}
+
+		// Handle overlapping annotations by merging/resolving them
+		if len(lineAnnotations) == 0 {
+			// No colors, just write the plain line
+			result.WriteString(line)
+			continue
+		}
+
+		// Convert string to rune slice for proper Unicode handling
+		runes := []rune(line)
+		lineLength := len(runes)
+
+		// Apply colors carefully to avoid overlaps
+		lastPos := 0
+		for _, ann := range lineAnnotations {
+			// Ensure bounds are valid (rune positions, not byte positions)
+			if ann.Start < 0 {
+				ann.Start = 0
+			}
+			if ann.End > lineLength {
+				ann.End = lineLength
+			}
+			if ann.Start >= ann.End {
+				continue // Skip invalid annotation
+			}
+
+			// Write text before this annotation (plain)
+			if ann.Start > lastPos {
+				result.WriteString(string(runes[lastPos:ann.Start]))
+			}
+
+			// Skip if this annotation overlaps with previous one
+			if ann.Start < lastPos {
+				continue
+			}
+
+			// Write colored text with explicit reset
+			if ann.Color != "" {
+				result.WriteString(ann.Color)
+				result.WriteString(string(runes[ann.Start:ann.End]))
+				result.WriteString("\033[0m") // Explicit reset
+			} else {
+				result.WriteString(string(runes[ann.Start:ann.End]))
+			}
+			lastPos = ann.End
+		}
+
+		// Write remaining text (plain)
+		if lastPos < lineLength {
+			result.WriteString(string(runes[lastPos:]))
 		}
 	}
-	output.WriteString("\r\n")
 
-	// Print status line
-	for i, card := range cards {
-		// Format without colors first to ensure exact 39 chars
-		statusBar := generateBarPlain(card.StatusProgress, 25)
-		plainLine := fmt.Sprintf("     Status: %s", statusBar)
-		paddedLine := fmt.Sprintf("%-39s", plainLine) // Pad to exactly 39 chars
+	return result.String()
+}
 
-		// Now insert colors
-		labelColor := getLabelColor(card.Status)
-		barColor := getStatusBarColor(card.Status) // Use status-specific color for status dots
-		reset := "\033[0m"
+// RenderCardsToString renders cards using the unified plain text system
+func RenderCardsToString(output *strings.Builder, cards []StatusCardData) {
+	if len(cards) == 0 {
+		// Simple no clusters card
+		noClusterCard := []string{
+			"╭──[ 0 NONE ]" + strings.Repeat("─", 22) + "╮",
+			"│" + fmt.Sprintf("%-37s", "No clusters.") + "│",
+			"╰" + strings.Repeat("─", 37) + "╯",
+		}
+		for _, line := range noClusterCard {
+			output.WriteString(line + "\r\n")
+		}
+		output.WriteString("\r\n")
+		return
+	}
 
-		// Replace parts with colored versions
-		coloredLine := strings.Replace(paddedLine, "Status:", labelColor+"Status:"+reset, 1)
-		coloredLine = strings.Replace(coloredLine, strings.Repeat("•", (card.StatusProgress*25)/100),
-			barColor+strings.Repeat("•", (card.StatusProgress*25)/100)+reset, 1)
+	// Get terminal width for column calculation
+	width, _, err := term.GetSize(int(os.Stdout.Fd()))
+	if err != nil {
+		width = 80 // Default width
+	}
 
-		output.WriteString(coloredLine)
-		if i < len(cards)-1 {
-			output.WriteString("  ")
+	// Calculate columns (39 chars per card + 1 space between)
+	columns := width / 40
+	if columns < 1 {
+		columns = 1
+	}
+
+	// Render cards in rows
+	for i := 0; i < len(cards); i += columns {
+		rowCards := cards[i:min(i+columns, len(cards))]
+
+		// Generate plain cards for this row
+		cardLines := make([][]string, len(rowCards))
+		for j, card := range rowCards {
+			cardLines[j] = GeneratePlainCard(card)
+		}
+
+		// Render each line of all cards in this row side by side
+		for lineNum := 0; lineNum < 5; lineNum++ {
+			for j, lines := range cardLines {
+				if lineNum < len(lines) {
+					output.WriteString(lines[lineNum])
+				}
+
+				// Add spacing between cards
+				if j < len(cardLines)-1 {
+					output.WriteString(" ")
+				}
+			}
+			output.WriteString("\r\n")
+		}
+
+		// One blank line between rows
+		if i+columns < len(cards) {
+			output.WriteString("\r\n")
 		}
 	}
-	output.WriteString("\r\n")
-
-	// Print jobs line
-	for i, card := range cards {
-		// Format without colors first to ensure exact 39 chars
-		jobBar := generateCountBarPlain(card.JobCount, 25)
-		plainLine := fmt.Sprintf("  Jobs (%02d): %s", card.JobCount, jobBar)
-		paddedLine := fmt.Sprintf("%-39s", plainLine) // Pad to exactly 39 chars
-
-		// Now insert colors
-		labelColor := getLabelColor(card.Status)
-		barColor := getBarColor()
-		reset := "\033[0m"
-
-		// Replace parts with colored versions
-		jobLabel := fmt.Sprintf("Jobs (%02d):", card.JobCount)
-		coloredLine := strings.Replace(paddedLine, jobLabel, labelColor+jobLabel+reset, 1)
-		// For count bars, we need to color the actual bar content (excluding trailing spaces)
-		plainBar := generateCountBarPlain(card.JobCount, 25)
-		barContent := strings.TrimRight(plainBar, " ")
-		if barContent != "" {
-			coloredLine = strings.Replace(coloredLine, barContent, barColor+barContent+reset, 1)
-		}
-
-		output.WriteString(coloredLine)
-		if i < len(cards)-1 {
-			output.WriteString("  ")
-		}
-	}
-	output.WriteString("\r\n")
-
-	// Print nodes line
-	for i, card := range cards {
-		// Format without colors first to ensure exact 39 chars
-		nodeBar := generateCountBarPlain(card.NodeCount, 25)
-		plainLine := fmt.Sprintf(" Nodes (%02d): %s", card.NodeCount, nodeBar)
-		paddedLine := fmt.Sprintf("%-39s", plainLine) // Pad to exactly 39 chars
-
-		// Now insert colors
-		labelColor := getLabelColor(card.Status)
-		barColor := getBarColor()
-		reset := "\033[0m"
-
-		// Replace parts with colored versions
-		nodeLabel := fmt.Sprintf("Nodes (%02d):", card.NodeCount)
-		coloredLine := strings.Replace(paddedLine, nodeLabel, labelColor+nodeLabel+reset, 1)
-		// For count bars, we need to color the actual bar content (excluding trailing spaces)
-		plainBar := generateCountBarPlain(card.NodeCount, 25)
-		barContent := strings.TrimRight(plainBar, " ")
-		if barContent != "" {
-			coloredLine = strings.Replace(coloredLine, barContent, barColor+barContent+reset, 1)
-		}
-
-		output.WriteString(coloredLine)
-		if i < len(cards)-1 {
-			output.WriteString("  ")
-		}
-	}
-	output.WriteString("\r\n")
-
-	// Two blank lines after each card row
-	output.WriteString("\r\n")
 }
 
 func renderCardRow(cards []StatusCardData, maxNodes int) {
@@ -634,12 +670,13 @@ func renderCardRow(cards []StatusCardData, maxNodes int) {
 	const cardWidth = 39    // Full card width
 	const contentWidth = 37 // Content width inside cards
 
-	// Print headers (39 characters wide)
+	// Print top border
 	for i, card := range cards {
 		statusColor := getStatusColor(card.Status)
+		borderColor := getLabelColor(card.Status)
 		headerText := fmt.Sprintf("%s %s", card.ID, card.Status)
-		headerDashes := cardWidth - len(headerText) - 6 // Account for --[ ] format
-		header := fmt.Sprintf("%s--[%s %s%s%s %s%s%s ]%s%s", green, yellow, card.ID, reset, statusColor, card.Status, reset, green, strings.Repeat("-", headerDashes), reset)
+		headerDashes := cardWidth - len(headerText) - 8 // Account for ╭──[ ]─╮ format
+		header := fmt.Sprintf("%s╭──[%s %s%s%s %s%s%s ]%s%s╮", borderColor, yellow, card.ID, reset, statusColor, card.Status, reset, borderColor, strings.Repeat("─", headerDashes), reset)
 		// Print header without printf formatting due to ANSI codes
 		fmt.Print(header)
 
@@ -653,7 +690,7 @@ func renderCardRow(cards []StatusCardData, maxNodes int) {
 	// Print status line
 	for i, card := range cards {
 		// Format without colors first to ensure exact 39 chars
-		statusBar := generateBarPlain(card.StatusProgress, 25)
+		statusBar := generateBarPlain(card.StatusProgress, 23, "•")
 		plainLine := fmt.Sprintf("     Status: %s", statusBar)
 		paddedLine := fmt.Sprintf("%-39s", plainLine) // Pad to exactly 39 chars
 
@@ -677,7 +714,7 @@ func renderCardRow(cards []StatusCardData, maxNodes int) {
 	// Print jobs line
 	for i, card := range cards {
 		// Format without colors first to ensure exact 39 chars
-		jobBar := generateCountBarPlain(card.JobCount, 25)
+		jobBar := generateCountBarPlain(card.JobCount, 25, "⏺")
 		plainLine := fmt.Sprintf("  Jobs (%02d): %s", card.JobCount, jobBar)
 		paddedLine := fmt.Sprintf("%-39s", plainLine) // Pad to exactly 39 chars
 
@@ -690,7 +727,7 @@ func renderCardRow(cards []StatusCardData, maxNodes int) {
 		jobLabel := fmt.Sprintf("Jobs (%02d):", card.JobCount)
 		coloredLine := strings.Replace(paddedLine, jobLabel, labelColor+jobLabel+reset, 1)
 		// For count bars, we need to color the actual bar content (excluding trailing spaces)
-		plainBar := generateCountBarPlain(card.JobCount, 25)
+		plainBar := generateCountBarPlain(card.JobCount, 25, "⏺")
 		barContent := strings.TrimRight(plainBar, " ")
 		if barContent != "" {
 			coloredLine = strings.Replace(coloredLine, barContent, barColor+barContent+reset, 1)
@@ -706,7 +743,7 @@ func renderCardRow(cards []StatusCardData, maxNodes int) {
 	// Print nodes line
 	for i, card := range cards {
 		// Format without colors first to ensure exact 39 chars
-		nodeBar := generateCountBarPlain(card.NodeCount, 25)
+		nodeBar := generateCountBarPlain(card.NodeCount, 25, "⏺")
 		plainLine := fmt.Sprintf(" Nodes (%02d): %s", card.NodeCount, nodeBar)
 		paddedLine := fmt.Sprintf("%-39s", plainLine) // Pad to exactly 39 chars
 
@@ -719,7 +756,7 @@ func renderCardRow(cards []StatusCardData, maxNodes int) {
 		nodeLabel := fmt.Sprintf("Nodes (%02d):", card.NodeCount)
 		coloredLine := strings.Replace(paddedLine, nodeLabel, labelColor+nodeLabel+reset, 1)
 		// For count bars, we need to color the actual bar content (excluding trailing spaces)
-		plainBar := generateCountBarPlain(card.NodeCount, 25)
+		plainBar := generateCountBarPlain(card.NodeCount, 25, "⏺")
 		barContent := strings.TrimRight(plainBar, " ")
 		if barContent != "" {
 			coloredLine = strings.Replace(coloredLine, barContent, barColor+barContent+reset, 1)
@@ -736,7 +773,7 @@ func renderCardRow(cards []StatusCardData, maxNodes int) {
 	fmt.Print("\r\n")
 }
 
-func generateBarPlain(percentage, maxWidth int) string {
+func generateBarPlain(percentage, maxWidth int, char string) string {
 	if percentage <= 0 {
 		return strings.Repeat(" ", maxWidth) // Empty bar (spaces only)
 	}
@@ -754,25 +791,25 @@ func generateBarPlain(percentage, maxWidth int) string {
 		fmt.Printf("[DEBUG] generateBar: %d%% of %d chars = %d chars filled\n", percentage, maxWidth, filledWidth)
 	}
 
-	return strings.Repeat("•", filledWidth) + strings.Repeat(" ", maxWidth-filledWidth)
+	return strings.Repeat(char, filledWidth) + strings.Repeat(" ", maxWidth-filledWidth)
 }
 
-func generateCountBarPlain(count, maxWidth int) string {
+func generateCountBarPlain(count, maxWidth int, char string) string {
 	if count <= 0 {
 		return strings.Repeat(" ", maxWidth) // Empty bar (spaces only)
 	}
 
 	if count <= maxWidth {
-		// Show one • per count
+		// Show one char per count
 		filledWidth := count
-		return strings.Repeat("•", filledWidth) + strings.Repeat(" ", maxWidth-filledWidth)
+		return strings.Repeat(char, filledWidth) + strings.Repeat(" ", maxWidth-filledWidth)
 	} else {
 		// Too many to show, use (+) suffix
 		dotsWidth := maxWidth - 3 // Reserve 3 chars for "(+)"
 		if dotsWidth < 1 {
 			dotsWidth = 1
 		}
-		return strings.Repeat("•", dotsWidth) + "(+)" + strings.Repeat(" ", maxWidth-dotsWidth-3)
+		return strings.Repeat(char, dotsWidth) + "(+)" + strings.Repeat(" ", maxWidth-dotsWidth-3)
 	}
 }
 
@@ -809,7 +846,7 @@ func runStatusWatch(intervalSeconds int) {
 		}
 	}()
 
-	log.Info(fmt.Sprintf("Status watch mode started (updating every %d seconds). Press 'Q' or 'ESC' to exit.", intervalSeconds))
+	// Removed initial info message as it gets immediately cleared and cannot be seen
 
 	ticker := time.NewTicker(time.Duration(intervalSeconds) * time.Second)
 	defer ticker.Stop()
@@ -822,7 +859,7 @@ func runStatusWatch(intervalSeconds int) {
 		// Now clear screen and immediately display prepared content
 		clearScreen()
 		fmt.Print(statusOutput)
-		fmt.Print("\r\nPress 'Q' or 'ESC' to exit watch mode...\r\n")
+		fmt.Printf("\r\nUpdating Cluster Info every %d Seconds: Press Esc or Q to quit.\r\n", intervalSeconds)
 	}
 
 	// Display initial status
