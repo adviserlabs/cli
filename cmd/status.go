@@ -53,7 +53,7 @@ func NewStatusCmd() *cobra.Command {
 		Run: func(cmd *cobra.Command, args []string) {
 			watchInterval, _ := cmd.Flags().GetInt("watch")
 			watchChanged := cmd.Flags().Changed("watch")
-			
+
 			noColour, _ := cmd.Flags().GetBool("no-colour")
 			noColor, _ := cmd.Flags().GetBool("no-color")
 			colorOption := !(noColour || noColor) // true = colored, false = no color

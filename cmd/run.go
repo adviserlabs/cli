@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	mathrand "math/rand"
 	"mime/multipart"
 	"net/http"
 	"os"
@@ -30,12 +31,15 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
-// generateUniqueID creates a unique identifier using timestamp and random bytes
+// generateUniqueID creates a unique identifier using timestamp, nanoseconds, PID, and random bytes
 func generateUniqueID() string {
-	timestamp := time.Now().Unix()
+	now := time.Now()
+	timestamp := now.Unix()
+	nanoseconds := now.Nanosecond()
+	pid := os.Getpid()
 	randomBytes := make([]byte, 4)
 	rand.Read(randomBytes)
-	return fmt.Sprintf("%d-%s", timestamp, hex.EncodeToString(randomBytes))
+	return fmt.Sprintf("%d-%d-%d-%s", timestamp, nanoseconds, pid, hex.EncodeToString(randomBytes))
 }
 
 // JobExecutionResult represents the result of a job execution attempt
@@ -51,8 +55,22 @@ func executeJobWithCluster(clusterID string, args []string, setup, workDir, moun
 	log := logger.GetLogger()
 
 	// Create zip file from working directory with unique name to avoid conflicts
+	// Use ~/tmp if it exists, otherwise /tmp to avoid including other ZIP files
+	var tempDir string
+	homeDir, err := os.UserHomeDir()
+	if err == nil {
+		homeTmpDir := filepath.Join(homeDir, "tmp")
+		if _, err := os.Stat(homeTmpDir); err == nil {
+			tempDir = homeTmpDir
+		} else {
+			tempDir = "/tmp"
+		}
+	} else {
+		tempDir = "/tmp"
+	}
+
 	uniqueID := generateUniqueID()
-	zipPath := fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueID)
+	zipPath := filepath.Join(tempDir, fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueID))
 	exclusions := []string{mountDir} // Exclude the output directory from the zip
 	if err := ziputil.CreateZipFileWithExclusions(zipPath, workDir, exclusions); err != nil {
 		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("failed to create zip file: %v", err)}
@@ -117,7 +135,7 @@ func executeJobWithCluster(clusterID string, args []string, setup, workDir, moun
 		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("failed to copy file: %v", err)}
 	}
 	log.Debug(fmt.Sprintf("Copied %d bytes from zip file to multipart form", bytesWritten))
-	
+
 	err = writer.Close()
 	if err != nil {
 		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("failed to close multipart writer: %v", err)}
@@ -128,7 +146,7 @@ func executeJobWithCluster(clusterID string, args []string, setup, workDir, moun
 	log.Debug(fmt.Sprintf("Sending POST request to: %s", requestURL))
 	log.Debug(fmt.Sprintf("Request body size: %d bytes", buf.Len()))
 	log.Debug(fmt.Sprintf("Content-Type: %s", writer.FormDataContentType()))
-	
+
 	runReq, err := http.NewRequest("POST", requestURL, &buf)
 	if err != nil {
 		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("error creating request: %v", err)}
@@ -136,7 +154,7 @@ func executeJobWithCluster(clusterID string, args []string, setup, workDir, moun
 	runReq.Header.Set("Content-Type", writer.FormDataContentType())
 	runReq.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
 	requestid.AddToRequest(runReq)
-	
+
 	log.Debug("Request headers and body prepared, sending request...")
 
 	client := &http.Client{}
@@ -274,6 +292,9 @@ func NewRunCmd() *cobra.Command {
 				var excludedClusterIDs []string
 				var jobExecutionSucceeded bool
 
+				// Seed random number generator for cluster selection
+				mathrand.Seed(time.Now().UnixNano())
+
 				for attempt := 1; attempt <= maxRetries; attempt++ {
 					// Use the cluster list functionality to find matching clusters
 					filter := ClusterFilter{
@@ -305,10 +326,12 @@ func NewRunCmd() *cobra.Command {
 						}
 					}
 
-					// Pick the first available cluster if any
+					// Pick a random available cluster to distribute load
 					if len(availableClusters) > 0 {
-						selectedCluster = availableClusters[0]
+						randomIndex := mathrand.Intn(len(availableClusters))
+						selectedCluster = availableClusters[randomIndex]
 						clusterID = fmt.Sprintf("%v", selectedCluster["id"])
+						log.Debug(fmt.Sprintf("Selected cluster %s (index %d of %d available clusters)", clusterID, randomIndex, len(availableClusters)))
 
 						log.Info(fmt.Sprintf("Found matching READY cluster with ID %s", clusterID))
 

@@ -625,9 +625,23 @@ func NewClusterCmd() *cobra.Command {
 				}
 			}
 
-			// Create zip file in CWD for upload to ACP with unique name to avoid conflicts
+			// Create zip file in temp directory for upload to ACP with unique name to avoid conflicts
+			// Use ~/tmp if it exists, otherwise /tmp to avoid including other ZIP files
+			var tempDir string
+			homeDir, err := os.UserHomeDir()
+			if err == nil {
+				homeTmpDir := filepath.Join(homeDir, "tmp")
+				if _, err := os.Stat(homeTmpDir); err == nil {
+					tempDir = homeTmpDir
+				} else {
+					tempDir = "/tmp"
+				}
+			} else {
+				tempDir = "/tmp"
+			}
+
 			uniqueID := generateUniqueID()
-			zipPath := fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueID)
+			zipPath := filepath.Join(tempDir, fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueID))
 			workDir = clusterCreateInfo["workDir"]
 			if err := ziputil.CreateZipFile(zipPath, workDir); err != nil {
 				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create zipFile=%v for workDir=%v: %v", zipPath, workDir, err)))
