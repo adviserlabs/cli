@@ -52,22 +52,22 @@ func NewStatusCmd() *cobra.Command {
 		Long:  "Display cluster and job status information formatted as visual cards with optional watch mode",
 		Run: func(cmd *cobra.Command, args []string) {
 			watchInterval, _ := cmd.Flags().GetInt("watch")
+			watchChanged := cmd.Flags().Changed("watch")
+			
 			noColour, _ := cmd.Flags().GetBool("no-colour")
 			noColor, _ := cmd.Flags().GetBool("no-color")
 			colorOption := !(noColour || noColor) // true = colored, false = no color
 
-			if watchInterval > 0 {
+			if watchChanged {
 				runStatusWatch(watchInterval, colorOption)
-			} else if cmd.Flags().Changed("watch") {
-				// --watch was specified without a value, use default of 2 seconds
-				runStatusWatch(2, colorOption)
 			} else {
 				displayStatus(colorOption)
 			}
 		},
 	}
 
-	statusCmd.Flags().Int("watch", 0, "Run repeatedly every N seconds until Q or ESC is pressed (default: 2 seconds if no value specified)")
+	statusCmd.Flags().IntP("watch", "w", 0, "Run repeatedly every N seconds until Q or ESC is pressed (default: 2 seconds if no value specified)")
+	statusCmd.Flags().Lookup("watch").NoOptDefVal = "2"
 	statusCmd.Flags().Bool("no-colour", false, "Disable colored output")
 	statusCmd.Flags().Bool("no-color", false, "Disable colored output (alias for --no-colour)")
 
@@ -526,19 +526,19 @@ func GenerateCardColorAnnotations(card StatusCardData, lines []string) []ColorAn
 					Line: 1, Start: statusBarStart, End: statusBarEnd,
 					Color: statusBarColor,
 				})
-				// Color the rightmost character red
+				// Color the rightmost character blue
 				rightmostStart := statusBarEnd
 				rightmostEnd := statusBarStart + statusBarLength
 				annotations = append(annotations, ColorAnnotation{
 					Line: 1, Start: rightmostStart, End: rightmostEnd,
-					Color: "\033[31m", // Red
+					Color: "\033[34m", // Blue
 				})
 			} else {
-				// Only one character, make it red
+				// Only one character, make it blue
 				statusBarEnd := statusBarStart + statusBarLength
 				annotations = append(annotations, ColorAnnotation{
 					Line: 1, Start: statusBarStart, End: statusBarEnd,
-					Color: "\033[31m", // Red
+					Color: "\033[34m", // Blue
 				})
 			}
 		} else {

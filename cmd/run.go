@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"bytes"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -10,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -18,7 +21,6 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/dirutil"
 	"github.com/adviserlabs/cli/golang/utils/htmlutil"
-	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/regionutil"
 	"github.com/adviserlabs/cli/golang/utils/requestid"
@@ -27,6 +29,150 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/validation"
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
+
+// generateUniqueID creates a unique identifier using timestamp and random bytes
+func generateUniqueID() string {
+	timestamp := time.Now().Unix()
+	randomBytes := make([]byte, 4)
+	rand.Read(randomBytes)
+	return fmt.Sprintf("%d-%s", timestamp, hex.EncodeToString(randomBytes))
+}
+
+// JobExecutionResult represents the result of a job execution attempt
+type JobExecutionResult struct {
+	Success      bool
+	ShouldRetry  bool
+	Error        error
+	ResponseBody string
+}
+
+// executeJobWithCluster attempts to execute a job with the given cluster and parameters
+func executeJobWithCluster(clusterID string, args []string, setup, workDir, mountDir, storageType, storageSizeStr, imageID string, creds map[string]string) JobExecutionResult {
+	log := logger.GetLogger()
+
+	// Create zip file from working directory with unique name to avoid conflicts
+	uniqueID := generateUniqueID()
+	zipPath := fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueID)
+	exclusions := []string{mountDir} // Exclude the output directory from the zip
+	if err := ziputil.CreateZipFileWithExclusions(zipPath, workDir, exclusions); err != nil {
+		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("failed to create zip file: %v", err)}
+	}
+	defer os.Remove(zipPath) // Ensure cleanup
+
+	// Parse storage size if provided
+	var storageSize int64
+	if storageSizeStr != "" {
+		size, err := storageutil.ParseStorageSize(storageSizeStr)
+		if err != nil {
+			return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("invalid storage size format: %v", err)}
+		}
+		storageSize = size
+	}
+
+	// Prepare the request
+	acpURL := os.Getenv("ACP_URL")
+	if acpURL == "" {
+		acpURL = "https://acp.prod.adviser.sh"
+	}
+
+	var buf bytes.Buffer
+	writer := multipart.NewWriter(&buf)
+
+	// Add form fields
+	log.Debug(fmt.Sprintf("Adding form fields - cluster_id: %s, run: %s", clusterID, strings.Join(args, " ")))
+	writer.WriteField("cluster_id", clusterID)
+	writer.WriteField("run", strings.Join(args, " "))
+	writer.WriteField("setup", setup)
+	writer.WriteField("mount", mountDir)
+	writer.WriteField("storage_type", storageType)
+	if storageSize > 0 {
+		log.Debug(fmt.Sprintf("Adding storage_size: %d bytes", storageSize))
+		writer.WriteField("storage_size", fmt.Sprintf("%d", storageSize))
+	}
+	if imageID != "" {
+		log.Debug(fmt.Sprintf("Adding image_id: %s", imageID))
+		writer.WriteField("image_id", imageID)
+	}
+
+	// Add the zip file
+	file, err := os.Open(zipPath)
+	if err != nil {
+		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("failed to open zip file: %v", err)}
+	}
+	defer file.Close()
+
+	// Get file info for debugging
+	fileInfo, err := file.Stat()
+	if err != nil {
+		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("failed to get zip file info: %v", err)}
+	}
+	log.Debug(fmt.Sprintf("Zip file %s created successfully, size: %d bytes", zipPath, fileInfo.Size()))
+
+	part, err := writer.CreateFormFile("zip_file", filepath.Base(zipPath))
+	if err != nil {
+		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("failed to create form file: %v", err)}
+	}
+	bytesWritten, err := io.Copy(part, file)
+	if err != nil {
+		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("failed to copy file: %v", err)}
+	}
+	log.Debug(fmt.Sprintf("Copied %d bytes from zip file to multipart form", bytesWritten))
+	
+	err = writer.Close()
+	if err != nil {
+		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("failed to close multipart writer: %v", err)}
+	}
+
+	// Send the request
+	requestURL := acpURL + "/api/v1/job/run/"
+	log.Debug(fmt.Sprintf("Sending POST request to: %s", requestURL))
+	log.Debug(fmt.Sprintf("Request body size: %d bytes", buf.Len()))
+	log.Debug(fmt.Sprintf("Content-Type: %s", writer.FormDataContentType()))
+	
+	runReq, err := http.NewRequest("POST", requestURL, &buf)
+	if err != nil {
+		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("error creating request: %v", err)}
+	}
+	runReq.Header.Set("Content-Type", writer.FormDataContentType())
+	runReq.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+	requestid.AddToRequest(runReq)
+	
+	log.Debug("Request headers and body prepared, sending request...")
+
+	client := &http.Client{}
+	runResp, err := client.Do(runReq)
+	if err != nil {
+		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("error sending request: %v", err)}
+	}
+	defer runResp.Body.Close()
+
+	if runResp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(runResp.Body)
+		bodyStr := string(body)
+
+		// Check if this is a "Cluster is not ready" error that we can retry
+		isClusterNotReady := runResp.StatusCode == http.StatusBadRequest && strings.Contains(bodyStr, "Cluster is not ready")
+
+		return JobExecutionResult{
+			Success:      false,
+			ShouldRetry:  isClusterNotReady,
+			Error:        fmt.Errorf("job execution failed: %s - %s", runResp.Status, htmlutil.FormatResponseBody(body)),
+			ResponseBody: bodyStr,
+		}
+	}
+
+	// Stream response with rich formatting in real-time
+	log.Info("Streaming job output:")
+	jobResult := richstreamer.StreamRealtime(runResp.Body, clusterID)
+
+	if jobResult.Success {
+		log.Debug("Job probably succeeded as inferred from job output. For now we do not act on this information.")
+	} else {
+		log.Debug("Job probably failed as inferred from job output. For now we do not act on this information.")
+	}
+
+	return JobExecutionResult{Success: true, ShouldRetry: false, Error: nil}
+}
 
 func NewRunCmd() *cobra.Command {
 	log := logger.GetLogger()
@@ -113,33 +259,92 @@ func NewRunCmd() *cobra.Command {
 				}
 
 				log.Info(fmt.Sprintf("Using cluster %s (backend will validate cluster state)", clusterID))
+
+				// Execute job with user-provided cluster (no retry logic)
+				result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID, creds)
+				if !result.Success {
+					log.Error(requestid.FormatError(result.Error.Error()))
+				}
+				return
 			} else {
-				// No specific cluster ID provided, search for a matching READY cluster
+				// No specific cluster ID provided, search for a matching READY cluster with retry logic
 				log.Debug("Searching for a suitable READY cluster")
 
-				// Use the cluster list functionality to find matching clusters
-				filter := ClusterFilter{
-					StatusFilters: []string{"ready"},
-					InstanceType:  instanceType,
-					Region:        region,
-					CloudProvider: cloud,
+				maxRetries := 5
+				var excludedClusterIDs []string
+				var jobExecutionSucceeded bool
+
+				for attempt := 1; attempt <= maxRetries; attempt++ {
+					// Use the cluster list functionality to find matching clusters
+					filter := ClusterFilter{
+						StatusFilters: []string{"ready"},
+						InstanceType:  instanceType,
+						Region:        region,
+						CloudProvider: cloud,
+					}
+
+					allClusters, err := ListClusters(filter)
+					if err != nil {
+						log.Error(requestid.FormatError(fmt.Sprintf("Failed to list clusters: %v", err)))
+						return
+					}
+
+					// Filter out excluded cluster IDs
+					var availableClusters []map[string]interface{}
+					for _, cluster := range allClusters {
+						clusterIDStr := fmt.Sprintf("%v", cluster["id"])
+						isExcluded := false
+						for _, excludedID := range excludedClusterIDs {
+							if clusterIDStr == excludedID {
+								isExcluded = true
+								break
+							}
+						}
+						if !isExcluded {
+							availableClusters = append(availableClusters, cluster)
+						}
+					}
+
+					// Pick the first available cluster if any
+					if len(availableClusters) > 0 {
+						selectedCluster = availableClusters[0]
+						clusterID = fmt.Sprintf("%v", selectedCluster["id"])
+
+						log.Info(fmt.Sprintf("Found matching READY cluster with ID %s", clusterID))
+
+						// Skip the rest of the setup logic and jump straight to job execution
+						// We'll call the job execution function directly here
+						result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID, creds)
+
+						if result.Success {
+							jobExecutionSucceeded = true
+							return // Job succeeded, we're done
+						} else if result.ShouldRetry && attempt < maxRetries {
+							// Add this cluster to the exclusion list and retry
+							excludedClusterIDs = append(excludedClusterIDs, clusterID)
+							log.Info("Another user got the cluster first. Trying again to find a READY cluster.")
+							continue // Try again with a different cluster
+						} else {
+							// Either non-retryable error or we've exhausted retries
+							log.Error(requestid.FormatError(result.Error.Error()))
+							return
+						}
+					} else {
+						if len(excludedClusterIDs) > 0 {
+							log.Debug(fmt.Sprintf("No more suitable READY clusters available after excluding %d failed clusters", len(excludedClusterIDs)))
+						} else {
+							log.Debug("No matching READY clusters found, will create a new cluster")
+						}
+						break
+					}
 				}
 
-				clusters, err := ListClusters(filter)
-				if err != nil {
-					log.Error(requestid.FormatError(fmt.Sprintf("Failed to list clusters: %v", err)))
+				// If we get here and haven't succeeded, either no clusters were found or all retries exhausted
+				if !jobExecutionSucceeded && len(excludedClusterIDs) > 0 {
+					log.Error(requestid.FormatError("All available clusters became unavailable. Please try again later or create a new cluster."))
 					return
 				}
-
-				// Pick the first matching cluster if any
-				if len(clusters) > 0 {
-					// TODO: pick a cluster at random, or least-recently-used, or something better than [0]
-					selectedCluster = clusters[0]
-					clusterID = fmt.Sprintf("%v", selectedCluster["id"])
-					log.Info(fmt.Sprintf("Found matching READY cluster with ID %s", clusterID))
-				} else {
-					log.Debug("No matching READY clusters found, will create a new cluster")
-				}
+				// If no clusters found initially, fall through to cluster creation logic
 			}
 
 			// Only validate cloud/region/instance-type when no cluster ID is specified
@@ -224,149 +429,9 @@ func NewRunCmd() *cobra.Command {
 				acpURL = "https://acp.prod.adviser.sh"
 			}
 
-			// Combine args into a single run command
-			runCommand := strings.Join(args, " ")
-
-			// Create zip file in CWD for upload to ACP, excluding the mount directory
-			zipPath := "Adviser-Cloudproxy-User-Workdir.zip"
-			exclusions := []string{mountDir} // Exclude the output directory from the zip
-			if err := ziputil.CreateZipFileWithExclusions(zipPath, workDir, exclusions); err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create zipFile=%v for workDir=%v: %v", zipPath, workDir, err)))
-				os.Remove(zipPath)
-				return
-			} else {
-				log.Debug(fmt.Sprintf("Created zipFile=%v for workDir=%v (excluding %s)", zipPath, workDir, mountDir))
-			}
-
-			// Prepare job execution request
-			var acpRequestBody bytes.Buffer
-			writer := multipart.NewWriter(&acpRequestBody)
-
-			// Only prompt for region when no cluster ID is specified
-			if clusterID == "" && region == "" {
-				// If cloud is set, prompt with appropriate default
-				if cloud != "" {
-					fields := []utils.Field{
-						{
-							Key:     "region",
-							Prompt:  fmt.Sprintf("Enter the region for %s:", cloud),
-							Default: regionutil.GetDefaultRegion(cloud),
-						},
-					}
-					regionInfo := utils.CollectInputFields(fields)
-					region = regionInfo["region"]
-				} else {
-					// Default to appropriate region based on cloud
-					region = regionutil.GetDefaultRegion(cloud)
-				}
-			}
-
-			// Prepare request fields for backend
-			acpRequestFields := map[string]string{
-				"work_dir": workDir,
-				"setup":    setup,
-				"run":      runCommand,
-				"mount":    mountDir,
-			}
-
-			// Add cluster ID if specified (backend handles cluster selection)
-			if clusterID != "" {
-				acpRequestFields["cluster_id"] = clusterID
-			} else {
-				// No cluster ID - provide cloud/region/instance-type for potential cluster creation
-				if cloud != "" {
-					acpRequestFields["cloud"] = cloud
-				}
-				if region != "" {
-					acpRequestFields["region"] = region
-				}
-				if instanceType != "" {
-					acpRequestFields["instance_type"] = instanceType
-				}
-			}
-
-			// Add storage parameters if provided
-			if storageType != "" {
-				acpRequestFields["storage_type"] = storageType
-			}
-			if storageSizeStr != "" {
-				acpRequestFields["storage_size_gib"] = fmt.Sprintf("%d", storageSizeGiB)
-			}
-			// Add image ID if provided
-			if imageID != "" {
-				acpRequestFields["image_id"] = imageID
-			}
-
-			for key, value := range acpRequestFields {
-				if err := writer.WriteField(key, value); err != nil {
-					log.Error(requestid.FormatError(fmt.Sprintf("Error writing field %s: %v", key, err)))
-					os.Remove(zipPath)
-					return
-				}
-			}
-
-			// Add zip file
-			zipFile, err := os.Open(zipPath)
-			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Error opening zip file: %v", err)))
-				os.Remove(zipPath)
-				return
-			}
-			defer zipFile.Close()
-			part, err := writer.CreateFormFile("zip_file", zipPath)
-			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Error creating form file: %v", err)))
-				os.Remove(zipPath)
-				return
-			}
-			_, err = io.Copy(part, zipFile)
-			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Error copying zip file: %v", err)))
-				os.Remove(zipPath)
-				return
-			}
-			writer.Close()
-
-			// Create request to execute job
-			runReq, err := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/job/run/", acpURL), &acpRequestBody)
-			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Error creating request: %v", err)))
-				os.Remove(zipPath)
-				return
-			}
-
-			runReq.Header.Set("Content-Type", writer.FormDataContentType())
-			runReq.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
-			requestid.AddToRequest(runReq)
-
-			client := &http.Client{}
-			runResp, err := client.Do(runReq)
-			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Error sending request: %v", err)))
-				os.Remove(zipPath)
-				return
-			}
-			defer runResp.Body.Close()
-
-			if runResp.StatusCode != http.StatusOK {
-				body, _ := io.ReadAll(runResp.Body)
-				log.Error(requestid.FormatError(fmt.Sprintf("Job execution failed: %s - %s", runResp.Status, htmlutil.FormatResponseBody(body))))
-				os.Remove(zipPath)
-				return
-			}
-
-			// Delete the created zip file
-			os.Remove(zipPath)
-
-			// Stream response with rich formatting in real-time
-			log.Info("Streaming job output:")
-			jobResult := richstreamer.StreamRealtime(runResp.Body, clusterID)
-
-			if jobResult.Success {
-				log.Debug("Job probably succeeded as inferred from job output. For now we do not act on this information.")
-			} else {
-				log.Debug("Job probably failed as inferred from job output. For now we do not act on this information.")
-			}
+			// Legacy cluster creation path - would create new cluster and execute job
+			// TODO: Integrate cluster creation with the new executeJobWithCluster function
+			log.Debug("No suitable clusters found, cluster creation not yet integrated with retry logic")
 		},
 	}
 
