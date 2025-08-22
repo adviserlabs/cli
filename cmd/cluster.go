@@ -285,7 +285,7 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 
 	case "csv":
 		// Print as CSV
-		fmt.Println("ID,CLUSTER NAME,STATUS,CLOUD,INSTANCE_TYPE,NODES,REGION,UPTIME")
+		fmt.Println("ID,CLUSTER NAME,SHORT NAME,STATUS,CLOUD,INSTANCE_TYPE,NODES,REGION,UPTIME")
 		for _, cluster := range clusters {
 			// Get values with safe fallbacks
 			regionVal := "N/A"
@@ -298,12 +298,18 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 				instanceCountVal = fmt.Sprintf("%v", val)
 			}
 
+			shortNameVal := "None"
+			if val, exists := cluster["short_name"]; exists && val != nil && fmt.Sprintf("%v", val) != "" {
+				shortNameVal = fmt.Sprintf("%v", val)
+			}
+
 			// Calculate uptime
 			uptimeVal := timeutil.CalculateDuration(cluster["created_at"], cluster["deleted_at"])
 
-			fmt.Printf("%v,%v,%v,%v,%v,%v,%v,%v\n",
+			fmt.Printf("%v,%v,%v,%v,%v,%v,%v,%v,%v\n",
 				cluster["id"],
 				cluster["name"],
+				shortNameVal,
 				cluster["status"],
 				cluster["cloud"],
 				cluster["instance_type"],
@@ -315,7 +321,7 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 	default: // "table" or any other unrecognized format
 		// Create a table for output
 		table := tablewriter.NewWriter(os.Stdout)
-		table.SetHeader([]string{"ID", "CLUSTER NAME", "STATUS", "CLOUD", "INSTANCE_TYPE", "NODES", "REGION", "UPTIME"})
+		table.SetHeader([]string{"ID", "CLUSTER NAME", "SHORT NAME", "STATUS", "CLOUD", "INSTANCE_TYPE", "NODES", "REGION", "UPTIME"})
 		table.SetBorder(false)
 		table.SetCenterSeparator("---")
 		table.SetColumnSeparator(" | ")
@@ -335,12 +341,18 @@ func RenderClusterOutput(clusters []map[string]interface{}, format string, showi
 				instanceCountVal = fmt.Sprintf("%v", val)
 			}
 
+			shortNameVal := "None"
+			if val, exists := cluster["short_name"]; exists && val != nil && fmt.Sprintf("%v", val) != "" {
+				shortNameVal = fmt.Sprintf("%v", val)
+			}
+
 			// Calculate uptime
 			uptimeVal := timeutil.CalculateDuration(cluster["created_at"], cluster["deleted_at"])
 
 			table.Append([]string{
 				fmt.Sprintf("%v", cluster["id"]),
 				fmt.Sprintf("%v", cluster["name"]),
+				shortNameVal,
 				fmt.Sprintf("%v", cluster["status"]),
 				fmt.Sprintf("%v", cluster["cloud"]),
 				fmt.Sprintf("%v", cluster["instance_type"]),
@@ -400,6 +412,7 @@ func NewClusterCmd() *cobra.Command {
 			setup, _ := cmd.Flags().GetString("setup")
 			storageSizeStr, _ := cmd.Flags().GetString("storage-size")
 			imageID, _ := cmd.Flags().GetString("image-id")
+			shortName, _ := cmd.Flags().GetString("short-name")
 
 			// Only prompt for values that weren't provided as flags
 			fields := []utils.Field{}
@@ -557,6 +570,15 @@ func NewClusterCmd() *cobra.Command {
 				log.Debug(fmt.Sprintf("Storage-Size of %d GiB (%d bytes) should be allocated per node.", storageSizeGiB, storageBytes))
 			}
 
+			// Validate short-name if provided (max 24 UTF-8 characters)
+			if shortName != "" {
+				shortNameRunes := []rune(shortName)
+				if len(shortNameRunes) > 24 {
+					log.Error(requestid.FormatError(fmt.Sprintf("Short name must be 24 UTF-8 characters or less. Current length: %d characters", len(shortNameRunes))))
+					return
+				}
+			}
+
 			// we cannot support tiniest of instances
 			instanceType = clusterCreateInfo["instanceType"]
 			cloud = clusterCreateInfo["cloud"]
@@ -617,6 +639,11 @@ func NewClusterCmd() *cobra.Command {
 			// Add storage size if provided (in GiB)
 			if storageSizeStr != "" {
 				acpRequestFields["storage_size_gib"] = fmt.Sprintf("%d", storageSizeGiB)
+			}
+
+			// Add short name if provided
+			if shortName != "" {
+				acpRequestFields["short_name"] = shortName
 			}
 			for key, value := range acpRequestFields {
 				if err := writer.WriteField(key, value); err != nil {
@@ -873,6 +900,7 @@ func NewClusterCmd() *cobra.Command {
 	createCmd.Flags().String("setup", "", "Setup command to run in the cluster")
 	createCmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
 	createCmd.Flags().String("image-id", "", "OS image ID for the instance (mainly for AWS)")
+	createCmd.Flags().String("short-name", "", "Short name for the cluster (up to 24 UTF-8 characters)")
 
 	// Status subcommand
 	statusCmd := &cobra.Command{

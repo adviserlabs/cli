@@ -23,6 +23,7 @@ import (
 
 type StatusCardData struct {
 	ID              string
+	ShortName       string
 	Status          string
 	StatusProgress  int // percentage for status line from .env file
 	JobCount        int // original job count
@@ -150,8 +151,15 @@ func prepareStatusOutput(colorOption bool) string {
 		// Get status progress from .env file or default based on status
 		statusProgress := getStatusProgress(clusterID, status)
 
+		// Get short name with fallback to "None"
+		shortName := "None"
+		if val, exists := cluster["short_name"]; exists && val != nil && fmt.Sprintf("%v", val) != "" {
+			shortName = fmt.Sprintf("%v", val)
+		}
+
 		cards = append(cards, StatusCardData{
 			ID:             clusterID,
+			ShortName:      shortName,
 			Status:         strings.ToUpper(status),
 			StatusProgress: statusProgress,
 			JobCount:       jobCount,
@@ -374,21 +382,21 @@ func GeneratePlainCard(card StatusCardData) []string {
 	lines := make([]string, 5)
 
 	// Calculate content first, then build lines
-	headerText := fmt.Sprintf("%s %s", card.ID, card.Status)
+	headerText := fmt.Sprintf("%s/%s %s", card.ID, card.ShortName, card.Status)
 	statusBar := generateBarPlain(card.StatusProgress, 23, "•")
 	jobBar := generateCountBarPlain(card.JobCount, 25, "⏺")
 	nodeBar := generateCountBarPlain(card.NodeCount, 25, "⏺")
 
 	// Line 0: Top border - exactly 39 visual characters
-	// Format: ╭──[ headerText ]────────╮
-	// Count: ╭(1) ──(2) [(1) text ](1) dashes ╮(1) = 39 visual chars
-	prefix := "╭──[ " + headerText + " ]"
+	// Format: ╭── headerText ────────╮
+	// Count: ╭(1) ──(2) text space dashes ╮(1) = 39 visual chars
+	prefix := "╭── " + headerText + " "
 	suffix := "╮"
 	// Use RuneCountInString to count visual characters, not bytes
 	dashesNeeded := 39 - utf8.RuneCountInString(prefix) - utf8.RuneCountInString(suffix)
 	if dashesNeeded < 0 {
 		// Header too long, truncate text
-		maxHeaderLen := 39 - 7 - 1 // 39 - "╭──[ ]" - "╮" visual chars
+		maxHeaderLen := 39 - 5 - 1 // 39 - "╭── " - " " - "╮" visual chars
 		if utf8.RuneCountInString(headerText) > maxHeaderLen {
 			// Truncate by runes, not bytes
 			runes := []rune(headerText)
@@ -396,7 +404,7 @@ func GeneratePlainCard(card StatusCardData) []string {
 				headerText = string(runes[:maxHeaderLen-3]) + "..."
 			}
 		}
-		prefix = "╭──[ " + headerText + " ]"
+		prefix = "╭── " + headerText + " "
 		dashesNeeded = 39 - utf8.RuneCountInString(prefix) - utf8.RuneCountInString(suffix)
 	}
 	if dashesNeeded < 0 {
@@ -456,25 +464,41 @@ func GenerateCardColorAnnotations(card StatusCardData, lines []string) []ColorAn
 	labelColor := getLabelColor(card.Status)
 
 	// Line 0: Header with colored borders and status
-	// ╭──[ 432 READY ]──────────────────────╮
-	headerText := fmt.Sprintf("%s %s", card.ID, card.Status)
+	// ╭── 432/None READY ──────────────────────╮
+	headerText := fmt.Sprintf("%s/%s %s", card.ID, card.ShortName, card.Status)
 
-	// Color the entire border
+	// Color the initial border part
 	annotations = append(annotations, ColorAnnotation{
-		Line: 0, Start: 0, End: utf8.RuneCountInString("╭──["),
+		Line: 0, Start: 0, End: utf8.RuneCountInString("╭── "),
 		Color: borderColor,
 	})
 
 	// Color the cluster ID (yellow)
-	idStart := utf8.RuneCountInString("╭──[ ")
+	idStart := utf8.RuneCountInString("╭── ")
 	idEnd := idStart + utf8.RuneCountInString(card.ID)
 	annotations = append(annotations, ColorAnnotation{
 		Line: 0, Start: idStart, End: idEnd,
 		Color: "\033[33m", // Yellow
 	})
 
-	// Color the space between ID and status
-	spaceStart := idEnd
+	// Color the slash (border color)
+	slashStart := idEnd
+	slashEnd := slashStart + 1 // "/"
+	annotations = append(annotations, ColorAnnotation{
+		Line: 0, Start: slashStart, End: slashEnd,
+		Color: borderColor,
+	})
+
+	// Color the short name (white/default)
+	shortNameStart := slashEnd
+	shortNameEnd := shortNameStart + utf8.RuneCountInString(card.ShortName)
+	annotations = append(annotations, ColorAnnotation{
+		Line: 0, Start: shortNameStart, End: shortNameEnd,
+		Color: "\033[37m", // White
+	})
+
+	// Color the space between short name and status
+	spaceStart := shortNameEnd
 	spaceEnd := spaceStart + 1
 	annotations = append(annotations, ColorAnnotation{
 		Line: 0, Start: spaceStart, End: spaceEnd,
@@ -489,16 +513,16 @@ func GenerateCardColorAnnotations(card StatusCardData, lines []string) []ColorAn
 		Color: getStatusColor(card.Status),
 	})
 
-	// Color the closing bracket and space
-	bracketStart := statusEnd
-	bracketEnd := bracketStart + 2 // " ]"
+	// Color the space after status
+	afterStatusStart := statusEnd
+	afterStatusEnd := afterStatusStart + 1 // " "
 	annotations = append(annotations, ColorAnnotation{
-		Line: 0, Start: bracketStart, End: bracketEnd,
+		Line: 0, Start: afterStatusStart, End: afterStatusEnd,
 		Color: borderColor,
 	})
 
 	// Color the rest of the border (dashes and closing ╮)
-	restStart := utf8.RuneCountInString("╭──[ " + headerText + " ]")
+	restStart := utf8.RuneCountInString("╭── " + headerText + " ")
 	annotations = append(annotations, ColorAnnotation{
 		Line: 0, Start: restStart, End: utf8.RuneCountInString(lines[0]),
 		Color: borderColor,
