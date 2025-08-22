@@ -550,19 +550,19 @@ func GenerateCardColorAnnotations(card StatusCardData, lines []string) []ColorAn
 					Line: 1, Start: statusBarStart, End: statusBarEnd,
 					Color: statusBarColor,
 				})
-				// Color the rightmost character blue
+				// Color the rightmost character bright blue
 				rightmostStart := statusBarEnd
 				rightmostEnd := statusBarStart + statusBarLength
 				annotations = append(annotations, ColorAnnotation{
 					Line: 1, Start: rightmostStart, End: rightmostEnd,
-					Color: "\033[34m", // Blue
+					Color: "\033[94m", // Bright Blue
 				})
 			} else {
-				// Only one character, make it blue
+				// Only one character, make it bright blue
 				statusBarEnd := statusBarStart + statusBarLength
 				annotations = append(annotations, ColorAnnotation{
 					Line: 1, Start: statusBarStart, End: statusBarEnd,
-					Color: "\033[34m", // Blue
+					Color: "\033[94m", // Bright Blue
 				})
 			}
 		} else {
