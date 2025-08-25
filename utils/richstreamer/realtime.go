@@ -96,23 +96,35 @@ func StreamRealtime(reader io.Reader, clusterID ...string) JobResult {
 
 		// Extract cluster ID if we don't have one yet
 		if actualClusterID == "" {
-			// Look for various patterns that might contain cluster ID
-			patterns := []string{
-				`(?i)(?:cluster\s*(?:id|#)?\s*:?\s*)(\d+)`, // "Cluster ID: 1234"
-				`(?i)(?:cluster[-_])(\d+)`,                 // "cluster-1234" or "cluster_1234"
-				`(?i)(?:id\s*:?\s*)(\d+)`,                  // "ID: 1234" or "id 1234"
-				`(?i)(?:#)(\d+)`,                           // "#1234"
-				`\b(\d{3,})\b`,                             // Any 3+ digit number as fallback
-			}
-
-			for _, pattern := range patterns {
-				clusterIDRegex := regexp.MustCompile(pattern)
-				if matches := clusterIDRegex.FindStringSubmatch(line); len(matches) > 1 {
+			// First priority: Look for cluster_name: pattern
+			if strings.Contains(lowerLine, "cluster_name:") {
+				// Extract cluster ID from cluster_name: adviser-org-25-clst-251 format
+				clusterNameRegex := regexp.MustCompile(`(?i)cluster_name:\s*[^\s]*-clst-(\d+)`)
+				if matches := clusterNameRegex.FindStringSubmatch(line); len(matches) > 1 {
 					actualClusterID = matches[1]
-					// Debug logging
-					log.Debug(fmt.Sprintf("Extracted cluster ID: %s from line: %s", actualClusterID, line))
+					log.Debug(fmt.Sprintf("Extracted cluster ID: %s from cluster_name line: %s", actualClusterID, line))
 					updateProgress(1) // Set initial progress now that we have an ID
-					break
+				}
+			} else {
+				// Fallback patterns (excluding the problematic 3+ digit fallback)
+				patterns := []string{
+					`(?i)(?:cluster\s*(?:id|#)\s*:?\s*)(\d+)`, // "Cluster ID: 1234"
+					`(?i)(?:cluster[-_])(\d+)`,                // "cluster-1234" or "cluster_1234"
+					`(?i)(?:id\s*:?\s*)(\d+)`,                 // "ID: 1234" or "id 1234"
+					`(?i)(?:#)(\d+)`,                          // "#1234"
+				}
+
+				for _, pattern := range patterns {
+					clusterIDRegex := regexp.MustCompile(pattern)
+					if matches := clusterIDRegex.FindStringSubmatch(line); len(matches) > 1 {
+						// Additional validation: skip if it looks like a line number (e.g., "file.py:137")
+						if !strings.Contains(line, ".py:") && !strings.Contains(line, ".go:") && !strings.Contains(line, ".java:") {
+							actualClusterID = matches[1]
+							log.Debug(fmt.Sprintf("Extracted cluster ID: %s from line: %s", actualClusterID, line))
+							updateProgress(1) // Set initial progress now that we have an ID
+							break
+						}
+					}
 				}
 			}
 		}

@@ -260,6 +260,174 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 	return filteredClusters, nil
 }
 
+// CreateCluster creates a cluster with the given parameters and returns the cluster ID
+func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, shortName string, creds map[string]string) (string, error) {
+	log := logger.GetLogger()
+
+	// Get ACP URL
+	acpURL := os.Getenv("ACP_URL")
+	if acpURL == "" {
+		acpURL = "https://acp.prod.adviser.sh"
+	}
+
+	// Handle workDir path expansion
+	if workDir != "" && workDir[0] == '~' {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("error getting homedir from os to fix ~ in %v", workDir)
+		}
+		workDir = filepath.Join(home, workDir[1:])
+		absWorkDirPath, err := filepath.Abs(workDir)
+		if err != nil {
+			return "", fmt.Errorf("error getting absolute path from %v", workDir)
+		}
+		workDir = absWorkDirPath
+	}
+
+	// Create cluster using ACP
+	var acpRequestBody bytes.Buffer
+	writer := multipart.NewWriter(&acpRequestBody)
+	
+	// Handle empty setup command
+	if setup == "" {
+		setup = "echo 'Adviser Empty Cluster Setup'"
+		log.Info("Cluster setup command cannot be blank. Using simple echo command which is quick and has no side-effects.")
+	}
+
+	// Add form fields
+	acpRequestFields := map[string]string{
+		"cloud":         cloud,
+		"region":        region,
+		"instance_type": instanceType,
+		"work_dir":      workDir,
+		"setup":         setup,
+	}
+
+	// Add storage size if provided (in GiB)
+	if storageSizeStr != "" {
+		storageBytes, err := storageutil.ParseStorageSize(storageSizeStr)
+		if err != nil {
+			return "", fmt.Errorf("invalid storage size format: %v", err)
+		}
+		storageSizeGiB := storageBytes / (1024 * 1024 * 1024)
+		acpRequestFields["storage_size_gib"] = fmt.Sprintf("%d", storageSizeGiB)
+	}
+
+	// Add short name if provided
+	if shortName != "" {
+		acpRequestFields["short_name"] = shortName
+	}
+
+	// Add image ID if provided
+	if imageID != "" {
+		acpRequestFields["image_id"] = imageID
+	}
+
+	for key, value := range acpRequestFields {
+		if err := writer.WriteField(key, value); err != nil {
+			return "", fmt.Errorf("error writing field %s: %v", key, err)
+		}
+	}
+
+	// Create zip file in temp directory for upload to ACP with unique name to avoid conflicts
+	var tempDir string
+	homeDir, err := os.UserHomeDir()
+	if err == nil {
+		homeTmpDir := filepath.Join(homeDir, "tmp")
+		if _, err := os.Stat(homeTmpDir); err == nil {
+			tempDir = homeTmpDir
+		} else {
+			tempDir = "/tmp"
+		}
+	} else {
+		tempDir = "/tmp"
+	}
+
+	uniqueID := generateUniqueID()
+	zipPath := filepath.Join(tempDir, fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueID))
+	if err := ziputil.CreateZipFile(zipPath, workDir); err != nil {
+		return "", fmt.Errorf("failed to create zipFile=%v for workDir=%v: %v", zipPath, workDir, err)
+	}
+	defer os.Remove(zipPath)
+
+	// Add zip file
+	zipFile, err := os.Open(zipPath)
+	if err != nil {
+		return "", fmt.Errorf("error opening zip file: %v", err)
+	}
+	defer zipFile.Close()
+	
+	part, err := writer.CreateFormFile("zip_file", zipPath)
+	if err != nil {
+		return "", fmt.Errorf("error creating form file: %v", err)
+	}
+	_, err = io.Copy(part, zipFile)
+	if err != nil {
+		return "", fmt.Errorf("error copying zip file: %v", err)
+	}
+	writer.Close()
+
+	// Create request
+	req, err := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/cluster/create/", acpURL), &acpRequestBody)
+	if err != nil {
+		return "", fmt.Errorf("error creating request: %v", err)
+	}
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+	requestid.AddToRequest(req)
+	
+	client := &http.Client{}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("error sending request: %v", err)
+	}
+	defer resp.Body.Close()
+	
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return "", fmt.Errorf("failed to create cluster: status=%d, response=%s", resp.StatusCode, string(body))
+	}
+
+	log.Info("Creating cluster...")
+	
+	// Stream response 
+	clusterID := ""
+	jobResult := richstreamer.StreamRealtime(resp.Body, clusterID)
+	if jobResult.Error != nil {
+		return "", fmt.Errorf("cluster creation failed: %v", jobResult.Error)
+	}
+
+	// Get the newest cluster ID after creation
+	afterFilter := ClusterFilter{
+		StatusFilters: []string{"ready", "pending", "creating"},
+	}
+	clustersAfter, err := ListClusters(afterFilter)
+	if err != nil {
+		return "", fmt.Errorf("failed to list clusters after creation: %v", err)
+	}
+
+	// Find the newest cluster
+	var newestCluster map[string]interface{}
+	var newestTime string
+	for _, cluster := range clustersAfter {
+		if createdAt, exists := cluster["created_at"]; exists {
+			createdAtStr := fmt.Sprintf("%v", createdAt)
+			if newestTime == "" || createdAtStr > newestTime {
+				newestTime = createdAtStr
+				newestCluster = cluster
+			}
+		}
+	}
+
+	if newestCluster != nil {
+		clusterIDResult := fmt.Sprintf("%v", newestCluster["id"])
+		log.Info(fmt.Sprintf("Cluster created with ID: %s", clusterIDResult))
+		return clusterIDResult, nil
+	}
+	
+	return "", fmt.Errorf("could not identify newly created cluster")
+}
+
 // RenderClusterOutput renders the clusters list in the specified format
 func RenderClusterOutput(clusters []map[string]interface{}, format string, showingDefaultFilter bool) {
 	log := logger.GetLogger()
@@ -624,152 +792,21 @@ func NewClusterCmd() *cobra.Command {
 				clusterCreateInfo["workDir"] = workDir
 			}
 
-			// Create cluster using ACP
-			var acpRequestBody bytes.Buffer
-			writer := multipart.NewWriter(&acpRequestBody)
-			// Add form fields
-			acpRequestFields := map[string]string{
-				"cloud":         clusterCreateInfo["cloud"],
-				"region":        clusterCreateInfo["region"],
-				"instance_type": clusterCreateInfo["instanceType"],
-				"work_dir":      clusterCreateInfo["workDir"],
-				"setup":         clusterCreateInfo["setup"],
-			}
-
-			// Add storage size if provided (in GiB)
-			if storageSizeStr != "" {
-				acpRequestFields["storage_size_gib"] = fmt.Sprintf("%d", storageSizeGiB)
-			}
-
-			// Add short name if provided
-			if shortName != "" {
-				acpRequestFields["short_name"] = shortName
-			}
-			for key, value := range acpRequestFields {
-				if err := writer.WriteField(key, value); err != nil {
-					log.Error(requestid.FormatError(fmt.Sprintf("Error writing field %s: %v", key, err)))
-					return
-				}
-			}
-
-			// Create zip file in temp directory for upload to ACP with unique name to avoid conflicts
-			// Use ~/tmp if it exists, otherwise /tmp to avoid including other ZIP files
-			var tempDir string
-			homeDir, err := os.UserHomeDir()
-			if err == nil {
-				homeTmpDir := filepath.Join(homeDir, "tmp")
-				if _, err := os.Stat(homeTmpDir); err == nil {
-					tempDir = homeTmpDir
-				} else {
-					tempDir = "/tmp"
-				}
-			} else {
-				tempDir = "/tmp"
-			}
-
-			uniqueID := generateUniqueID()
-			zipPath := filepath.Join(tempDir, fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueID))
+			// Use the CreateCluster function to create the cluster
+			cloud = clusterCreateInfo["cloud"]
+			region = clusterCreateInfo["region"]
+			instanceType = clusterCreateInfo["instanceType"]
 			workDir = clusterCreateInfo["workDir"]
-			if err := ziputil.CreateZipFile(zipPath, workDir); err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create zipFile=%v for workDir=%v: %v", zipPath, workDir, err)))
-				os.Remove(zipPath)
-				return
-			}
+			setup = clusterCreateInfo["setup"]
 
-			// Add zip file
-			zipFile, err := os.Open(zipPath)
+			// Call CreateCluster with all the validated parameters
+			clusterID, err := CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, shortName, creds)
 			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Error opening zip file: %v", err)))
-				os.Remove(zipPath)
-				return
-			}
-			defer zipFile.Close()
-			part, err := writer.CreateFormFile("zip_file", zipPath)
-			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Error creating form file: %v", err)))
-				os.Remove(zipPath)
-				return
-			}
-			_, err = io.Copy(part, zipFile)
-			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Error copying zip file: %v", err)))
-				os.Remove(zipPath)
-				return
-			}
-			writer.Close()
-
-			// Create request
-			req, err := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/cluster/create/", acpURL), &acpRequestBody)
-			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Error creating request: %v", err)))
-				os.Remove(zipPath)
-				return
-			}
-			req.Header.Set("Content-Type", writer.FormDataContentType())
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
-			requestid.AddToRequest(req)
-			client := &http.Client{}
-			resp, err := client.Do(req)
-			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Error sending request: %v", err)))
-				os.Remove(zipPath)
-				return
-			}
-			defer resp.Body.Close()
-			log.Debug(fmt.Sprintf("HTTP response status: %d", resp.StatusCode))
-			if resp.StatusCode != http.StatusOK {
-				body, _ := io.ReadAll(resp.Body)
-				if resp.StatusCode >= 400 && resp.StatusCode < 500 {
-					// Check for specific error types in 400 responses
-					bodyStr := string(body)
-					if resp.StatusCode == http.StatusBadRequest && strings.Contains(bodyStr, "Invalid") && strings.Contains(bodyStr, "region") {
-						// Extract valid regions from the error message if available
-						if strings.Contains(bodyStr, "Valid regions are:") {
-							// Find the part after "Valid regions are:"
-							parts := strings.Split(bodyStr, "Valid regions are:")
-							if len(parts) > 1 {
-								// Extract the regions part and clean it up
-								regionsStr := strings.Trim(parts[1], " \"]}")
-								log.Error(requestid.FormatError(fmt.Sprintf("Invalid region specified. Valid regions are: %s", regionsStr)))
-							} else {
-								log.Error(requestid.FormatError("Invalid region specified. Please check the region name and try again."))
-							}
-						} else {
-							log.Error(requestid.FormatError("Invalid region specified. Please check the region name and try again."))
-						}
-						log.Debug(fmt.Sprintf("Region validation error: %s", bodyStr))
-					} else {
-						log.Info("You probably need to login again or sign up first.")
-						log.Debug(fmt.Sprintf("4xx error: status=%d, response=%s", resp.StatusCode, string(body)))
-					}
-				} else if resp.StatusCode >= 500 {
-					log.Error(requestid.FormatError("An uncertain error occurred on the server, contact support@adviser.sh."))
-					log.Debug(fmt.Sprintf("5xx error: status=%d, response=%s", resp.StatusCode, string(body)))
-				} else {
-					log.Error(requestid.FormatError(fmt.Sprintf("Failed to retrieve clusters: status=%d, response=%s", resp.StatusCode, string(body))))
-				}
-				os.Remove(zipPath)
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create cluster: %v", err)))
 				return
 			}
 
-			// Delete the created zip file
-			os.Remove(zipPath)
-
-			// Stream response with rich formatting and progress tracking in real-time
-			log.Info("Creating cluster...")
-			log.Debug("About to call real-time rich streamer with progress tracking")
-
-			// Extract cluster ID from response headers or initial response
-			// For now, we'll use a placeholder - the real cluster ID should be extracted
-			// from the streaming response or response headers when available
-			clusterID := "" // Will be extracted from response when available
-
-			jobResult := richstreamer.StreamRealtime(resp.Body, clusterID)
-			if jobResult.Error != nil {
-				log.Error(requestid.FormatError("Cluster Creation Failed! Contact Adviser Support."))
-				log.Error(requestid.FormatError(fmt.Sprintf("Failure Detail: %v\n", jobResult.Error)))
-			}
-			log.Debug("Real-time rich streamer with progress tracking completed")
+			log.Info(fmt.Sprintf("Cluster created successfully with ID: %s", clusterID))
 		},
 	}
 

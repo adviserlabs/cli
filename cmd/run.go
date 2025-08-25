@@ -452,9 +452,22 @@ func NewRunCmd() *cobra.Command {
 				acpURL = "https://acp.prod.adviser.sh"
 			}
 
-			// Legacy cluster creation path - would create new cluster and execute job
-			// TODO: Integrate cluster creation with the new executeJobWithCluster function
-			log.Debug("No suitable clusters found, cluster creation not yet integrated with retry logic")
+			// No suitable clusters found, create a new one and then execute the job
+			log.Info("No suitable clusters found, creating a new cluster...")
+			
+			clusterID, err = CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, "", creds)
+			if err != nil {
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create cluster: %v", err)))
+				return
+			}
+			
+			log.Info(fmt.Sprintf("Cluster created successfully with ID: %s, now executing job...", clusterID))
+			
+			// Execute job on the newly created cluster
+			result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID, creds)
+			if !result.Success {
+				log.Error(requestid.FormatError(result.Error.Error()))
+			}
 		},
 	}
 
