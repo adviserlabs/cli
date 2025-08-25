@@ -56,7 +56,7 @@ func DeleteCluster(clusterID string) error {
 		return err
 	}
 
-	log.Debug(fmt.Sprintf("Deleting cluster with ID=%s", validatedClusterID))
+	log.Debug(fmt.Sprintf("Will delete cluster with ID=%s", validatedClusterID))
 
 	// Delete cluster using ACP
 	req, err := http.NewRequest("DELETE", fmt.Sprintf("%s/api/v1/cluster/delete/%s/", acpURL, validatedClusterID), nil)
@@ -82,12 +82,12 @@ func DeleteCluster(clusterID string) error {
 		return fmt.Errorf("failed to delete cluster: status=%d, response=%s", resp.StatusCode, string(body))
 	}
 
+	log.Info(fmt.Sprintf("Deleting cluster with ID=%s", validatedClusterID))
+
 	// Check if debug mode is enabled by checking LOG_LEVEL environment variable
 	isDebugMode := os.Getenv("LOG_LEVEL") == "DEBUG"
-
 	if isDebugMode {
 		// Stream response with rich formatting in real-time (like cluster create)
-		log.Info("Deleting cluster...")
 		log.Debug("About to call real-time rich streamer for cluster delete")
 		jobResult := richstreamer.StreamRealtime(resp.Body)
 		if jobResult.Error != nil {

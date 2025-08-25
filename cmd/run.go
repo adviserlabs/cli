@@ -19,6 +19,7 @@ import (
 
 	"github.com/adviserlabs/cli/golang/utils/cloudtypes"
 	"github.com/adviserlabs/cli/golang/utils/cloudutil"
+	"github.com/adviserlabs/cli/golang/utils/clusterutil"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
 	"github.com/adviserlabs/cli/golang/utils/dirutil"
 	"github.com/adviserlabs/cli/golang/utils/htmlutil"
@@ -467,6 +468,16 @@ func NewRunCmd() *cobra.Command {
 			result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID, creds)
 			if !result.Success {
 				log.Error(requestid.FormatError(result.Error.Error()))
+			} else {
+				log.Info("Job completed successfully")
+			}
+			
+			// Clean up the created cluster regardless of job outcome
+			log.Info("Cleaning up the created cluster whose lifecycle was only for this run...")
+			if deleteErr := clusterutil.DeleteCluster(clusterID); deleteErr != nil {
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to delete cluster: %v", deleteErr)))
+			} else {
+				log.Info("Cluster cleanup completed successfully.")
 			}
 		},
 	}
