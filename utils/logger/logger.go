@@ -3,6 +3,7 @@ package logger
 import (
 	"log"
 	"os"
+	"strings"
 	"sync"
 )
 
@@ -44,7 +45,7 @@ func (l *SimpleLogger) init() {
 	l.warningLogger = log.New(os.Stderr, "WARNING: ", log.Ldate|log.Ltime)
 
 	// Check if debug mode is enabled
-	l.isDebug = os.Getenv("LOG_LEVEL") == "DEBUG"
+	l.isDebug = strings.ToUpper(os.Getenv("LOG_LEVEL")) == "DEBUG"
 }
 
 // Debug logs a debug message

@@ -373,6 +373,7 @@ func NewRunCmd() *cobra.Command {
 
 			// Only validate cloud/region/instance-type when no cluster ID is specified
 			if clusterID == "" {
+				log.Debug("No cluster ID specified")
 				// Set cloud and instance type defaults if still not specified
 				if cloud == "" {
 					// TODO: ask AIML to suggest a cloud, fallback on this dumb default if timeout in 2s
