@@ -456,15 +456,15 @@ func NewRunCmd() *cobra.Command {
 
 			// No suitable clusters found, create a new one and then execute the job
 			log.Info("No suitable clusters found, creating a new cluster...")
-			
+
 			clusterID, err = CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, "", creds)
 			if err != nil {
 				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create cluster: %v", err)))
 				return
 			}
-			
+
 			log.Info(fmt.Sprintf("Cluster created successfully with ID: %s, now executing job...", clusterID))
-			
+
 			// Execute job on the newly created cluster
 			result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID, creds)
 			if !result.Success {
@@ -472,7 +472,7 @@ func NewRunCmd() *cobra.Command {
 			} else {
 				log.Info("Job completed successfully")
 			}
-			
+
 			// Clean up the created cluster regardless of job outcome
 			log.Info("Cleaning up the created cluster whose lifecycle was only for this run...")
 			if deleteErr := clusterutil.DeleteCluster(clusterID); deleteErr != nil {
