@@ -45,6 +45,12 @@ func NewCliDoctorCmd() *cobra.Command {
 
 			var results []TestResult
 
+			// Environment Variable Tests
+			fmt.Println(" - Checking Environment Variables...")
+			results = append(results, testEnvironmentVariable("ACP_URL", "https://acp.prod.adviser.sh"))
+			results = append(results, testEnvironmentVariable("AIML_URL", "https://aiml.prod.adviser.sh"))
+			fmt.Println()
+
 			// DNS Resolution Tests
 			fmt.Println(" - Testing DNS Resolution...")
 			results = append(results, testDNSResolution("ACP_URL", acpURL))
@@ -68,6 +74,27 @@ func NewCliDoctorCmd() *cobra.Command {
 	}
 
 	return doctorCmd
+}
+
+func testEnvironmentVariable(envVar, defaultValue string) TestResult {
+	fmt.Printf("  - %s... ", envVar)
+
+	value := os.Getenv(envVar)
+	if value == "" {
+		fmt.Printf("NOT SET (using default: %s)\n", defaultValue)
+		return TestResult{
+			Test:    fmt.Sprintf("Environment Variable - %s", envVar),
+			Status:  "SUCCESS",
+			Details: fmt.Sprintf("Not set, using default: %s", defaultValue),
+		}
+	}
+
+	fmt.Printf("SET (%s)\n", value)
+	return TestResult{
+		Test:    fmt.Sprintf("Environment Variable - %s", envVar),
+		Status:  "SUCCESS",
+		Details: fmt.Sprintf("Set to: %s", value),
+	}
 }
 
 func testDNSResolution(label, url string) TestResult {
