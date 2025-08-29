@@ -287,7 +287,7 @@ func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, 
 	// Create cluster using ACP
 	var acpRequestBody bytes.Buffer
 	writer := multipart.NewWriter(&acpRequestBody)
-	
+
 	// Handle empty setup command
 	if setup == "" {
 		setup = "echo 'Adviser Empty Cluster Setup'"
@@ -356,7 +356,7 @@ func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, 
 		return "", fmt.Errorf("error opening zip file: %v", err)
 	}
 	defer zipFile.Close()
-	
+
 	part, err := writer.CreateFormFile("zip_file", zipPath)
 	if err != nil {
 		return "", fmt.Errorf("error creating form file: %v", err)
@@ -375,22 +375,22 @@ func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, 
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
 	requestid.AddToRequest(req)
-	
+
 	client := &http.Client{}
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("error sending request: %v", err)
 	}
 	defer resp.Body.Close()
-	
+
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
 		return "", fmt.Errorf("failed to create cluster: status=%d, response=%s", resp.StatusCode, string(body))
 	}
 
 	log.Info("Creating cluster...")
-	
-	// Stream response 
+
+	// Stream response
 	clusterID := ""
 	jobResult := richstreamer.StreamRealtime(resp.Body, clusterID)
 	if jobResult.Error != nil {
@@ -424,7 +424,7 @@ func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, 
 		log.Info(fmt.Sprintf("Cluster created with ID: %s", clusterIDResult))
 		return clusterIDResult, nil
 	}
-	
+
 	return "", fmt.Errorf("could not identify newly created cluster")
 }
 
