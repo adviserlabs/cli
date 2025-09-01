@@ -30,6 +30,29 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob"
 )
 
+// maskAzureSecret masks the middle portion of an Azure client secret, keeping first 6, last 6, and dashes
+func maskAzureSecret(secret string) string {
+	if len(secret) <= 12 {
+		return strings.Repeat("*", len(secret))
+	}
+
+	result := secret[:6]
+	middle := secret[6 : len(secret)-6]
+
+	// Replace non-dash characters with asterisks
+	maskedMiddle := ""
+	for _, char := range middle {
+		if char == '-' {
+			maskedMiddle += "-"
+		} else {
+			maskedMiddle += "*"
+		}
+	}
+
+	result += maskedMiddle + secret[len(secret)-6:]
+	return result
+}
+
 type Job struct {
 	ID          int    `json:"id"`
 	Status      string `json:"status"`
@@ -778,10 +801,15 @@ func NewJobCmd() *cobra.Command {
 				}
 
 				// Set Azure environment variables
-				os.Setenv("AZURE_TENANT_ID", fmt.Sprintf("%v", azureCred["azureTenantId"]))
-				os.Setenv("AZURE_CLIENT_ID", fmt.Sprintf("%v", azureCred["azureClientId"]))
-				os.Setenv("AZURE_CLIENT_SECRET", fmt.Sprintf("%v", azureCred["azureClientSecret"]))
-				os.Setenv("AZURE_SUBSCRIPTION_ID", fmt.Sprintf("%v", azureCred["azureSubscriptionId"]))
+				tenantID := fmt.Sprintf("%v", azureCred["azureTenantId"])
+				clientID := fmt.Sprintf("%v", azureCred["azureClientId"])
+				clientSecret := fmt.Sprintf("%v", azureCred["azureClientSecret"])
+				subscriptionID := fmt.Sprintf("%v", azureCred["azureSubscriptionId"])
+
+				os.Setenv("AZURE_TENANT_ID", tenantID)
+				os.Setenv("AZURE_CLIENT_ID", clientID)
+				os.Setenv("AZURE_CLIENT_SECRET", clientSecret)
+				os.Setenv("AZURE_SUBSCRIPTION_ID", subscriptionID)
 
 				storageAccount := fmt.Sprintf("%v", job["azure_storage_account"])
 				bucketName := fmt.Sprintf("%v", job["bucket_name"])
@@ -792,12 +820,29 @@ func NewJobCmd() *cobra.Command {
 				credential, err := azidentity.NewDefaultAzureCredential(nil)
 				if err != nil {
 					log.Error(requestid.FormatError(fmt.Sprintf("Failed to create Azure credential: %v", err)))
+
+					// Debug log Azure credentials on failure
+					log.Debug(fmt.Sprintf("Azure credentials used for failed credential creation:"))
+					log.Debug(fmt.Sprintf("  AZURE_TENANT_ID: %s", tenantID))
+					log.Debug(fmt.Sprintf("  AZURE_CLIENT_ID: %s", clientID))
+					log.Debug(fmt.Sprintf("  AZURE_CLIENT_SECRET: %s", maskAzureSecret(clientSecret)))
+					log.Debug(fmt.Sprintf("  AZURE_SUBSCRIPTION_ID: %s", subscriptionID))
+
 					return
 				}
 
 				client, err := azblob.NewClient(accountURL, credential, nil)
 				if err != nil {
 					log.Error(requestid.FormatError(fmt.Sprintf("Failed to create Azure blob client: %v", err)))
+
+					// Debug log Azure credentials on failure
+					log.Debug(fmt.Sprintf("Azure credentials used for failed blob client creation:"))
+					log.Debug(fmt.Sprintf("  AZURE_TENANT_ID: %s", tenantID))
+					log.Debug(fmt.Sprintf("  AZURE_CLIENT_ID: %s", clientID))
+					log.Debug(fmt.Sprintf("  AZURE_CLIENT_SECRET: %s", maskAzureSecret(clientSecret)))
+					log.Debug(fmt.Sprintf("  AZURE_SUBSCRIPTION_ID: %s", subscriptionID))
+					log.Debug(fmt.Sprintf("  Account URL: %s", accountURL))
+
 					return
 				}
 
@@ -861,6 +906,14 @@ func downloadAllBlobs(client *azblob.Client, containerName string, downloadDir s
 		page, err := pager.NextPage(context.TODO())
 		if err != nil {
 			log.Error(requestid.FormatError(fmt.Sprintf("Failed to list blobs: %v", err)))
+
+			// Debug log Azure credentials on failure
+			log.Debug(fmt.Sprintf("Azure credentials used for failed request:"))
+			log.Debug(fmt.Sprintf("  AZURE_TENANT_ID: %s", os.Getenv("AZURE_TENANT_ID")))
+			log.Debug(fmt.Sprintf("  AZURE_CLIENT_ID: %s", os.Getenv("AZURE_CLIENT_ID")))
+			log.Debug(fmt.Sprintf("  AZURE_CLIENT_SECRET: %s", maskAzureSecret(os.Getenv("AZURE_CLIENT_SECRET"))))
+			log.Debug(fmt.Sprintf("  AZURE_SUBSCRIPTION_ID: %s", os.Getenv("AZURE_SUBSCRIPTION_ID")))
+
 			return 0
 		}
 		for _, blob := range page.Segment.BlobItems {
