@@ -23,6 +23,7 @@ func NewCliCmd() *cobra.Command {
 	cliCmd.AddCommand(NewCliUpdateCmd())
 	cliCmd.AddCommand(NewCliDocsCmd())
 	cliCmd.AddCommand(NewCliDoctorCmd())
+	cliCmd.AddCommand(NewCliForgotCmd())
 
 	return cliCmd
 }

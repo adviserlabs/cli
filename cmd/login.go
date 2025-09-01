@@ -230,14 +230,16 @@ func NewLoginCmd() *cobra.Command {
 
 				// Check if the response contains an error
 				if loginResp.Error != "" {
-					log.Error(requestid.FormatError("Failed to login. Invalid Credentials supplied. Check email and password, contact your admin, or support."))
+					log.Error(requestid.FormatError("Failed to login. Invalid Credentials caused an error response. Check email and password, contact your admin, or support."))
+					log.Info("If you've forgotten your password, run 'adviser cli forgot'")
 					log.Debug(fmt.Sprintf("Login API returned error: %s", loginResp.Error))
 					return
 				}
 
 				// Check if we received valid tokens
 				if loginResp.AccessToken == "" || loginResp.RefreshToken == "" {
-					log.Error(requestid.FormatError("Failed to login. Invalid Credentials supplied. Check email and password, contact your admin, or support."))
+					log.Error(requestid.FormatError("Failed to login. Invalid Credentials returned empty access tokens. Check email and password, contact your admin, or support."))
+					log.Info("If you've forgotten your password, run 'adviser cli forgot'")
 					log.Debug("Login API returned empty tokens, indicating invalid credentials")
 					return
 				}
@@ -251,12 +253,11 @@ func NewLoginCmd() *cobra.Command {
 					}
 				}
 
-				// Save new tokens
+				// Save new tokens, once for AccessToken once for RefreshToken
 				if err := credentials.SaveCredentials(loginResp.AccessToken, "accessToken"); err != nil {
 					log.Error(requestid.FormatError(fmt.Sprintf("Error saving access token: %v", err)))
 					return
 				}
-
 				if err := credentials.SaveCredentials(loginResp.RefreshToken, "refreshToken"); err != nil {
 					log.Error(requestid.FormatError(fmt.Sprintf("Error saving refresh token: %v", err)))
 					return
@@ -340,14 +341,18 @@ func NewLoginCmd() *cobra.Command {
 			} else if resp.StatusCode == http.StatusNotFound {
 				log.Debug(fmt.Sprintf("Tried login with %v", userLoginInfo))
 				log.Error(requestid.FormatError("Invalid email or password. Check email and password. Probably you need to sign up first."))
+				log.Info("If you've forgotten your password, run 'adviser cli forgot'")
 			} else if resp.StatusCode == http.StatusUnauthorized {
 				log.Error(requestid.FormatError("Invalid email or password. Potentially a typo. Contact your admin or support if you're certain it's correct."))
+				log.Info("If you've forgotten your password, run 'adviser cli forgot'")
 			} else if resp.StatusCode == http.StatusForbidden {
 				log.Error(requestid.FormatError("Disallowed email or password. Contact your admin or support if you're certain they're correct."))
+				log.Info("If you've forgotten your password, run 'adviser cli forgot'")
 			} else if resp.StatusCode == http.StatusInternalServerError {
 				log.Error(requestid.FormatError("System overload. Please try again shortly or contact support."))
 			} else {
 				log.Error(requestid.FormatError(fmt.Sprintf("Failed to login. Cause=%d. Please try again shortly or contact support.", resp.StatusCode)))
+				log.Info("If you've forgotten your password, run 'adviser cli forgot'")
 			}
 		},
 	}
