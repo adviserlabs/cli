@@ -193,9 +193,9 @@ func StreamRealtime(reader io.Reader, clusterID ...string) JobResult {
 				updateJobProgress(35)
 			} else if strings.Contains(lowerLine, "adviser job percent complete") {
 				// Extract percentage from "Adviser job percent complete=NNN"
-				percentRegex := regexp.MustCompile(`(?i)adviser\s+job\s+percent\s+complete\s*=\s*(\d+)`)
-				if matches := percentRegex.FindStringSubmatch(line); len(matches) > 1 {
-					if percent, err := strconv.Atoi(matches[1]); err == nil {
+				percentRegex := regexp.MustCompile(`AdviserRunner::UserJobProgress=(\d+)`)
+				if matches := percentRegex.FindStringSubmatch(line); len(matches) > 0 {
+					if percent, err := strconv.Atoi(matches[0]); err == nil {
 						jobProgress := 35 + (percent / 2) // 35 + (NNN/2)
 						if jobProgress > 90 {
 							jobProgress = 90 // Cap at 90 until job finished
