@@ -185,9 +185,9 @@ func executeJobWithCluster(clusterID string, args []string, setup, workDir, moun
 	jobResult := richstreamer.StreamRealtime(runResp.Body, clusterID)
 
 	if jobResult.Success {
-		log.Debug("Job probably succeeded as inferred from job output. For now we do not act on this information.")
+		log.Debug("AdviserRunner Reports: User Job Success. For now we do not act on this information.")
 	} else {
-		log.Debug("Job probably failed as inferred from job output. For now we do not act on this information.")
+		log.Debug("AdviserRunner Reports: User Job Failure. For now we do not act on this information.")
 	}
 
 	return JobExecutionResult{Success: true, ShouldRetry: false, Error: nil}

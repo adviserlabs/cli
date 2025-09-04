@@ -88,9 +88,6 @@ func StreamRealtime(reader io.Reader, clusterID ...string) JobResult {
 		line := scanner.Text()
 		streamer.ProcessLine(line)
 
-		// Debug logging - show all lines when DEBUG is set
-		log.Debug(fmt.Sprintf("Stream line: %s", line))
-
 		// Track progress based on specific messages
 		lowerLine := strings.ToLower(line)
 
@@ -218,31 +215,12 @@ func StreamRealtime(reader io.Reader, clusterID ...string) JobResult {
 		}
 
 		// Check for job failure indicators in the stream
-		if strings.Contains(lowerLine, "! error:") && strings.Contains(lowerLine, "failed") {
+		if strings.Contains(lowerLine, "adviserrunner::userjobexitstatus=failure") {
 			jobSuccessful = false
 			if !jobCompleted {
 				jobCompleted = true
 				removeJobProgress()
 			}
-		}
-		if strings.Contains(lowerLine, "! info: job failed") {
-			jobSuccessful = false
-			if !jobCompleted {
-				jobCompleted = true
-				removeJobProgress()
-			}
-		}
-		if strings.Contains(lowerLine, "exit code") && !strings.Contains(lowerLine, "exit code 0") {
-			jobSuccessful = false
-			if !jobCompleted {
-				jobCompleted = true
-				removeJobProgress()
-			}
-		}
-		// Check for general error/failure keywords
-		if strings.Contains(lowerLine, "error:") || strings.Contains(lowerLine, "failed") {
-			jobSuccessful = false
-			// Don't remove progress here as this is too general and might trigger multiple times
 		}
 	}
 
