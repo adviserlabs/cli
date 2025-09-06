@@ -88,9 +88,6 @@ func StreamRealtime(reader io.Reader, clusterID ...string) JobResult {
 		line := scanner.Text()
 		streamer.ProcessLine(line)
 
-		// Debug logging - show all lines when DEBUG is set
-		log.Debug(fmt.Sprintf("Stream line: %s", line))
-
 		// Track progress based on specific messages
 		lowerLine := strings.ToLower(line)
 
@@ -193,9 +190,9 @@ func StreamRealtime(reader io.Reader, clusterID ...string) JobResult {
 				updateJobProgress(35)
 			} else if strings.Contains(lowerLine, "adviser job percent complete") {
 				// Extract percentage from "Adviser job percent complete=NNN"
-				percentRegex := regexp.MustCompile(`(?i)adviser\s+job\s+percent\s+complete\s*=\s*(\d+)`)
-				if matches := percentRegex.FindStringSubmatch(line); len(matches) > 1 {
-					if percent, err := strconv.Atoi(matches[1]); err == nil {
+				percentRegex := regexp.MustCompile(`AdviserRunner::UserJobProgress=(\d+)`)
+				if matches := percentRegex.FindStringSubmatch(line); len(matches) > 0 {
+					if percent, err := strconv.Atoi(matches[0]); err == nil {
 						jobProgress := 35 + (percent / 2) // 35 + (NNN/2)
 						if jobProgress > 90 {
 							jobProgress = 90 // Cap at 90 until job finished
@@ -218,31 +215,12 @@ func StreamRealtime(reader io.Reader, clusterID ...string) JobResult {
 		}
 
 		// Check for job failure indicators in the stream
-		if strings.Contains(lowerLine, "! error:") && strings.Contains(lowerLine, "failed") {
+		if strings.Contains(lowerLine, "adviserrunner::userjobexitstatus=failure") {
 			jobSuccessful = false
 			if !jobCompleted {
 				jobCompleted = true
 				removeJobProgress()
 			}
-		}
-		if strings.Contains(lowerLine, "! info: job failed") {
-			jobSuccessful = false
-			if !jobCompleted {
-				jobCompleted = true
-				removeJobProgress()
-			}
-		}
-		if strings.Contains(lowerLine, "exit code") && !strings.Contains(lowerLine, "exit code 0") {
-			jobSuccessful = false
-			if !jobCompleted {
-				jobCompleted = true
-				removeJobProgress()
-			}
-		}
-		// Check for general error/failure keywords
-		if strings.Contains(lowerLine, "error:") || strings.Contains(lowerLine, "failed") {
-			jobSuccessful = false
-			// Don't remove progress here as this is too general and might trigger multiple times
 		}
 	}
 
