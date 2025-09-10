@@ -2,25 +2,12 @@ package dirutil
 
 import (
 	"os"
-	"path/filepath"
 )
 
-// IsValidDirectory checks if a directory exists within the workdir
-func IsValidDirectory(workDir, subDir string) bool {
-	fullPath := filepath.Join(workDir, subDir)
-
-	// Check if path exists
-	stat, err := os.Stat(fullPath)
-	if os.IsNotExist(err) {
-		return false
-	}
-
-	// Check if it's a directory
-	if !stat.IsDir() {
-		return false
-	}
-
-	return true
+// IsValidDirectory checks if the path exists and is a directory
+func IsValidDirectory(dir string) bool {
+	stat, err := os.Stat(dir)
+	return !os.IsNotExist(err) && stat.IsDir()
 }
 
 // IsDirEmpty checks if a directory is empty
