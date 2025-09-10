@@ -4,7 +4,7 @@ import (
 	"os"
 )
 
-// IsValidDirectory checks if a directory exists within the workdir
+// IsValidDirectory checks if the path exists and is a directory
 func IsValidDirectory(dir string) bool {
 	stat, err := os.Stat(dir)
 	return !os.IsNotExist(err) && stat.IsDir()
