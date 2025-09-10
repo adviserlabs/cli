@@ -21,7 +21,6 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/cloudutil"
 	"github.com/adviserlabs/cli/golang/utils/clusterutil"
 	"github.com/adviserlabs/cli/golang/utils/credentials"
-	"github.com/adviserlabs/cli/golang/utils/dirutil"
 	"github.com/adviserlabs/cli/golang/utils/htmlutil"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/regionutil"
@@ -409,28 +408,6 @@ func NewRunCmd() *cobra.Command {
 
 			// Validate setup command for common issues
 			validation.ValidateSetupCommand(setup)
-
-			// Create output directory if it doesn't exist
-			outputPath := filepath.Join(workDir, mountDir)
-			if !dirutil.IsValidDirectory(workDir, mountDir) {
-				log.Info(fmt.Sprintf("Creating output directory: %s", outputPath))
-				err = os.MkdirAll(outputPath, os.ModePerm)
-				if err != nil {
-					log.Error(requestid.FormatError(fmt.Sprintf("Failed to create output directory: %v", err)))
-					return
-				}
-			}
-
-			// Check if the output directory is empty
-			isEmpty, err := dirutil.IsDirEmpty(outputPath)
-			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Failed to read output directory: %v", err)))
-				return
-			}
-			if !isEmpty {
-				log.Error(requestid.FormatError(fmt.Sprintf("Output directory '%s' on local workstation is not empty. Please set a different output directory using the --mount flag or clear the existing directory.", outputPath)))
-				return
-			}
 
 			// Handle storage parameters
 			if storageType != "" {
