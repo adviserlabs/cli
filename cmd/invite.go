@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
 
 	"github.com/adviserlabs/cli/golang/utils/config"
@@ -39,7 +38,6 @@ func NewInviteCmd() *cobra.Command {
 			log.Debug("Running invite command")
 
 			// Load environment variables
-			_ = godotenv.Load()
 			backendURL := os.Getenv("ACP_URL")
 			if backendURL == "" {
 				backendURL = "https://acp.prod.adviser.sh"

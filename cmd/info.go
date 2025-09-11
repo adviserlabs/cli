@@ -84,7 +84,7 @@ func NewCliInfoCmd() *cobra.Command {
 			userEmail = "Unknown (Not Logged In)"
 			orgName = "Unknown (Not Logged In)"
 
-			if accessToken := config.GetString(config.AccessToken); accessToken != "" {
+			if config.IsSet(config.AccessToken) {
 				// Create context with timeout for the API call
 				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				defer cancel()
@@ -92,7 +92,7 @@ func NewCliInfoCmd() *cobra.Command {
 				// Create a new request with context
 				req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/api/v1/user/profile/", backendURL), nil)
 				if err == nil {
-					req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
+					req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", config.GetString(config.AccessToken)))
 
 					// Make the API call
 					client := &http.Client{}

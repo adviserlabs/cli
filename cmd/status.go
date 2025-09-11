@@ -273,8 +273,7 @@ func getStatusProgress(clusterID, status string) int {
 		}
 	}
 
-	// Debug output if DEBUG env var is set
-	if os.Getenv("DEBUG") != "" {
+	if os.Getenv("LOG_LEVEL") == "DEBUG" {
 		if progressStr != "" {
 			fmt.Printf("[DEBUG] Cluster %s: Found %s=%s, using %d%%\n", clusterID, progressKey, progressStr, progress)
 		} else {
@@ -318,7 +317,7 @@ func getLatestJobProgress(clusterID string) int {
 	}
 
 	// Debug output
-	if os.Getenv("DEBUG") != "" && maxJobProgress != -1 {
+	if os.Getenv("LOG_LEVEL") == "DEBUG" && maxJobProgress != -1 {
 		fmt.Printf("[DEBUG] Cluster %s: Found latest job progress: JOB_%d = %d%%\n", clusterID, maxJobID, maxJobProgress)
 	}
 
@@ -826,8 +825,7 @@ func generateBarPlain(percentage, maxWidth int, char string) string {
 		filledWidth = 1 // At least one character for non-zero values
 	}
 
-	// Debug output if DEBUG env var is set
-	if os.Getenv("DEBUG") != "" {
+	if os.Getenv("LOG_LEVEL") == "DEBUG" {
 		fmt.Printf("[DEBUG] generateBar: %d%% of %d chars = %d chars filled\n", percentage, maxWidth, filledWidth)
 	}
 

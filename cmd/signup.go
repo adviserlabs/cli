@@ -9,7 +9,6 @@ import (
 	"os"
 	"regexp"
 
-	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 	"golang.org/x/term"
@@ -32,7 +31,6 @@ func NewSignupCmd() *cobra.Command {
 			log.Debug("Running signup command")
 
 			// Load environment variables
-			_ = godotenv.Load()
 			backendURL := os.Getenv("ACP_URL")
 			if backendURL == "" {
 				backendURL = "https://acp.prod.adviser.sh"
