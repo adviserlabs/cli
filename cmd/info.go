@@ -11,12 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/joho/godotenv"
 	"github.com/olekukonko/tablewriter"
 	"github.com/spf13/cobra"
 
-	"github.com/adviserlabs/cli/golang/utils/credentials"
-	"github.com/adviserlabs/cli/golang/utils/envutil"
+	"github.com/adviserlabs/cli/golang/utils/config"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 )
 
@@ -70,8 +68,7 @@ func NewCliInfoCmd() *cobra.Command {
 			log.Debug("Running cli info command")
 
 			log.Debug("Collecting Session/User Info from API Server")
-			// Load environment variables
-			_ = godotenv.Load()
+
 			backendURL := os.Getenv("ACP_URL")
 			if backendURL == "" {
 				backendURL = "https://acp.prod.adviser.sh"
@@ -87,35 +84,31 @@ func NewCliInfoCmd() *cobra.Command {
 			userEmail = "Unknown (Not Logged In)"
 			orgName = "Unknown (Not Logged In)"
 
-			// Load credentials for authentication
-			credentials, err := credentials.LoadCredentials()
-			if err == nil && len(credentials) > 0 {
-				if accessToken, exists := credentials["accessToken"]; exists {
-					// Create context with timeout for the API call
-					ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-					defer cancel()
+			if config.IsSet(config.AccessToken) {
+				// Create context with timeout for the API call
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
 
-					// Create a new request with context
-					req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/api/v1/user/profile/", backendURL), nil)
-					if err == nil {
-						req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
+				// Create a new request with context
+				req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/api/v1/user/profile/", backendURL), nil)
+				if err == nil {
+					req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", config.GetString(config.AccessToken)))
 
-						// Make the API call
-						client := &http.Client{}
-						resp, err := client.Do(req)
-						if err == nil && resp != nil {
-							defer resp.Body.Close()
+					// Make the API call
+					client := &http.Client{}
+					resp, err := client.Do(req)
+					if err == nil && resp != nil {
+						defer resp.Body.Close()
 
-							if resp.StatusCode == http.StatusOK {
-								body, err := io.ReadAll(resp.Body)
-								if err == nil {
-									if err := json.Unmarshal(body, &userProfile); err == nil {
-										// Successfully got user profile data
-										userName = userProfile.Name
-										userEmail = userProfile.Email
-										orgName = removeOrgPrefix(userProfile.Organization.Name)
-										apiCallSuccessful = true
-									}
+						if resp.StatusCode == http.StatusOK {
+							body, err := io.ReadAll(resp.Body)
+							if err == nil {
+								if err := json.Unmarshal(body, &userProfile); err == nil {
+									// Successfully got user profile data
+									userName = userProfile.Name
+									userEmail = userProfile.Email
+									orgName = removeOrgPrefix(userProfile.Organization.Name)
+									apiCallSuccessful = true
 								}
 							}
 						}
@@ -125,9 +118,9 @@ func NewCliInfoCmd() *cobra.Command {
 
 			// If API call failed, try to use cached values but retain "not logged in" verbiage
 			if !apiCallSuccessful {
-				cachedName := envutil.GetEnvValue("DEFAULT_CUST_NAME")
-				cachedEmail := envutil.GetEnvValue("DEFAULT_CUST_EMAIL")
-				cachedOrg := envutil.GetEnvValue("DEFAULT_CUST_ORGANIZATION")
+				cachedName := config.GetString(config.DefaultCustName)
+				cachedEmail := config.GetString(config.DefaultCustEmail)
+				cachedOrg := config.GetString(config.DefaultCustOrganization)
 
 				if cachedName != "" {
 					userName = fmt.Sprintf("%s (Not Logged In)", cachedName)

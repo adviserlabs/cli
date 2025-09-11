@@ -6,8 +6,9 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"strings"
 
-	"github.com/adviserlabs/cli/golang/utils/credentials"
+	"github.com/adviserlabs/cli/golang/utils/config"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/requestid"
 	"github.com/adviserlabs/cli/golang/utils/richstreamer"
@@ -38,12 +39,6 @@ func ValidateAndExtractClusterID(input string) (string, error) {
 func DeleteCluster(clusterID string) error {
 	log := logger.GetLogger()
 
-	// Load credentials
-	creds, err := credentials.LoadCredentials()
-	if err != nil {
-		return fmt.Errorf("failed to load credentials: %v", err)
-	}
-
 	// API endpoint to delete clusters
 	acpURL := os.Getenv("ACP_URL")
 	if acpURL == "" {
@@ -63,7 +58,7 @@ func DeleteCluster(clusterID string) error {
 	if err != nil {
 		return fmt.Errorf("error creating delete request: %v", err)
 	}
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", config.GetString(config.AccessToken)))
 	req.Header.Set("Content-Type", "application/json")
 	requestid.AddToRequest(req)
 
@@ -85,8 +80,7 @@ func DeleteCluster(clusterID string) error {
 	log.Info(fmt.Sprintf("Deleting cluster with ID=%s", validatedClusterID))
 
 	// Check if debug mode is enabled by checking LOG_LEVEL environment variable
-	isDebugMode := os.Getenv("LOG_LEVEL") == "DEBUG"
-	if isDebugMode {
+	if strings.ToUpper(os.Getenv("LOG_LEVEL")) == "DEBUG" {
 		// Stream response with rich formatting in real-time (like cluster create)
 		log.Debug("About to call real-time rich streamer for cluster delete")
 		jobResult := richstreamer.StreamRealtime(resp.Body)

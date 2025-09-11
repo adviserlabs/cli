@@ -20,7 +20,8 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/cloudtypes"
 	"github.com/adviserlabs/cli/golang/utils/cloudutil"
 	"github.com/adviserlabs/cli/golang/utils/clusterutil"
-	"github.com/adviserlabs/cli/golang/utils/credentials"
+	"github.com/adviserlabs/cli/golang/utils/config"
+	"github.com/adviserlabs/cli/golang/utils/dirutil"
 	"github.com/adviserlabs/cli/golang/utils/htmlutil"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/regionutil"
@@ -51,7 +52,7 @@ type JobExecutionResult struct {
 }
 
 // executeJobWithCluster attempts to execute a job with the given cluster and parameters
-func executeJobWithCluster(clusterID string, args []string, setup, workDir, mountDir, storageType, storageSizeStr, imageID string, creds map[string]string) JobExecutionResult {
+func executeJobWithCluster(clusterID string, args []string, setup, workDir, mountDir, storageType, storageSizeStr, imageID string) JobExecutionResult {
 	log := logger.GetLogger()
 
 	// Create zip file from working directory with unique name to avoid conflicts
@@ -152,7 +153,7 @@ func executeJobWithCluster(clusterID string, args []string, setup, workDir, moun
 		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("error creating request: %v", err)}
 	}
 	runReq.Header.Set("Content-Type", writer.FormDataContentType())
-	runReq.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+	runReq.Header.Set("Authorization", fmt.Sprintf("Bearer %s", config.GetString(config.AccessToken)))
 	requestid.AddToRequest(runReq)
 
 	log.Debug("Request headers and body prepared, sending request...")
@@ -201,13 +202,6 @@ func NewRunCmd() *cobra.Command {
 		Long:  "Run a job on an available cluster",
 		Args:  cobra.MinimumNArgs(1),
 		Run: func(cmd *cobra.Command, args []string) {
-			// Load credentials
-			creds, err := credentials.LoadCredentials()
-			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Failed to load credentials: %v", err)))
-				return
-			}
-
 			// Get values from flags
 			setup, _ := cmd.Flags().GetString("setup")
 			workDir, _ := cmd.Flags().GetString("workdir")
@@ -279,7 +273,7 @@ func NewRunCmd() *cobra.Command {
 				log.Info(fmt.Sprintf("Using cluster %s (backend will validate cluster state)", clusterID))
 
 				// Execute job with user-provided cluster (no retry logic)
-				result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID, creds)
+				result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID)
 				if !result.Success {
 					log.Error(requestid.FormatError(result.Error.Error()))
 				}
@@ -337,7 +331,7 @@ func NewRunCmd() *cobra.Command {
 
 						// Skip the rest of the setup logic and jump straight to job execution
 						// We'll call the job execution function directly here
-						result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID, creds)
+						result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID)
 
 						if result.Success {
 							jobExecutionSucceeded = true
@@ -409,6 +403,27 @@ func NewRunCmd() *cobra.Command {
 			// Validate setup command for common issues
 			validation.ValidateSetupCommand(setup)
 
+			// Create output directory if it doesn't exist
+			outputPath := filepath.Join(workDir, mountDir)
+			if !dirutil.IsValidDirectory(outputPath) {
+				log.Info(fmt.Sprintf("Creating output directory: %s", outputPath))
+				if err := os.MkdirAll(outputPath, os.ModePerm); err != nil {
+					log.Error(requestid.FormatError(fmt.Sprintf("Failed to create output directory: %v", err)))
+					return
+				}
+			}
+
+			// Check if the output directory is empty
+			isEmpty, err := dirutil.IsDirEmpty(outputPath)
+			if err != nil {
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to read output directory: %v", err)))
+				return
+			}
+			if !isEmpty {
+				log.Error(requestid.FormatError(fmt.Sprintf("Output directory '%s' on local workstation is not empty. Please set a different output directory using the --mount flag or clear the existing directory.", outputPath)))
+				return
+			}
+
 			// Handle storage parameters
 			if storageType != "" {
 				log.Debug(fmt.Sprintf("Storage-Type of %s generated per node.", storageType))
@@ -426,15 +441,10 @@ func NewRunCmd() *cobra.Command {
 				log.Debug(fmt.Sprintf("Storage-Size of %d GiB (%d bytes) should be allocated per node.", storageSizeGiB, storageBytes))
 			}
 
-			acpURL := os.Getenv("ACP_URL")
-			if acpURL == "" {
-				acpURL = "https://acp.prod.adviser.sh"
-			}
-
 			// No suitable clusters found, create a new one and then execute the job
 			log.Info("No suitable clusters found, creating a new cluster...")
 
-			clusterID, err = CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, "", creds)
+			clusterID, err = CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, "")
 			if err != nil {
 				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create cluster: %v", err)))
 				return
@@ -443,7 +453,7 @@ func NewRunCmd() *cobra.Command {
 			log.Info(fmt.Sprintf("Cluster created successfully with ID: %s, now executing job...", clusterID))
 
 			// Execute job on the newly created cluster
-			result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID, creds)
+			result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID)
 			if !result.Success {
 				log.Error(requestid.FormatError(result.Error.Error()))
 			} else {

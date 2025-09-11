@@ -17,7 +17,7 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/cloudtypes"
 	"github.com/adviserlabs/cli/golang/utils/cloudutil"
 	"github.com/adviserlabs/cli/golang/utils/clusterutil"
-	"github.com/adviserlabs/cli/golang/utils/credentials"
+	"github.com/adviserlabs/cli/golang/utils/config"
 	"github.com/adviserlabs/cli/golang/utils/htmlutil"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
@@ -61,15 +61,8 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 	log := logger.GetLogger()
 
 	// Validate user credentials
-	isValid, errMsg := credentials.ValidateCredentials()
-	if !isValid {
-		return nil, fmt.Errorf("please log in to list clusters: %s", errMsg)
-	}
-
-	// Load credentials
-	creds, err := credentials.LoadCredentials()
-	if err != nil {
-		return nil, fmt.Errorf("failed to load credentials: %v", err)
+	if err := config.ValidateCredentials(); err != nil {
+		return nil, fmt.Errorf("please log in to list clusters: %w", err)
 	}
 
 	// API endpoint to list clusters
@@ -80,14 +73,15 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 
 	// Helper function to fetch clusters from a specific endpoint
 	fetchClustersFromEndpoint := func(endpoint string) ([]map[string]interface{}, error) {
-		client := &http.Client{}
 		req, err := http.NewRequest("GET", endpoint, nil)
 		if err != nil {
 			return nil, fmt.Errorf("error creating request: %v", err)
 		}
-		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+
+		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", config.GetString(config.AccessToken)))
 		requestid.AddToRequest(req)
 
+		client := &http.Client{}
 		resp, err := client.Do(req)
 		if err != nil {
 			return nil, fmt.Errorf("error fetching clusters: %v", err)
@@ -261,7 +255,7 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 }
 
 // CreateCluster creates a cluster with the given parameters and returns the cluster ID
-func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, shortName string, creds map[string]string) (string, error) {
+func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, shortName string) (string, error) {
 	log := logger.GetLogger()
 
 	// Get ACP URL
@@ -373,7 +367,7 @@ func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, 
 		return "", fmt.Errorf("error creating request: %v", err)
 	}
 	req.Header.Set("Content-Type", writer.FormDataContentType())
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", config.GetString(config.AccessToken)))
 	requestid.AddToRequest(req)
 
 	client := &http.Client{}
@@ -557,19 +551,6 @@ func NewClusterCmd() *cobra.Command {
 		Short: "Create a cluster",
 		Long:  "Create a new cluster on the specified Cloud, Region, with optional workdir and setup commands to help configure the cluster",
 		Run: func(cmd *cobra.Command, args []string) {
-			// Load credentials
-			creds, err := credentials.LoadCredentials()
-			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Failed to load credentials: %v", err)))
-				return
-			}
-
-			// API endpoint to create clusters
-			acpURL := os.Getenv("ACP_URL")
-			if acpURL == "" {
-				acpURL = "https://acp.prod.adviser.sh"
-			}
-
 			// Get values from flags if provided
 			cloudRaw, _ := cmd.Flags().GetString("cloud")
 			// Normalize cloud immediately
@@ -800,7 +781,7 @@ func NewClusterCmd() *cobra.Command {
 			setup = clusterCreateInfo["setup"]
 
 			// Call CreateCluster with all the validated parameters
-			clusterID, err := CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, shortName, creds)
+			clusterID, err := CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, shortName)
 			if err != nil {
 				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create cluster: %v", err)))
 				return
@@ -953,13 +934,6 @@ func NewClusterCmd() *cobra.Command {
 		Run: func(cmd *cobra.Command, args []string) {
 			log.Debug("Running cluster status command")
 
-			// Load credentials
-			creds, err := credentials.LoadCredentials()
-			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Failed to load credentials: %v", err)))
-				return
-			}
-
 			// Get cluster ID from flag
 			clusterIDRaw, err := cmd.Flags().GetString("id")
 			if err != nil {
@@ -998,7 +972,7 @@ func NewClusterCmd() *cobra.Command {
 				log.Error(requestid.FormatError(fmt.Sprintf("Error creating request: %v", err)))
 				return
 			}
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", config.GetString(config.AccessToken)))
 			req.Header.Set("Content-Type", "application/json")
 			requestid.AddToRequest(req)
 

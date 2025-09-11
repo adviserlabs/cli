@@ -9,11 +9,10 @@ import (
 	"os"
 	"regexp"
 
-	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	"github.com/adviserlabs/cli/golang/utils/envutil"
+	"github.com/adviserlabs/cli/golang/utils/config"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/requestid"
@@ -31,7 +30,6 @@ func NewSignupCmd() *cobra.Command {
 			log.Debug("Running signup command")
 
 			// Load environment variables
-			_ = godotenv.Load()
 			backendURL := os.Getenv("ACP_URL")
 			if backendURL == "" {
 				backendURL = "https://acp.prod.adviser.sh"
@@ -175,9 +173,13 @@ func NewSignupCmd() *cobra.Command {
 
 			if resp.StatusCode == http.StatusOK {
 				// Cache the user information from signup form
-				envutil.UpdateEnvValue("DEFAULT_CUST_NAME", userSignupInfo["name"])
-				envutil.UpdateEnvValue("DEFAULT_CUST_EMAIL", userSignupInfo["email"])
-				envutil.UpdateEnvValue("DEFAULT_CUST_ORGANIZATION", userSignupInfo["organization"])
+				config.Set(config.DefaultCustName, userSignupInfo["name"])
+				config.Set(config.DefaultCustEmail, userSignupInfo["email"])
+				config.Set(config.DefaultCustOrganization, userSignupInfo["organization"])
+
+				if err := config.WriteConfig(); err != nil {
+					log.Debug(fmt.Sprintf("Failed to save user profile to %s: %v", config.ConfigFileUsed(), err))
+				}
 
 				log.Info("Signup Initiated. Check your email to validate it and complete the signup process.")
 			} else {

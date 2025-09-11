@@ -15,7 +15,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/adviserlabs/cli/golang/utils/cloudutil"
-	"github.com/adviserlabs/cli/golang/utils/credentials"
+	"github.com/adviserlabs/cli/golang/utils/config"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/requestid"
 )
@@ -233,13 +233,6 @@ func NewAISuggestCmd() *cobra.Command {
 			"You can specify a preferred cloud provider using the --cloud flag (aws, azure, gcp).",
 		Hidden: true,
 		Run: func(cmd *cobra.Command, args []string) {
-			// Load credentials
-			creds, err := credentials.LoadCredentials()
-			if err != nil {
-				log.Error(fmt.Sprintf("Failed to load credentials: %v", err))
-				return
-			}
-
 			// Get values from flags
 			workDir, _ := cmd.Flags().GetString("workdir")
 			cpuEst, _ := cmd.Flags().GetInt("cpu-est")
@@ -348,7 +341,7 @@ func NewAISuggestCmd() *cobra.Command {
 			// Set headers
 			req.Header.Set("Content-Type", "application/json")
 			req.Header.Set("Accept", "application/json")
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", config.GetString(config.AccessToken)))
 
 			// Send request
 			client := &http.Client{}

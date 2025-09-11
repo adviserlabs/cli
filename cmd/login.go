@@ -9,12 +9,10 @@ import (
 	"os"
 	"time"
 
-	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	"github.com/adviserlabs/cli/golang/utils/credentials"
-	"github.com/adviserlabs/cli/golang/utils/envutil"
+	"github.com/adviserlabs/cli/golang/utils/config"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/requestid"
@@ -123,7 +121,6 @@ func NewLoginCmd() *cobra.Command {
 			log.Debug("Running login command")
 
 			// Load environment variables
-			_ = godotenv.Load()
 			backendURL := os.Getenv("ACP_URL")
 			if backendURL == "" {
 				backendURL = "https://acp.prod.adviser.sh"
@@ -133,7 +130,7 @@ func NewLoginCmd() *cobra.Command {
 			userLoginInfo := make(map[string]string)
 
 			// Check for cached email
-			cachedEmail := envutil.GetEnvValue("DEFAULT_CUST_EMAIL")
+			cachedEmail := config.GetString(config.DefaultCustEmail)
 
 			// Create field for email input
 			emailField := utils.Field{
@@ -245,29 +242,22 @@ func NewLoginCmd() *cobra.Command {
 				}
 
 				// Load existing credentials before saving new ones (for token revocation later)
-				var existingRefreshToken string
-				existingCreds, err := credentials.LoadCredentials()
-				if err == nil && existingCreds != nil {
-					if refreshToken, exists := existingCreds["refreshToken"]; exists {
-						existingRefreshToken = refreshToken
-					}
-				}
+				existingRefreshToken := config.GetString(config.RefreshToken)
 
 				// Save new tokens, once for AccessToken once for RefreshToken
-				if err := credentials.SaveCredentials(loginResp.AccessToken, "accessToken"); err != nil {
-					log.Error(requestid.FormatError(fmt.Sprintf("Error saving access token: %v", err)))
-					return
-				}
-				if err := credentials.SaveCredentials(loginResp.RefreshToken, "refreshToken"); err != nil {
-					log.Error(requestid.FormatError(fmt.Sprintf("Error saving refresh token: %v", err)))
+				config.Set(config.AccessToken, loginResp.AccessToken)
+				config.Set(config.RefreshToken, loginResp.RefreshToken)
+
+				if err := config.WriteConfig(); err != nil {
+					log.Error(requestid.FormatError("Failed to save new tokens."))
+					log.Debug(err.Error())
 					return
 				}
 
 				// Validate credentials
-				valid, errMsg := credentials.ValidateCredentials()
-				if !valid {
+				if err := config.ValidateCredentials(); err != nil {
 					log.Error(requestid.FormatError("Login succeeded, but credential validation failed. Contact your admin or support for help."))
-					log.Debug(fmt.Sprintf("Validation error: %s", errMsg))
+					log.Debug(err.Error())
 					return
 				}
 
@@ -327,10 +317,13 @@ func NewLoginCmd() *cobra.Command {
 							if err == nil {
 								var userProfile UserProfile
 								if err := json.Unmarshal(profileBody, &userProfile); err == nil {
-									// Cache user information in .env file
-									envutil.UpdateEnvValue("DEFAULT_CUST_NAME", userProfile.Name)
-									envutil.UpdateEnvValue("DEFAULT_CUST_EMAIL", userProfile.Email)
-									envutil.UpdateEnvValue("DEFAULT_CUST_ORGANIZATION", userProfile.Organization.Name)
+									config.Set(config.DefaultCustName, userProfile.Name)
+									config.Set(config.DefaultCustEmail, userProfile.Email)
+									config.Set(config.DefaultCustOrganization, userProfile.Organization.Name)
+
+									if err := config.WriteConfig(); err != nil {
+										log.Debug(fmt.Sprintf("Failed to save user profile to %s: %v", config.ConfigFileUsed(), err))
+									}
 								}
 							}
 						}
