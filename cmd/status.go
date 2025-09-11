@@ -188,7 +188,7 @@ func displayStatus(colorOption bool) {
 }
 
 func getJobCounts() (map[string]int, error) {
-	if config.IsSet(config.AccessToken) {
+	if !config.IsSet(config.AccessToken) {
 		return nil, fmt.Errorf("please log in to get job counts")
 	}
 
