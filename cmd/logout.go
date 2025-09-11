@@ -70,9 +70,8 @@ func NewLogoutCmd() *cobra.Command {
 
 			// Clear local credentials regardless of revocation result
 			// (user may want to clear local state even if server call fails)
-			config.Reset()
-			if err := config.WriteConfig(); err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Error clearing local credentials: %v", err)))
+			if err := config.Reset(); err != nil {
+				log.Error(requestid.FormatError(fmt.Sprintf("Error deleting %s: %v", config.ConfigFileUsed(), err)))
 				return
 			}
 

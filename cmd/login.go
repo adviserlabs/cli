@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
-	"github.com/spf13/viper"
 	"golang.org/x/term"
 
 	"github.com/adviserlabs/cli/golang/utils/config"
@@ -323,7 +322,7 @@ func NewLoginCmd() *cobra.Command {
 									config.Set(config.DefaultCustOrganization, userProfile.Organization.Name)
 
 									if err := config.WriteConfig(); err != nil {
-										log.Debug(fmt.Sprintf("Failed to save user profile to %s: %v", viper.ConfigFileUsed(), err))
+										log.Debug(fmt.Sprintf("Failed to save user profile to %s: %v", config.ConfigFileUsed(), err))
 									}
 								}
 							}

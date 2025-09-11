@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/adviserlabs/cli/golang/utils/logger"
-	"github.com/spf13/viper"
 )
 
 type AccessKeyResponse struct {
@@ -52,7 +51,7 @@ func getAccessKey() error {
 	}
 
 	if !IsSet(AccessToken) {
-		return fmt.Errorf("%s not found in %s", AccessToken, viper.ConfigFileUsed())
+		return fmt.Errorf("%s not found in %s", AccessToken, ConfigFileUsed())
 	}
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", GetString(AccessToken)))
 
@@ -82,7 +81,7 @@ func getAccessKey() error {
 	Set(Expiration, responseData.Expiration)
 
 	if err := WriteConfig(); err != nil {
-		return fmt.Errorf("failed to write AWS credentials to %s: %v", viper.ConfigFileUsed(), err)
+		return fmt.Errorf("failed to write AWS credentials to %s: %v", ConfigFileUsed(), err)
 	}
 
 	return nil

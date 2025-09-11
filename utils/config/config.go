@@ -92,6 +92,10 @@ func getPath() (string, error) {
 	return filepath.Join(home, dir, file), nil
 }
 
+func ConfigFileUsed() string {
+	return r.ConfigFileUsed()
+}
+
 func GetString(key string) string {
 	return r.GetString(key)
 }
@@ -104,6 +108,7 @@ func IsSet(key string) bool {
 	return r.IsSet(key)
 }
 
+// Reset is not available in *viper.Viper, so completely remove the file.
 func Reset() error {
 	path, err := getPath()
 	if err != nil {
