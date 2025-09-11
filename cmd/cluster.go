@@ -62,7 +62,7 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 
 	// Validate user credentials
 	if err := config.ValidateCredentials(); err != nil {
-		return nil, fmt.Errorf("please log in to list clusters: %v", err)
+		return nil, fmt.Errorf("please log in to list clusters: %w", err)
 	}
 
 	// API endpoint to list clusters

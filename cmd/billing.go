@@ -316,7 +316,7 @@ func isValidEmail(email string) bool {
 func fetchAPIWithAuth(method, endpoint string, body []byte) (*http.Response, error) {
 	// Validate credentials
 	if err := config.ValidateCredentials(); err != nil {
-		return nil, fmt.Errorf("please log in to run this command: %v", err)
+		return nil, fmt.Errorf("please log in to run this command: %w", err)
 	}
 
 	// Get backend URL from environment or use default

@@ -534,7 +534,7 @@ func NewJobCmd() *cobra.Command {
 			if cloud == "aws" {
 				// Validate credentials to ensure AWS keys are available
 				if err := config.ValidateCredentials(); err != nil {
-					log.Error(requestid.FormatError(fmt.Sprintf("Failed to validate credentials: %v", err)))
+					log.Error(requestid.FormatError(fmt.Sprintf("failed to validate credentials: %v", err)))
 					return
 				}
 
