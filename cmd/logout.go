@@ -7,10 +7,9 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
 
-	"github.com/adviserlabs/cli/golang/utils/credentials"
+	"github.com/adviserlabs/cli/golang/utils/config"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/requestid"
 )
@@ -26,31 +25,18 @@ func NewLogoutCmd() *cobra.Command {
 			log.Debug("Running logout command")
 
 			// Load environment variables
-			_ = godotenv.Load()
 			backendURL := os.Getenv("ACP_URL")
 			if backendURL == "" {
 				backendURL = "https://acp.prod.adviser.sh"
 			}
 
-			// Load existing credentials
-			existingCreds, err := credentials.LoadCredentials()
-			if err != nil {
-				log.Info("No active session found.")
-				return
-			}
-
-			var refreshToken string
-			if token, exists := existingCreds["refreshToken"]; exists {
-				refreshToken = token
-			}
-
-			if refreshToken == "" {
+			if !config.IsSet(config.RefreshToken) {
 				log.Info("No active session found.")
 				return
 			}
 
 			// Revoke the refresh token
-			revokeData := map[string]string{"refreshToken": refreshToken}
+			revokeData := map[string]string{"refreshToken": config.GetString(config.RefreshToken)}
 			revokeJSON, err := json.Marshal(revokeData)
 			if err != nil {
 				log.Error(requestid.FormatError(fmt.Sprintf("Error preparing logout request: %v", err)))
@@ -84,8 +70,8 @@ func NewLogoutCmd() *cobra.Command {
 
 			// Clear local credentials regardless of revocation result
 			// (user may want to clear local state even if server call fails)
-			err = credentials.ClearCredentials()
-			if err != nil {
+			config.Reset()
+			if err := config.WriteConfig(); err != nil {
 				log.Error(requestid.FormatError(fmt.Sprintf("Error clearing local credentials: %v", err)))
 				return
 			}

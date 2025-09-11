@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/adviserlabs/cli/golang/utils/logger"
-	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
 )
 
@@ -31,11 +30,10 @@ func NewCliDoctorCmd() *cobra.Command {
 		Run: func(cmd *cobra.Command, args []string) {
 			log.Debug("Running cli doctor command")
 
-			_ = godotenv.Load()
 			acpURL := os.Getenv("ACP_URL")
 			aimlURL := os.Getenv("AIML_URL")
 
-			// TODO: if these weren't found in ENV reporte as INFO
+			// TODO: if these weren't found in ENV report as INFO
 			if acpURL == "" {
 				acpURL = "https://acp.prod.adviser.sh"
 			}

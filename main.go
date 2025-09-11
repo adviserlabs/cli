@@ -8,31 +8,21 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/adviserlabs/cli/golang/cmd"
+	"github.com/adviserlabs/cli/golang/utils/config"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/requestid"
 )
 
 func main() {
-	// Ensure .env file exists, create if it doesn't
-	envFile := ".env"
-	if _, err := os.Stat(envFile); os.IsNotExist(err) {
-		// Create .env file with basic structure
-		file, err := os.Create(envFile)
-		if err == nil {
-			file.WriteString("# Adviser CLI Configuration\n")
-			file.WriteString("# This file stores cached user information\n\n")
-			file.Close()
-		}
-	}
-
-	// use .env file for extra environment loading - is needed
-	// before logger is set up, so cannot log error if failure
-	err := godotenv.Load()
-	if err != nil {
-		fmt.Printf("Could not load cached config.\n")
-	}
+	// Load $PWD/.env file into environment variables, if one exists
+	_ = godotenv.Load()
 
 	log := logger.GetLogger()
+
+	if err := config.Load(); err != nil {
+		log.Error(fmt.Sprintf("Error loading config: %v", err))
+		os.Exit(1)
+	}
 
 	// Generate request ID for this CLI invocation
 	reqID := requestid.Generate()
@@ -74,7 +64,7 @@ func main() {
 
 	// Execute the command
 	if err := rootCmd.Execute(); err != nil {
-		log.Error(fmt.Sprintf("Error executing command: %s", err))
+		log.Error(fmt.Sprintf("Error executing command: %v", err))
 		os.Exit(1)
 	}
 }

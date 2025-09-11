@@ -11,7 +11,7 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
 
-	"github.com/adviserlabs/cli/golang/utils/credentials"
+	"github.com/adviserlabs/cli/golang/utils/config"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/requestid"
@@ -46,21 +46,8 @@ func NewInviteCmd() *cobra.Command {
 			}
 
 			// Validate user credentials
-			valid, _ := credentials.ValidateCredentials()
-			if !valid {
+			if err := config.ValidateCredentials(); err != nil {
 				log.Error(requestid.FormatError("Please log in to invite users"))
-				return
-			}
-
-			// Load user credentials to get access token
-			userCredentials, err := credentials.LoadCredentials()
-			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Error loading credentials: %v", err)))
-				return
-			}
-			accessToken, exists := userCredentials["accessToken"]
-			if !exists {
-				log.Error(requestid.FormatError("Access token not found. Please log in again."))
 				return
 			}
 
@@ -135,7 +122,7 @@ func NewInviteCmd() *cobra.Command {
 			}
 
 			req.Header.Set("Content-Type", "application/json")
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
+			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", config.GetString(config.AccessToken)))
 			requestid.AddToRequest(req)
 
 			resp, err := client.Do(req)

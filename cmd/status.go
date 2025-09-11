@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/adviserlabs/cli/golang/utils/credentials"
+	"github.com/adviserlabs/cli/golang/utils/config"
 	"github.com/adviserlabs/cli/golang/utils/envutil"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/requestid"
@@ -25,7 +25,7 @@ type StatusCardData struct {
 	ID              string
 	ShortName       string
 	Status          string
-	StatusProgress  int // percentage for status line from .env file
+	StatusProgress  int // percentage for status line
 	JobCount        int // original job count
 	JobCountPercent int // normalized percentage for bar display
 	NodeCount       int
@@ -148,7 +148,7 @@ func prepareStatusOutput(colorOption bool) string {
 			maxNodes = nodeCount
 		}
 
-		// Get status progress from .env file or default based on status
+		// Get status progress or default based on status
 		statusProgress := getStatusProgress(clusterID, status)
 
 		// Get short name with fallback to "None"
@@ -188,12 +188,7 @@ func displayStatus(colorOption bool) {
 }
 
 func getJobCounts() (map[string]int, error) {
-	// Load credentials
-	creds, err := credentials.LoadCredentials()
-	if err != nil {
-		return nil, err
-	}
-	if creds == nil || creds["accessToken"] == "" {
+	if config.IsSet(config.AccessToken) {
 		return nil, fmt.Errorf("please log in to get job counts")
 	}
 
@@ -209,7 +204,7 @@ func getJobCounts() (map[string]int, error) {
 		return nil, err
 	}
 
-	req.Header.Add("Authorization", "Bearer "+creds["accessToken"])
+	req.Header.Add("Authorization", "Bearer "+config.GetString(config.AccessToken))
 	requestid.AddToRequest(req)
 
 	client := &http.Client{}

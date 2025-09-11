@@ -16,7 +16,7 @@ import (
 	"github.com/olekukonko/tablewriter"
 	"github.com/spf13/cobra"
 
-	"github.com/adviserlabs/cli/golang/utils/credentials"
+	"github.com/adviserlabs/cli/golang/utils/config"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/requestid"
 )
@@ -315,9 +315,8 @@ func isValidEmail(email string) bool {
 
 func fetchAPIWithAuth(method, endpoint string, body []byte) (*http.Response, error) {
 	// Validate credentials
-	valid, errMsg := credentials.ValidateCredentials()
-	if !valid {
-		return nil, fmt.Errorf("Please log in to run this command: %s", errMsg)
+	if err := config.ValidateCredentials(); err != nil {
+		return nil, fmt.Errorf("please log in to run this command: %v", err)
 	}
 
 	// Get backend URL from environment or use default
@@ -326,20 +325,14 @@ func fetchAPIWithAuth(method, endpoint string, body []byte) (*http.Response, err
 		backendURL = "https://acp.prod.adviser.sh"
 	}
 
-	// Load credentials
-	creds, err := credentials.LoadCredentials()
-	if err != nil {
-		return nil, fmt.Errorf("Error loading credentials: %v", err)
-	}
-
 	// Create request
 	url := fmt.Sprintf("%s%s", backendURL, endpoint)
 	req, err := http.NewRequest(method, url, bytes.NewBuffer(body))
 	if err != nil {
-		return nil, fmt.Errorf("Error creating request: %v", err)
+		return nil, fmt.Errorf("error creating request: %w", err)
 	}
 
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", creds["accessToken"]))
+	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", config.GetString(config.AccessToken)))
 	if len(body) > 0 {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -348,7 +341,7 @@ func fetchAPIWithAuth(method, endpoint string, body []byte) (*http.Response, err
 	client := &http.Client{}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("Error making request: %v", err)
+		return nil, fmt.Errorf("Error making request: %w", err)
 	}
 
 	return resp, nil

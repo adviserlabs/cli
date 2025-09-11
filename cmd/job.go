@@ -21,7 +21,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/adviserlabs/cli/golang/utils/cloudutil"
-	"github.com/adviserlabs/cli/golang/utils/credentials"
+	"github.com/adviserlabs/cli/golang/utils/config"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/requestid"
 	"github.com/adviserlabs/cli/golang/utils/timeutil"
@@ -254,13 +254,7 @@ func NewJobCmd() *cobra.Command {
 		Short: "List jobs",
 		Long:  "List all jobs",
 		Run: func(cmd *cobra.Command, args []string) {
-			// Load credentials
-			creds, err := credentials.LoadCredentials()
-			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Failed to load credentials: %v", err)))
-				return
-			}
-			if creds == nil || creds["accessToken"] == "" {
+			if !config.IsSet(config.AccessToken) {
 				log.Error(requestid.FormatError("Please log in to list jobs"))
 				return
 			}
@@ -300,7 +294,7 @@ func NewJobCmd() *cobra.Command {
 			log.Debug(fmt.Sprintf("API request with since parameter: %s (translated to %s)", sinceFilter, sinceTimestamp))
 
 			// Add authorization header
-			req.Header.Add("Authorization", "Bearer "+creds["accessToken"])
+			req.Header.Add("Authorization", "Bearer "+config.GetString(config.AccessToken))
 			requestid.AddToRequest(req)
 
 			// Send request
@@ -476,12 +470,7 @@ func NewJobCmd() *cobra.Command {
 			}
 
 			// Load credentials
-			creds, err := credentials.LoadCredentials()
-			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Failed to load credentials: %v", err)))
-				return
-			}
-			if creds == nil || creds["accessToken"] == "" {
+			if !config.IsSet(config.AccessToken) {
 				log.Error(requestid.FormatError("Please log in to download job files"))
 				return
 			}
@@ -493,7 +482,7 @@ func NewJobCmd() *cobra.Command {
 				return
 			}
 
-			req.Header.Add("Authorization", "Bearer "+creds["accessToken"])
+			req.Header.Add("Authorization", "Bearer "+config.GetString(config.AccessToken))
 			requestid.AddToRequest(req)
 
 			client := &http.Client{}
@@ -544,23 +533,15 @@ func NewJobCmd() *cobra.Command {
 			// Handle AWS cloud
 			if cloud == "aws" {
 				// Validate credentials to ensure AWS keys are available
-				valid, errMsg := credentials.ValidateCredentials()
-				if !valid {
-					log.Error(requestid.FormatError(fmt.Sprintf("Failed to validate credentials: %s", errMsg)))
-					return
-				}
-
-				// Reload credentials after validation (which might have refreshed them)
-				creds, err = credentials.LoadCredentials()
-				if err != nil {
-					log.Error(requestid.FormatError(fmt.Sprintf("Failed to load updated credentials: %v", err)))
+				if err := config.ValidateCredentials(); err != nil {
+					log.Error(requestid.FormatError(fmt.Sprintf("Failed to validate credentials: %v", err)))
 					return
 				}
 
 				// Set AWS environment variables
-				os.Setenv("AWS_ACCESS_KEY_ID", creds["AWS_ACCESS_KEY_ID"])
-				os.Setenv("AWS_SECRET_ACCESS_KEY", creds["AWS_SECRET_ACCESS_KEY"])
-				os.Setenv("AWS_SESSION_TOKEN", creds["AWS_SESSION_TOKEN"])
+				os.Setenv("AWS_ACCESS_KEY_ID", config.GetString(config.AWSAccessKeyID))
+				os.Setenv("AWS_SECRET_ACCESS_KEY", config.GetString(config.AWSSecretAccessKey))
+				os.Setenv("AWS_SESSION_TOKEN", config.GetString(config.AWSSessionToken))
 
 				// Download files from S3
 				bucketName := fmt.Sprintf("%v", job["bucket_name"])
@@ -769,7 +750,7 @@ func NewJobCmd() *cobra.Command {
 					return
 				}
 
-				azureReq.Header.Add("Authorization", "Bearer "+creds["accessToken"])
+				azureReq.Header.Add("Authorization", "Bearer "+config.GetString(config.AccessToken))
 				requestid.AddToRequest(azureReq)
 
 				azureResp, err := client.Do(azureReq)
