@@ -22,6 +22,7 @@ import (
 
 	"github.com/adviserlabs/cli/golang/utils/cloudutil"
 	"github.com/adviserlabs/cli/golang/utils/config"
+	"github.com/adviserlabs/cli/golang/utils/dirutil"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/requestid"
 	"github.com/adviserlabs/cli/golang/utils/timeutil"
@@ -450,17 +451,26 @@ func NewJobCmd() *cobra.Command {
 
 			jobID := args[0]
 			destination, _ := cmd.Flags().GetString("destination")
-			if destination == "" {
-				destination = "output"
-			}
 
 			// Create destination directory if it doesn't exist
-			if _, err := os.Stat(destination); os.IsNotExist(err) {
-				err = os.MkdirAll(destination, 0755)
+			if !dirutil.IsValidDirectory(destination) {
+				log.Info(fmt.Sprintf("Creating destination directory: %s", destination))
+				err := os.MkdirAll(destination, os.ModePerm)
 				if err != nil {
 					log.Error(requestid.FormatError(fmt.Sprintf("Failed to create destination directory: %v", err)))
 					return
 				}
+			}
+
+			// Check if the destination directory is empty
+			isEmpty, err := dirutil.IsDirEmpty(destination)
+			if err != nil {
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to read destination directory: %v", err)))
+				return
+			}
+			if !isEmpty {
+				log.Error(requestid.FormatError(fmt.Sprintf("Destination directory '%s' on local workstation is not empty. Please set a different destination directory using the --destination flag or clear the existing directory.", destination)))
+				return
 			}
 
 			// Get backend URL from environment or use default
@@ -569,15 +579,12 @@ func NewJobCmd() *cobra.Command {
 				log.Info(fmt.Sprintf("Downloading files from S3 bucket: %s (region: %s) to %s", bucketName, jobRegion, destination))
 
 				// Try to list objects in the bucket, with retry logic for region errors
-				var totalObjects int
 				var objectNames []string
 				err = svc.ListObjectsV2Pages(&s3.ListObjectsV2Input{
 					Bucket: aws.String(bucketName),
 				}, func(page *s3.ListObjectsV2Output, lastPage bool) bool {
 					log.Debug(fmt.Sprintf("S3 page contains %d objects", len(page.Contents)))
 					for _, obj := range page.Contents {
-						totalObjects++
-						objectNames = append(objectNames, *obj.Key)
 						// Get the relative path and create directories if needed
 						key := *obj.Key
 
@@ -586,6 +593,8 @@ func NewJobCmd() *cobra.Command {
 							log.Debug(fmt.Sprintf("Skipping file: %s (exact match 'Adviser_Output_Directory')", key))
 							continue
 						}
+
+						objectNames = append(objectNames, *obj.Key)
 
 						destPath := fmt.Sprintf("%s/%s", destination, key)
 
@@ -634,8 +643,8 @@ func NewJobCmd() *cobra.Command {
 				})
 
 				// Debug output to show what was found in the bucket
-				log.Debug(fmt.Sprintf("S3 bucket scan complete. Found %d total objects: %v", totalObjects, objectNames))
-				if totalObjects == 0 {
+				log.Debug(fmt.Sprintf("S3 bucket scan complete. Found %d total objects: %v", len(objectNames), objectNames))
+				if len(objectNames) == 0 {
 					log.Warning(requestid.FormatWarning("No objects found in S3 bucket - the bucket appears to be empty"))
 				}
 
@@ -737,8 +746,8 @@ func NewJobCmd() *cobra.Command {
 					}
 				}
 
-				if totalObjects > 0 {
-					log.Info(fmt.Sprintf("Received %d objects from AWS storage to local directory '%s'.", totalObjects, destination))
+				if len(objectNames) > 0 {
+					log.Info(fmt.Sprintf("Received %d objects from AWS storage to local directory '%s'.", len(objectNames), destination))
 				} else {
 					log.Info(fmt.Sprintf("No files to download from S3 bucket %s - bucket is empty", bucketName))
 				}
@@ -850,7 +859,7 @@ func NewJobCmd() *cobra.Command {
 	// Make timezone flag optional by allowing it to be called without a value (defaults to local)
 	listCmd.Flags().Lookup("timezone").NoOptDefVal = "local"
 
-	downloadCmd.Flags().String("destination", "", "Destination directory to save downloaded files")
+	downloadCmd.Flags().String("destination", "output", "Destination directory to save downloaded files")
 
 	// Add all subcommands to the job command
 	jobCmd.AddCommand(listCmd)

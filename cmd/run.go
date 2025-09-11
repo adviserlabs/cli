@@ -405,7 +405,7 @@ func NewRunCmd() *cobra.Command {
 
 			// Create output directory if it doesn't exist
 			outputPath := filepath.Join(workDir, mountDir)
-			if !dirutil.IsValidDirectory(workDir, mountDir) {
+			if !dirutil.IsValidDirectory(outputPath) {
 				log.Info(fmt.Sprintf("Creating output directory: %s", outputPath))
 				if err := os.MkdirAll(outputPath, os.ModePerm); err != nil {
 					log.Error(requestid.FormatError(fmt.Sprintf("Failed to create output directory: %v", err)))
