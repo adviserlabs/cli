@@ -75,8 +75,8 @@ func createConfigFile() (string, error) {
 		if _, err := os.Create(path); err != nil {
 			return "", fmt.Errorf("could not create %s: %v", path, err)
 		}
-		if err := WriteConfig(); err != nil {
-			return "", fmt.Errorf("could not write empty config to %s: %v", path, err)
+		if err := os.WriteFile(path, []byte("{}"), os.ModePerm); err != nil {
+			return "", fmt.Errorf("could not write to %s: %v", path, err)
 		}
 	}
 
