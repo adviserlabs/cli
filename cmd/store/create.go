@@ -14,7 +14,7 @@ func NewCreateCmd() *cobra.Command {
 		Short:   "Create a new Adviser Store with an Azure Blob Storage URL",
 		Example: "adviser create my-azure-store --url https://azurestorageaccount.blob.core.windows.net/containername",
 		Args:    cobra.ExactArgs(1),
-		RunE:    runE,
+		RunE:    create,
 	}
 
 	cmd.Flags().String("url", "", "Azure Blob Storage URL")
@@ -24,7 +24,7 @@ func NewCreateCmd() *cobra.Command {
 	return cmd
 }
 
-func runE(cmd *cobra.Command, args []string) error {
+func create(cmd *cobra.Command, args []string) error {
 	url, err := cmd.Flags().GetString("url")
 	if err != nil {
 		return err

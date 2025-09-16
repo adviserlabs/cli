@@ -27,36 +27,70 @@ func NewClient() *Client {
 	}
 }
 
-func (c *Client) PostAPIV1Store(request *StoreRequest) (*StoreResponse, error) {
-	body := bytes.NewBuffer(nil)
+func (c *Client) GetAPIV1Store() (*StoresResponse, error) {
+	response := new(StoresResponse)
 
-	if err := json.NewEncoder(body).Encode(request); err != nil {
+	if err := c.DoDjango(http.MethodGet, c.URL+"/api/v1/store/", nil, response); err != nil {
 		return nil, err
 	}
 
-	req, err := http.NewRequest(http.MethodPost, c.URL+"/api/v1/store/", body)
-	if err != nil {
+	return response, nil
+}
+
+func (c *Client) PostAPIV1Store(request *StoreRequest) (*StoreResponse, error) {
+	response := new(StoreResponse)
+
+	if err := c.DoDjango(http.MethodPost, c.URL+"/api/v1/store/", request, response); err != nil {
 		return nil, err
+	}
+
+	return response, nil
+}
+
+func (c *Client) PatchAPIV1Store(name string, request *StoreRequest) (*StoreResponse, error) {
+	response := new(StoreResponse)
+
+	if err := c.DoDjango(http.MethodPatch, c.URL+"/api/v1/store/?name="+name, request, response); err != nil {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+func (c *Client) DeleteAPIV1Store(name string) error {
+	return c.DoDjango(http.MethodDelete, c.URL+"/api/v1/store/?name="+name, nil, nil)
+}
+
+func (c *Client) DoDjango(method, url string, request, response any) error {
+	body := bytes.NewBuffer(nil)
+
+	if err := json.NewEncoder(body).Encode(request); err != nil {
+		return fmt.Errorf("failed to encode request: %w", err)
+	}
+
+	req, err := http.NewRequest(method, url, body)
+	if err != nil {
+		return err
 	}
 
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", config.GetString(config.AccessToken)))
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := c.Client.Do(req)
+	resp, err := c.Do(req)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusOK {
-		return nil, handleDjangoError(resp)
+	if resp.StatusCode >= 400 {
+		return handleDjangoError(resp)
 	}
 
-	response := &StoreResponse{}
-
-	if err := json.NewDecoder(resp.Body).Decode(response); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %v", err)
+	if response != nil {
+		if err := json.NewDecoder(resp.Body).Decode(response); err != nil {
+			return fmt.Errorf("failed to decode response: %w", err)
+		}
 	}
 
-	return response, nil
+	return nil
 }

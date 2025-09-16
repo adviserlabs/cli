@@ -12,6 +12,9 @@ func NewStoreCmd() *cobra.Command {
 	}
 
 	cmd.AddCommand(store.NewCreateCmd())
+	cmd.AddCommand(store.NewDeleteCmd())
+	cmd.AddCommand(store.NewListCmd())
+	cmd.AddCommand(store.NewUpdateCmd())
 
 	return cmd
 }
