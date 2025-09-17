@@ -391,35 +391,13 @@ func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, 
 		return "", fmt.Errorf("cluster creation failed: %v", jobResult.Error)
 	}
 
-	// Get the newest cluster ID after creation
-	afterFilter := ClusterFilter{
-		StatusFilters: []string{"ready", "pending", "creating"},
-	}
-	clustersAfter, err := ListClusters(afterFilter)
-	if err != nil {
-		return "", fmt.Errorf("failed to list clusters after creation: %v", err)
+	// Use the cluster ID extracted from the stream
+	if jobResult.ClusterID != "" {
+		log.Info(fmt.Sprintf("Cluster created with ID: %s", jobResult.ClusterID))
+		return jobResult.ClusterID, nil
 	}
 
-	// Find the newest cluster
-	var newestCluster map[string]interface{}
-	var newestTime string
-	for _, cluster := range clustersAfter {
-		if createdAt, exists := cluster["created_at"]; exists {
-			createdAtStr := fmt.Sprintf("%v", createdAt)
-			if newestTime == "" || createdAtStr > newestTime {
-				newestTime = createdAtStr
-				newestCluster = cluster
-			}
-		}
-	}
-
-	if newestCluster != nil {
-		clusterIDResult := fmt.Sprintf("%v", newestCluster["id"])
-		log.Info(fmt.Sprintf("Cluster created with ID: %s", clusterIDResult))
-		return clusterIDResult, nil
-	}
-
-	return "", fmt.Errorf("could not identify newly created cluster")
+	return "", fmt.Errorf("could not identify newly created cluster from stream")
 }
 
 // RenderClusterOutput renders the clusters list in the specified format
