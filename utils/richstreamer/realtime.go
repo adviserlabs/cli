@@ -14,8 +14,9 @@ import (
 
 // JobResult represents the outcome of a job execution
 type JobResult struct {
-	Success bool
-	Error   error
+	Success   bool
+	Error     error
+	ClusterID string // The cluster ID extracted from the stream, if any
 }
 
 // StreamRealtime processes an HTTP response stream in real-time with stateful rich formatting
@@ -94,9 +95,9 @@ func StreamRealtime(reader io.Reader, clusterID ...string) JobResult {
 		// Extract cluster ID if we don't have one yet
 		if actualClusterID == "" {
 			// First priority: Look for cluster_name: pattern
-			if strings.Contains(lowerLine, "cluster_name:") {
-				// Extract cluster ID from cluster_name: adviser-org-25-clst-251 format
-				clusterNameRegex := regexp.MustCompile(`(?i)cluster_name:\s*[^\s]*-clst-(\d+)`)
+			if strings.Contains(lowerLine, "cluster_name") {
+				// Extract cluster ID from cluster_name=adviser-org-25-clst-251 format
+				clusterNameRegex := regexp.MustCompile(`(?i)cluster_name[=:\s]+[^\s]*-clst-(\d+)`)
 				if matches := clusterNameRegex.FindStringSubmatch(line); len(matches) > 1 {
 					actualClusterID = matches[1]
 					log.Debug(fmt.Sprintf("Extracted cluster ID: %s from cluster_name line: %s", actualClusterID, line))
@@ -231,8 +232,8 @@ func StreamRealtime(reader io.Reader, clusterID ...string) JobResult {
 	// For now, we'll leave the progress at whatever it was when it failed
 
 	if err := scanner.Err(); err != nil {
-		return JobResult{Success: false, Error: err}
+		return JobResult{Success: false, Error: err, ClusterID: actualClusterID}
 	}
 
-	return JobResult{Success: jobSuccessful, Error: nil}
+	return JobResult{Success: jobSuccessful, Error: nil, ClusterID: actualClusterID}
 }
