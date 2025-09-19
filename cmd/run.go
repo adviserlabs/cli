@@ -32,6 +32,21 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
+// escapeSingleQuotes escapes single quotes in a string for shell usage
+func escapeSingleQuotes(s string) string {
+	return strings.ReplaceAll(s, "'", `'\''`)
+}
+
+// wrapInDockerContainer wraps a command array in a Docker container
+func wrapInDockerContainer(args []string) string {
+	// Join the original command and escape single quotes
+	originalCommand := strings.Join(args, " ")
+	escapedCommand := escapeSingleQuotes(originalCommand)
+
+	// Return the Docker command as a string with proper quoting
+	return fmt.Sprintf("docker run --rm -v output:/output ubuntu:latest sh -c '%s'", escapedCommand)
+}
+
 // generateUniqueID creates a unique identifier using timestamp, nanoseconds, PID, and random bytes
 func generateUniqueID() string {
 	now := time.Now()
@@ -52,7 +67,7 @@ type JobExecutionResult struct {
 }
 
 // executeJobWithCluster attempts to execute a job with the given cluster and parameters
-func executeJobWithCluster(clusterID string, args []string, setup, workDir, mountDir, storageType, storageSizeStr, imageID string) JobExecutionResult {
+func executeJobWithCluster(clusterID string, command string, setup, workDir, mountDir, storageType, storageSizeStr, imageID string) JobExecutionResult {
 	log := logger.GetLogger()
 
 	// Create zip file from working directory with unique name to avoid conflicts
@@ -98,9 +113,9 @@ func executeJobWithCluster(clusterID string, args []string, setup, workDir, moun
 	writer := multipart.NewWriter(&buf)
 
 	// Add form fields
-	log.Debug(fmt.Sprintf("Adding form fields - cluster_id: %s, run: %s", clusterID, strings.Join(args, " ")))
+	log.Debug(fmt.Sprintf("Adding form fields - cluster_id: %s, run: %s", clusterID, command))
 	writer.WriteField("cluster_id", clusterID)
-	writer.WriteField("run", strings.Join(args, " "))
+	writer.WriteField("run", command)
 	writer.WriteField("setup", setup)
 	writer.WriteField("mount", mountDir)
 	writer.WriteField("storage_type", storageType)
@@ -215,6 +230,15 @@ func NewRunCmd() *cobra.Command {
 			storageType, _ := cmd.Flags().GetString("storage-type")
 			storageSizeStr, _ := cmd.Flags().GetString("storage-size")
 			imageID, _ := cmd.Flags().GetString("image-id")
+			container, _ := cmd.Flags().GetBool("container")
+
+			// Process command for container if --container flag is set
+			var commandToRun string
+			if container {
+				commandToRun = wrapInDockerContainer(args)
+			} else {
+				commandToRun = strings.Join(args, " ")
+			}
 
 			// Set defaults
 			if workDir == "" {
@@ -273,7 +297,7 @@ func NewRunCmd() *cobra.Command {
 				log.Info(fmt.Sprintf("Using cluster %s (backend will validate cluster state)", clusterID))
 
 				// Execute job with user-provided cluster (no retry logic)
-				result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID)
+				result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, imageID)
 				if !result.Success {
 					log.Error(requestid.FormatError(result.Error.Error()))
 				}
@@ -331,7 +355,7 @@ func NewRunCmd() *cobra.Command {
 
 						// Skip the rest of the setup logic and jump straight to job execution
 						// We'll call the job execution function directly here
-						result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID)
+						result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, imageID)
 
 						if result.Success {
 							jobExecutionSucceeded = true
@@ -453,7 +477,7 @@ func NewRunCmd() *cobra.Command {
 			log.Info(fmt.Sprintf("Cluster created successfully with ID: %s, now executing job...", clusterID))
 
 			// Execute job on the newly created cluster
-			result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID)
+			result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, imageID)
 			if !result.Success {
 				log.Error(requestid.FormatError(result.Error.Error()))
 			} else {
@@ -481,6 +505,7 @@ func NewRunCmd() *cobra.Command {
 	runCmd.Flags().String("storage-type", "", "Type of storage to provision")
 	runCmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
 	runCmd.Flags().String("image-id", "", "OS image ID for the instance (mainly for AWS)")
+	runCmd.Flags().Bool("container", false, "Wrap the command in a Docker container")
 
 	return runCmd
 }
