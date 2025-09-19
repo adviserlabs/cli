@@ -52,7 +52,7 @@ type JobExecutionResult struct {
 }
 
 // executeJobWithCluster attempts to execute a job with the given cluster and parameters
-func executeJobWithCluster(clusterID string, args []string, setup, workDir, mountDir, storageType, storageSizeStr, imageID string) JobExecutionResult {
+func executeJobWithCluster(clusterID string, args []string, setup, workDir, mountDir, storageType, storageSizeStr, imageID string, stores []string) JobExecutionResult {
 	log := logger.GetLogger()
 
 	// Create zip file from working directory with unique name to avoid conflicts
@@ -111,6 +111,9 @@ func executeJobWithCluster(clusterID string, args []string, setup, workDir, moun
 	if imageID != "" {
 		log.Debug(fmt.Sprintf("Adding image_id: %s", imageID))
 		writer.WriteField("image_id", imageID)
+	}
+	if stores != nil {
+		writer.WriteField("input", strings.Join(stores, ","))
 	}
 
 	// Add the zip file
@@ -215,6 +218,7 @@ func NewRunCmd() *cobra.Command {
 			storageType, _ := cmd.Flags().GetString("storage-type")
 			storageSizeStr, _ := cmd.Flags().GetString("storage-size")
 			imageID, _ := cmd.Flags().GetString("image-id")
+			stores, _ := cmd.Flags().GetStringSlice("store")
 
 			// Set defaults
 			if workDir == "" {
@@ -273,7 +277,7 @@ func NewRunCmd() *cobra.Command {
 				log.Info(fmt.Sprintf("Using cluster %s (backend will validate cluster state)", clusterID))
 
 				// Execute job with user-provided cluster (no retry logic)
-				result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID)
+				result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID, stores)
 				if !result.Success {
 					log.Error(requestid.FormatError(result.Error.Error()))
 				}
@@ -296,6 +300,7 @@ func NewRunCmd() *cobra.Command {
 						InstanceType:  instanceType,
 						Region:        region,
 						CloudProvider: cloud,
+						Stores:        stores,
 					}
 
 					allClusters, err := ListClusters(filter)
@@ -331,7 +336,7 @@ func NewRunCmd() *cobra.Command {
 
 						// Skip the rest of the setup logic and jump straight to job execution
 						// We'll call the job execution function directly here
-						result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID)
+						result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID, stores)
 
 						if result.Success {
 							jobExecutionSucceeded = true
@@ -444,7 +449,7 @@ func NewRunCmd() *cobra.Command {
 			// No suitable clusters found, create a new one and then execute the job
 			log.Info("No suitable clusters found, creating a new cluster...")
 
-			clusterID, err = CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, "")
+			clusterID, err = CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, "", stores)
 			if err != nil {
 				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create cluster: %v", err)))
 				return
@@ -453,7 +458,7 @@ func NewRunCmd() *cobra.Command {
 			log.Info(fmt.Sprintf("Cluster created successfully with ID: %s, now executing job...", clusterID))
 
 			// Execute job on the newly created cluster
-			result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID)
+			result := executeJobWithCluster(clusterID, args, setup, workDir, mountDir, storageType, storageSizeStr, imageID, stores)
 			if !result.Success {
 				log.Error(requestid.FormatError(result.Error.Error()))
 			} else {
@@ -481,6 +486,7 @@ func NewRunCmd() *cobra.Command {
 	runCmd.Flags().String("storage-type", "", "Type of storage to provision")
 	runCmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
 	runCmd.Flags().String("image-id", "", "OS image ID for the instance (mainly for AWS)")
+	runCmd.Flags().StringSlice("store", nil, "Azure Blob Storage URLs")
 
 	return runCmd
 }
