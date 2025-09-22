@@ -803,22 +803,15 @@ func NewClusterCmd() *cobra.Command {
 		Use:   "delete",
 		Short: "Delete a cluster",
 		Long:  "Delete a cluster by ID",
+		Args:  cobra.ExactArgs(1),
 		Run: func(cmd *cobra.Command, args []string) {
 			log.Debug("Running cluster delete command")
 
-			// Get cluster ID from --id flag
-			clusterIDRaw, err := cmd.Flags().GetString("id")
-			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Error getting cluster ID: %v", err)))
-				return
-			}
-
 			// Delete cluster using utility function
-			if err := clusterutil.DeleteCluster(clusterIDRaw); err != nil {
+			if err := clusterutil.DeleteCluster(args[0]); err != nil {
 				log.Error(requestid.FormatError(err.Error()))
 				return
 			}
-
 		},
 	}
 
@@ -912,10 +905,6 @@ func NewClusterCmd() *cobra.Command {
 	listCmd.Flags().String("cloud", "", "Filter clusters by cloud provider (substring match)")
 	listCmd.Flags().String("output", "table", "Output format: table, json, or csv (default: table)")
 	listCmd.Flags().Bool("org", false, "List all clusters in your organization instead of just your own")
-
-	// Add flags for delete command
-	deleteCmd.Flags().String("id", "", "Cluster ID to delete")
-	_ = deleteCmd.MarkFlagRequired("id")
 
 	// Add flags for create command
 	createCmd.Flags().String("cloud", "", "Cloud provider (aws, azure, gcp)")
