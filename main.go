@@ -61,6 +61,7 @@ func main() {
 	rootCmd.AddCommand(cmd.NewCliCmd())
 	rootCmd.AddCommand(cmd.NewAISuggestCmd())
 	rootCmd.AddCommand(cmd.NewStatusCmd())
+	rootCmd.AddCommand(cmd.NewStoreCmd())
 
 	// Execute the command
 	if err := rootCmd.Execute(); err != nil {
