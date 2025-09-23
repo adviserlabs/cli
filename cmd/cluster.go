@@ -130,8 +130,21 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 			return nil, fmt.Errorf("error fetching org clusters: %v", err)
 		}
 
-		// Combine both sets
+		// Combine both sets and deduplicate by cluster ID
 		clusters = append(userClusters, orgClusters...)
+
+		// Deduplicate clusters by ID
+		seen := make(map[interface{}]bool)
+		deduplicatedClusters := make([]map[string]interface{}, 0)
+		for _, cluster := range clusters {
+			if id, exists := cluster["id"]; exists {
+				if !seen[id] {
+					seen[id] = true
+					deduplicatedClusters = append(deduplicatedClusters, cluster)
+				}
+			}
+		}
+		clusters = deduplicatedClusters
 	} else {
 		// Just fetch user clusters
 		userClustersURL := fmt.Sprintf("%s/api/v1/users/clusters/", backendURL)
