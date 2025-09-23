@@ -5,4 +5,5 @@ type StoreResponse struct {
 	URL           string `json:"url"`
 	AzureClientID string `json:"azure_client_id,omitempty"`
 	AzureTenantID string `json:"azure_tenant_id,omitempty"`
+	IsGlobal      bool   `json:"is_global,omitempty"`
 }
