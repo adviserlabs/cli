@@ -134,7 +134,7 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 		clusters = append(userClusters, orgClusters...)
 
 		// Deduplicate clusters by ID
-		seen := make(map[interface{}]bool)
+		seen := make(map[string]bool)
 		deduplicatedClusters := make([]map[string]interface{}, 0)
 		for _, cluster := range clusters {
 			if id, exists := cluster["id"]; exists {
