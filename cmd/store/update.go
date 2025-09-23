@@ -2,6 +2,7 @@ package store
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/adviserlabs/cli/golang/pkg/acp"
 	"github.com/adviserlabs/cli/golang/pkg/table"
@@ -18,28 +19,61 @@ func NewUpdateCmd() *cobra.Command {
 	}
 
 	cmd.Flags().String("url", "", "Azure Blob Storage URL")
-
-	cobra.CheckErr(cmd.MarkFlagRequired("url"))
+	cmd.Flags().String("azure-client-id", "", "Azure Client ID")
+	cmd.Flags().String("azure-client-secret", "", "Azure Client Secret")
+	cmd.Flags().String("azure-tenant-id", "", "Azure Tenant ID")
 
 	return cmd
 }
 
 func update(cmd *cobra.Command, args []string) error {
+	request := &acp.StoreRequest{}
+
 	url, err := cmd.Flags().GetString("url")
 	if err != nil {
 		return err
 	}
+	if url != "" {
+		request.URL = url
+	}
 
-	request := &acp.StoreRequest{URL: url}
+	azureClientID, err := cmd.Flags().GetString("azure-client-id")
+	if err != nil {
+		return err
+	}
+	if azureClientID != "" {
+		request.AzureClientID = azureClientID
+	}
+
+	azureClientSecret, err := cmd.Flags().GetString("azure-client-secret")
+	if err != nil {
+		return err
+	}
+	if azureClientSecret != "" {
+		request.AzureClientSecret = azureClientSecret
+	}
+
+	azureTenantID, err := cmd.Flags().GetString("azure-tenant-id")
+	if err != nil {
+		return err
+	}
+	if azureTenantID != "" {
+		request.AzureTenantID = azureTenantID
+	}
 
 	response, err := acp.NewClient().PatchAPIV1Store(args[0], request)
 	if err != nil {
-		return fmt.Errorf("failed to create store: %v", err)
+		return fmt.Errorf("failed to update store: %v", err)
+	}
+
+	azureClientSecret = ""
+	if response.AzureClientID != "" && response.AzureTenantID != "" {
+		azureClientSecret = strings.Repeat("*", 8)
 	}
 
 	table := table.New(cmd.OutOrStdout())
-	table.SetHeader([]string{"NAME", "URL"})
-	table.Append([]string{response.Name, response.URL})
+	table.SetHeader([]string{"NAME", "URL", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_TENANT_ID"})
+	table.Append([]string{response.Name, response.URL, response.AzureClientID, azureClientSecret, response.AzureTenantID})
 	table.Render()
 
 	return nil

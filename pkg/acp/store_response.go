@@ -1,6 +1,8 @@
 package acp
 
 type StoreResponse struct {
-	Name string `json:"name"`
-	URL  string `json:"url"`
+	Name          string `json:"name"`
+	URL           string `json:"url"`
+	AzureClientID string `json:"azure_client_id,omitempty"`
+	AzureTenantID string `json:"azure_tenant_id,omitempty"`
 }

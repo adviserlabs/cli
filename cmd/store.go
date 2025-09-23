@@ -8,7 +8,7 @@ import (
 func NewStoreCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "store",
-		Short: "Manage Adviser stores, such as Azure Blob Storage",
+		Short: "Manage Adviser stores",
 	}
 
 	cmd.AddCommand(store.NewCreateCmd())

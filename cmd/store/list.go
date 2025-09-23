@@ -2,6 +2,7 @@ package store
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/adviserlabs/cli/golang/pkg/acp"
 	"github.com/adviserlabs/cli/golang/pkg/table"
@@ -20,13 +21,17 @@ func NewListCmd() *cobra.Command {
 func list(cmd *cobra.Command, args []string) error {
 	response, err := acp.NewClient().GetAPIV1Store()
 	if err != nil {
-		return fmt.Errorf("failed to create store: %v", err)
+		return fmt.Errorf("failed to get stores: %v", err)
 	}
 
 	table := table.New(cmd.OutOrStdout())
-	table.SetHeader([]string{"NAME", "URL"})
+	table.SetHeader([]string{"NAME", "URL", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_TENANT_ID"})
 	for _, store := range response.Stores {
-		table.Append([]string{store.Name, store.URL})
+		azureClientSecret := ""
+		if store.AzureClientID != "" && store.AzureTenantID != "" {
+			azureClientSecret = strings.Repeat("*", 8)
+		}
+		table.Append([]string{store.Name, store.URL, store.AzureClientID, azureClientSecret, store.AzureTenantID})
 	}
 	table.Render()
 

@@ -50,6 +50,7 @@ type ClusterFilter struct {
 	InstanceCount      int
 	Region             string
 	CloudProvider      string
+	Stores             []string
 	OutputFormat       string
 	ShowingAllStatuses bool // True when --status=all is explicitly specified
 	OrganizationWide   bool // True when --org flag is used
@@ -247,6 +248,31 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 			}
 		}
 
+		if len(filter.Stores) > 0 {
+			storesVal, exists := cluster["stores"]
+			if !exists {
+				log.Debug("Field 'stores' not returned by server for some clusters")
+				continue
+			}
+
+			stores, ok := storesVal.([]string)
+			if !ok {
+				log.Debug("Field 'stores' is not a []string")
+				continue
+			}
+
+			m := make(map[string]struct{})
+			for _, store := range stores {
+				m[store] = struct{}{}
+			}
+
+			for _, store := range filter.Stores {
+				if _, ok := m[store]; !ok {
+					continue
+				}
+			}
+		}
+
 		// Add cluster to filtered results
 		filteredClusters = append(filteredClusters, cluster)
 	}
@@ -255,7 +281,7 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 }
 
 // CreateCluster creates a cluster with the given parameters and returns the cluster ID
-func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, shortName string) (string, error) {
+func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, shortName string, stores []string) (string, error) {
 	log := logger.GetLogger()
 
 	// Get ACP URL
@@ -295,6 +321,7 @@ func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, 
 		"instance_type": instanceType,
 		"work_dir":      workDir,
 		"setup":         setup,
+		"stores":        strings.Join(stores, ","),
 	}
 
 	// Add storage size if provided (in GiB)
@@ -525,9 +552,10 @@ func NewClusterCmd() *cobra.Command {
 
 	// Create subcommand - This will use the Adviser CloudProxy (ACP) server at ACP_URL=acp.prod.adviser.sh
 	createCmd := &cobra.Command{
-		Use:   "create",
-		Short: "Create a cluster",
-		Long:  "Create a new cluster on the specified Cloud, Region, with optional workdir and setup commands to help configure the cluster",
+		Use:     "create",
+		Short:   "Create a cluster",
+		Long:    "Create a new cluster on the specified Cloud, Region, with optional workdir and setup commands to help configure the cluster",
+		Example: "adviser cluster create --store my-input --store https://account.blob.core.windows.net/my-output",
 		Run: func(cmd *cobra.Command, args []string) {
 			// Get values from flags if provided
 			cloudRaw, _ := cmd.Flags().GetString("cloud")
@@ -540,6 +568,7 @@ func NewClusterCmd() *cobra.Command {
 			storageSizeStr, _ := cmd.Flags().GetString("storage-size")
 			imageID, _ := cmd.Flags().GetString("image-id")
 			shortName, _ := cmd.Flags().GetString("short-name")
+			stores, _ := cmd.Flags().GetStringSlice("store")
 
 			// Only prompt for values that weren't provided as flags
 			fields := []utils.Field{}
@@ -759,7 +788,7 @@ func NewClusterCmd() *cobra.Command {
 			setup = clusterCreateInfo["setup"]
 
 			// Call CreateCluster with all the validated parameters
-			clusterID, err := CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, shortName)
+			clusterID, err := CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, shortName, stores)
 			if err != nil {
 				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create cluster: %v", err)))
 				return
@@ -886,6 +915,7 @@ func NewClusterCmd() *cobra.Command {
 	createCmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
 	createCmd.Flags().String("image-id", "", "OS image ID for the instance (mainly for AWS)")
 	createCmd.Flags().String("short-name", "", "Short name for the cluster (up to 24 UTF-8 characters)")
+	createCmd.Flags().StringSlice("store", nil, "Adviser Stores or Azure Blob Storage URLs")
 
 	// Status subcommand
 	statusCmd := &cobra.Command{
