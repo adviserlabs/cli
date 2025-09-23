@@ -813,7 +813,7 @@ func NewClusterCmd() *cobra.Command {
 
 	// Delete subcommand - This will use the Adviser CloudProxy (ACP) server at ACP_URL=acp.prod.adviser.sh
 	deleteCmd := &cobra.Command{
-		Use:   "delete",
+		Use:   "delete <cluster-id>",
 		Short: "Delete a cluster",
 		Long:  "Delete a cluster by ID",
 		Args:  cobra.ExactArgs(1),
