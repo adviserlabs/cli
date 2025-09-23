@@ -555,7 +555,7 @@ func NewClusterCmd() *cobra.Command {
 		Use:     "create",
 		Short:   "Create a cluster",
 		Long:    "Create a new cluster on the specified Cloud, Region, with optional workdir and setup commands to help configure the cluster",
-		Example: "adviser cluster create --store https://account.blob.core.windows.net/my-input --store https://account.blob.core.windows.net/my-output",
+		Example: "adviser cluster create --store my-input --store https://account.blob.core.windows.net/my-output",
 		Run: func(cmd *cobra.Command, args []string) {
 			// Get values from flags if provided
 			cloudRaw, _ := cmd.Flags().GetString("cloud")
@@ -915,7 +915,7 @@ func NewClusterCmd() *cobra.Command {
 	createCmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
 	createCmd.Flags().String("image-id", "", "OS image ID for the instance (mainly for AWS)")
 	createCmd.Flags().String("short-name", "", "Short name for the cluster (up to 24 UTF-8 characters)")
-	createCmd.Flags().StringSlice("store", nil, "Azure Blob Storage URLs")
+	createCmd.Flags().StringSlice("store", nil, "Adviser Stores or Azure Blob Storage URLs")
 
 	// Status subcommand
 	statusCmd := &cobra.Command{

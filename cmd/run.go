@@ -510,7 +510,7 @@ func NewRunCmd() *cobra.Command {
 	runCmd.Flags().String("storage-type", "", "Type of storage to provision")
 	runCmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
 	runCmd.Flags().String("image-id", "", "OS image ID for the instance (mainly for AWS)")
-	runCmd.Flags().StringSlice("store", nil, "Azure Blob Storage URLs")
+	runCmd.Flags().StringSlice("store", nil, "Adviser Stores or Azure Blob Storage URLs")
 	runCmd.Flags().Bool("container", false, "Wrap the command in a Docker container")
 
 	return runCmd
