@@ -138,8 +138,9 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 		deduplicatedClusters := make([]map[string]interface{}, 0)
 		for _, cluster := range clusters {
 			if id, exists := cluster["id"]; exists {
-				if !seen[id] {
-					seen[id] = true
+				idStr := fmt.Sprintf("%v", id)
+				if !seen[idStr] {
+					seen[idStr] = true
 					deduplicatedClusters = append(deduplicatedClusters, cluster)
 				}
 			}
