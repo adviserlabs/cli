@@ -33,6 +33,13 @@ type InfraRecommendationRequest struct {
 	StorageEst  int    `json:"storage_est"`
 	Location    string `json:"location"`
 	Cloud       string `json:"cloud"`
+	MinTime     string `json:"min_time,omitempty"`
+	MaxTime     string `json:"max_time,omitempty"`
+	MinCost     int    `json:"min_cost"`
+	MaxCost     int    `json:"max_cost"`
+	GPU         int    `json:"gpu,omitempty"`
+	CPU         int    `json:"cpu,omitempty"`
+	RAM         int    `json:"ram,omitempty"`
 }
 
 // InfraRecommendationResponse represents the response from the infraRecommendation API
@@ -345,6 +352,13 @@ func NewAISuggestCmd() *cobra.Command {
 				StorageEst:  storageEst,
 				Location:    location,
 				Cloud:       cloud,
+				MinTime:     minTime,
+				MaxTime:     maxTime,
+				MinCost:     minCost,
+				MaxCost:     maxCost,
+				GPU:         gpu,
+				CPU:         cpu,
+				RAM:         ram,
 			}
 
 			log.Info("Calling AIML API to get infrastructure recommendations...")
