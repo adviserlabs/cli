@@ -10,7 +10,6 @@ func NewCmd() *cobra.Command {
 		Short: "Manage Adviser clusters",
 	}
 
-	// Add all subcommands to the cluster command
 	cmd.AddCommand(newCreateCmd())
 	cmd.AddCommand(newDeleteCmd())
 	cmd.AddCommand(newListCmd())
