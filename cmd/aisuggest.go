@@ -35,11 +35,11 @@ type InfraRecommendationRequest struct {
 	Cloud       string `json:"cloud"`
 	MinTime     string `json:"min_time,omitempty"`
 	MaxTime     string `json:"max_time,omitempty"`
-	MinCost     int    `json:"min_cost"`
-	MaxCost     int    `json:"max_cost"`
-	GPU         int    `json:"gpu,omitempty"`
-	CPU         int    `json:"cpu,omitempty"`
-	RAM         int    `json:"ram,omitempty"`
+	MinCost     *int   `json:"min_cost,omitempty"`
+	MaxCost     *int   `json:"max_cost,omitempty"`
+	GPU         *int   `json:"gpu,omitempty"`
+	CPU         *int   `json:"cpu,omitempty"`
+	RAM         *int   `json:"ram,omitempty"`
 }
 
 // InfraRecommendationResponse represents the response from the infraRecommendation API
@@ -354,11 +354,25 @@ func NewAISuggestCmd() *cobra.Command {
 				Cloud:       cloud,
 				MinTime:     minTime,
 				MaxTime:     maxTime,
-				MinCost:     minCost,
-				MaxCost:     maxCost,
-				GPU:         gpu,
-				CPU:         cpu,
-				RAM:         ram,
+			}
+
+			// Only include cost parameters if user provided non-default values
+			if cmd.Flags().Changed("min-cost") {
+				request.MinCost = &minCost
+			}
+			if cmd.Flags().Changed("max-cost") {
+				request.MaxCost = &maxCost
+			}
+
+			// Only include resource parameters if user provided them
+			if cmd.Flags().Changed("gpu") {
+				request.GPU = &gpu
+			}
+			if cmd.Flags().Changed("cpu") {
+				request.CPU = &cpu
+			}
+			if cmd.Flags().Changed("ram") {
+				request.RAM = &ram
 			}
 
 			log.Info("Calling AIML API to get infrastructure recommendations...")
