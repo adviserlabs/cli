@@ -9,7 +9,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func NewUpdateCmd() *cobra.Command {
+func newUpdateCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "update <name>",
 		Short:   "Update an Adviser Store with a new Azure Blob Storage URL",

@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/adviserlabs/cli/golang/utils/clusterutil"
 	"github.com/adviserlabs/cli/golang/utils/config"
 	"github.com/adviserlabs/cli/golang/utils/envutil"
 	"github.com/adviserlabs/cli/golang/utils/logger"
@@ -79,11 +80,11 @@ func prepareStatusOutput(colorOption bool) string {
 	var output strings.Builder
 
 	// Get clusters using existing ListClusters function
-	filter := ClusterFilter{
+	filter := clusterutil.ClusterFilter{
 		ShowingAllStatuses: true, // Show all statuses including deleted
 	}
 
-	clusters, err := ListClusters(filter)
+	clusters, err := clusterutil.ListClusters(filter)
 	if err != nil {
 		return fmt.Sprintf("ERROR: Failed to get clusters: %v\r\n", err)
 	}

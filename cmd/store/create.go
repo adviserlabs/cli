@@ -9,7 +9,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func NewCreateCmd() *cobra.Command {
+func newCreateCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "create <name>",
 		Short:   "Create a new Adviser Store with an Azure Blob Storage URL",
