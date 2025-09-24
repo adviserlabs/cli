@@ -243,6 +243,13 @@ func NewAISuggestCmd() *cobra.Command {
 			location, _ := cmd.Flags().GetString("location")
 			cloud, _ := cmd.Flags().GetString("cloud")
 			libraries, _ := cmd.Flags().GetString("libraries")
+			minTime, _ := cmd.Flags().GetString("min-time")
+			maxTime, _ := cmd.Flags().GetString("max-time")
+			minCost, _ := cmd.Flags().GetInt("min-cost")
+			maxCost, _ := cmd.Flags().GetInt("max-cost")
+			gpu, _ := cmd.Flags().GetInt("gpu")
+			cpu, _ := cmd.Flags().GetInt("cpu")
+			ram, _ := cmd.Flags().GetInt("ram")
 
 			// Set defaults
 			if workDir == "" {
@@ -269,6 +276,15 @@ func NewAISuggestCmd() *cobra.Command {
 				storageEst = 5
 			}
 
+			// Validate cost parameters
+			if minCost < 0 || minCost > 100 {
+				minCost = 1
+			}
+
+			if maxCost < 0 || maxCost > 100 {
+				maxCost = 20
+			}
+
 			// middle of the USA is a good compromise
 			if location == "" {
 				location = "Austin"
@@ -289,6 +305,23 @@ func NewAISuggestCmd() *cobra.Command {
 			log.Info(fmt.Sprintf("- Dataset size: %d KB", datasetSize/1024))
 			log.Info(fmt.Sprintf("- Code size: %d KB", codeSize/1024))
 			log.Info(fmt.Sprintf("- Detected libraries: %s", detectedLibraries))
+
+			if minTime != "" {
+				log.Info(fmt.Sprintf("- Min time: %s", minTime))
+			}
+			if maxTime != "" {
+				log.Info(fmt.Sprintf("- Max time: %s", maxTime))
+			}
+			log.Info(fmt.Sprintf("- Cost range: %d-%d", minCost, maxCost))
+			if gpu > 0 {
+				log.Info(fmt.Sprintf("- Required GPUs: %d", gpu))
+			}
+			if cpu > 0 {
+				log.Info(fmt.Sprintf("- Required CPUs: %d", cpu))
+			}
+			if ram > 0 {
+				log.Info(fmt.Sprintf("- Required RAM: %d GB", ram))
+			}
 
 			// Combine detected libraries with user-provided libraries
 			finalLibraries := detectedLibraries
@@ -403,6 +436,13 @@ func NewAISuggestCmd() *cobra.Command {
 	aiSuggestCmd.Flags().String("location", "Austin", "Preferred location")
 	aiSuggestCmd.Flags().String("cloud", "aws", "Cloud provider (AWS, Azure, GCP)")
 	aiSuggestCmd.Flags().String("libraries", "", "Comma-separated list of additional libraries")
+	aiSuggestCmd.Flags().String("min-time", "", "Minimum time estimate (e.g. '3d 8h 30m')")
+	aiSuggestCmd.Flags().String("max-time", "", "Maximum time estimate (e.g. '3d 8h 30m')")
+	aiSuggestCmd.Flags().Int("min-cost", 1, "Minimum cost estimate (0-100)")
+	aiSuggestCmd.Flags().Int("max-cost", 20, "Maximum cost estimate (0-100)")
+	aiSuggestCmd.Flags().Int("gpu", 0, "Get instance with N GPUs")
+	aiSuggestCmd.Flags().Int("cpu", 0, "Get instance type with N CPUs")
+	aiSuggestCmd.Flags().Int("ram", 0, "Instance with N GB RAM")
 
 	return aiSuggestCmd
 }
