@@ -7,19 +7,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-type AWSCredentials struct {
-	AwsAccessKeyID     string `json:"aws_access_key_id"`
-	AwsSecretAccessKey string `json:"aws_secret_access_key"`
-	AwsSessionToken    string `json:"aws_session_token"`
-}
-
-type DeleteClusterRequest struct {
-	ClusterID      string         `json:"cluster_id"`
-	ClusterName    string         `json:"cluster_name"`
-	AWSCredentials AWSCredentials `json:"aws_credentials"`
-	Cloud          string         `json:"cloud"`
-}
-
 func newDeleteCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "delete",
