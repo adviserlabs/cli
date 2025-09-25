@@ -33,6 +33,13 @@ type InfraRecommendationRequest struct {
 	StorageEst  int    `json:"storage_est"`
 	Location    string `json:"location"`
 	Cloud       string `json:"cloud"`
+	MinTime     string `json:"min_time,omitempty"`
+	MaxTime     string `json:"max_time,omitempty"`
+	MinCost     string `json:"min_cost,omitempty"`
+	MaxCost     string `json:"max_cost,omitempty"`
+	GPU         *int   `json:"gpu,omitempty"`
+	CPU         *int   `json:"cpu,omitempty"`
+	RAM         *int   `json:"ram,omitempty"`
 }
 
 // InfraRecommendationResponse represents the response from the infraRecommendation API
@@ -186,6 +193,29 @@ func analyzeWorkdir(workDir string) (int64, int64, int64, string, error) {
 	return workdirSize, datasetSize, codeSize, strings.Join(libraries, ","), err
 }
 
+// parseCostValue validates that cost input contains at least some digits and passes it through
+func parseCostValue(input string) (string, error) {
+	if input == "" {
+		return "", nil
+	}
+
+	// Basic sanity check: must contain at least one digit
+	hasDigit := false
+	for _, char := range input {
+		if char >= '0' && char <= '9' {
+			hasDigit = true
+			break
+		}
+	}
+
+	if !hasDigit {
+		return "", fmt.Errorf("invalid cost format '%s': must contain at least one digit", input)
+	}
+
+	// Pass through whatever the user typed
+	return input, nil
+}
+
 // generateRunCommand creates a sample 'adviser run' command based on the recommendation
 func generateRunCommand(recommendation InfraRecommendationResponse) string {
 	cmd := "adviser run"
@@ -243,6 +273,13 @@ func NewAISuggestCmd() *cobra.Command {
 			location, _ := cmd.Flags().GetString("location")
 			cloud, _ := cmd.Flags().GetString("cloud")
 			libraries, _ := cmd.Flags().GetString("libraries")
+			minTime, _ := cmd.Flags().GetString("min-time")
+			maxTime, _ := cmd.Flags().GetString("max-time")
+			minCostRaw, _ := cmd.Flags().GetString("min-cost")
+			maxCostRaw, _ := cmd.Flags().GetString("max-cost")
+			gpu, _ := cmd.Flags().GetInt("gpu")
+			cpu, _ := cmd.Flags().GetInt("cpu")
+			ram, _ := cmd.Flags().GetInt("ram")
 
 			// Set defaults
 			if workDir == "" {
@@ -269,6 +306,24 @@ func NewAISuggestCmd() *cobra.Command {
 				storageEst = 5
 			}
 
+			// Parse and validate cost parameters
+			var minCost, maxCost string
+			var err error
+			if minCostRaw != "" {
+				minCost, err = parseCostValue(minCostRaw)
+				if err != nil {
+					log.Error(requestid.FormatError(fmt.Sprintf("Invalid min-cost: %v", err)))
+					return
+				}
+			}
+			if maxCostRaw != "" {
+				maxCost, err = parseCostValue(maxCostRaw)
+				if err != nil {
+					log.Error(requestid.FormatError(fmt.Sprintf("Invalid max-cost: %v", err)))
+					return
+				}
+			}
+
 			// middle of the USA is a good compromise
 			if location == "" {
 				location = "Austin"
@@ -289,6 +344,33 @@ func NewAISuggestCmd() *cobra.Command {
 			log.Info(fmt.Sprintf("- Dataset size: %d KB", datasetSize/1024))
 			log.Info(fmt.Sprintf("- Code size: %d KB", codeSize/1024))
 			log.Info(fmt.Sprintf("- Detected libraries: %s", detectedLibraries))
+
+			if minTime != "" {
+				log.Info(fmt.Sprintf("- Min time: %s", minTime))
+			}
+			if maxTime != "" {
+				log.Info(fmt.Sprintf("- Max time: %s", maxTime))
+			}
+			if minCost != "" || maxCost != "" {
+				costRange := ""
+				if minCost != "" && maxCost != "" {
+					costRange = fmt.Sprintf("%s-%s", minCost, maxCost)
+				} else if minCost != "" {
+					costRange = fmt.Sprintf("min %s", minCost)
+				} else if maxCost != "" {
+					costRange = fmt.Sprintf("max %s", maxCost)
+				}
+				log.Info(fmt.Sprintf("- Cost range: %s", costRange))
+			}
+			if gpu > 0 {
+				log.Info(fmt.Sprintf("- Required GPUs: %d", gpu))
+			}
+			if cpu > 0 {
+				log.Info(fmt.Sprintf("- Required CPUs: %d", cpu))
+			}
+			if ram > 0 {
+				log.Info(fmt.Sprintf("- Required RAM: %d GB", ram))
+			}
 
 			// Combine detected libraries with user-provided libraries
 			finalLibraries := detectedLibraries
@@ -312,6 +394,27 @@ func NewAISuggestCmd() *cobra.Command {
 				StorageEst:  storageEst,
 				Location:    location,
 				Cloud:       cloud,
+				MinTime:     minTime,
+				MaxTime:     maxTime,
+			}
+
+			// Only include cost parameters if user provided values
+			if cmd.Flags().Changed("min-cost") && minCost != "" {
+				request.MinCost = minCost
+			}
+			if cmd.Flags().Changed("max-cost") && maxCost != "" {
+				request.MaxCost = maxCost
+			}
+
+			// Only include resource parameters if user provided them
+			if cmd.Flags().Changed("gpu") {
+				request.GPU = &gpu
+			}
+			if cmd.Flags().Changed("cpu") {
+				request.CPU = &cpu
+			}
+			if cmd.Flags().Changed("ram") {
+				request.RAM = &ram
 			}
 
 			log.Info("Calling AIML API to get infrastructure recommendations...")
@@ -403,6 +506,13 @@ func NewAISuggestCmd() *cobra.Command {
 	aiSuggestCmd.Flags().String("location", "Austin", "Preferred location")
 	aiSuggestCmd.Flags().String("cloud", "aws", "Cloud provider (AWS, Azure, GCP)")
 	aiSuggestCmd.Flags().String("libraries", "", "Comma-separated list of additional libraries")
+	aiSuggestCmd.Flags().String("min-time", "", "Minimum time estimate (e.g. '3d 8h 30m')")
+	aiSuggestCmd.Flags().String("max-time", "", "Maximum time estimate (e.g. '3d 8h 30m')")
+	aiSuggestCmd.Flags().String("min-cost", "", "Minimum cost estimate (e.g. '100', '$100/hr', '0.50/min')")
+	aiSuggestCmd.Flags().String("max-cost", "", "Maximum cost estimate (e.g. '500', '$500/hr', '2.00/min')")
+	aiSuggestCmd.Flags().Int("gpu", 0, "Get instance with N GPUs")
+	aiSuggestCmd.Flags().Int("cpu", 0, "Get instance type with N CPUs")
+	aiSuggestCmd.Flags().Int("ram", 0, "Instance with N GB RAM")
 
 	return aiSuggestCmd
 }
