@@ -9,7 +9,7 @@ import (
 
 func newDeleteCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "delete",
+		Use:   "delete <id>",
 		Short: "Delete a cluster",
 		Long:  "Delete a cluster by ID",
 		Args:  cobra.ExactArgs(1),

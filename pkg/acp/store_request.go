@@ -6,4 +6,5 @@ type StoreRequest struct {
 	AzureClientID     string `json:"azure_client_id,omitempty"`
 	AzureClientSecret string `json:"azure_client_secret,omitempty"`
 	AzureTenantID     string `json:"azure_tenant_id,omitempty"`
+	IsGlobal          bool   `json:"is_global,omitempty"`
 }
