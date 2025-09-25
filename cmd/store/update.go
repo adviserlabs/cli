@@ -22,6 +22,7 @@ func NewUpdateCmd() *cobra.Command {
 	cmd.Flags().String("azure-client-id", "", "Azure Client ID")
 	cmd.Flags().String("azure-client-secret", "", "Azure Client Secret")
 	cmd.Flags().String("azure-tenant-id", "", "Azure Tenant ID")
+	cmd.Flags().Bool("global", false, "Automatically mount to all clusters and jobs")
 
 	return cmd
 }
@@ -61,6 +62,14 @@ func update(cmd *cobra.Command, args []string) error {
 		request.AzureTenantID = azureTenantID
 	}
 
+	global, err := cmd.Flags().GetBool("global")
+	if err != nil {
+		return err
+	}
+	if global {
+		request.IsGlobal = global
+	}
+
 	response, err := acp.NewClient().PatchAPIV1Store(args[0], request)
 	if err != nil {
 		return fmt.Errorf("failed to update store: %v", err)
@@ -72,8 +81,8 @@ func update(cmd *cobra.Command, args []string) error {
 	}
 
 	table := table.New(cmd.OutOrStdout())
-	table.SetHeader([]string{"NAME", "URL", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_TENANT_ID"})
-	table.Append([]string{response.Name, response.URL, response.AzureClientID, azureClientSecret, response.AzureTenantID})
+	table.SetHeader([]string{"NAME", "URL", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_TENANT_ID", "GLOBAL"})
+	table.Append([]string{response.Name, response.URL, response.AzureClientID, azureClientSecret, response.AzureTenantID, fmt.Sprintf("%t", response.IsGlobal)})
 	table.Render()
 
 	return nil

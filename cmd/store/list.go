@@ -25,13 +25,13 @@ func list(cmd *cobra.Command, args []string) error {
 	}
 
 	table := table.New(cmd.OutOrStdout())
-	table.SetHeader([]string{"NAME", "URL", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_TENANT_ID"})
+	table.SetHeader([]string{"NAME", "URL", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_TENANT_ID", "GLOBAL"})
 	for _, store := range response.Stores {
 		azureClientSecret := ""
 		if store.AzureClientID != "" && store.AzureTenantID != "" {
 			azureClientSecret = strings.Repeat("*", 8)
 		}
-		table.Append([]string{store.Name, store.URL, store.AzureClientID, azureClientSecret, store.AzureTenantID})
+		table.Append([]string{store.Name, store.URL, store.AzureClientID, azureClientSecret, store.AzureTenantID, fmt.Sprintf("%t", store.IsGlobal)})
 	}
 	table.Render()
 
