@@ -25,13 +25,22 @@ func list(cmd *cobra.Command, args []string) error {
 	}
 
 	table := table.New(cmd.OutOrStdout())
-	table.SetHeader([]string{"NAME", "URL", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_TENANT_ID"})
+	table.SetHeader([]string{"NAME", "URL", "CREDENTIALS"})
 	for _, store := range response.Stores {
-		azureClientSecret := ""
-		if store.AzureClientID != "" && store.AzureTenantID != "" {
-			azureClientSecret = strings.Repeat("*", 8)
+		credentials := []string{}
+		if store.AWSAccessKeyID != "" {
+			credentials = []string{
+				"AWS_ACCESS_KEY_ID=" + store.AWSAccessKeyID,
+				"AWS_SECRET_ACCESS_KEY=" + strings.Repeat("*", 8),
+			}
+		} else if store.AzureClientID != "" && store.AzureTenantID != "" {
+			credentials = []string{
+				"AZURE_CLIENT_ID=" + store.AzureClientID,
+				"AZURE_CLIENT_SECRET=" + strings.Repeat("*", 8),
+				"AZURE_TENANT_ID=" + store.AzureTenantID,
+			}
 		}
-		table.Append([]string{store.Name, store.URL, store.AzureClientID, azureClientSecret, store.AzureTenantID})
+		table.Append([]string{store.Name, store.URL, strings.Join(credentials, "\n")})
 	}
 	table.Render()
 
