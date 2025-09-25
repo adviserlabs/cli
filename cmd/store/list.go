@@ -9,7 +9,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func NewListCmd() *cobra.Command {
+func newListCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "list",
 		Short: "List all Adviser Stores",
@@ -25,7 +25,7 @@ func list(cmd *cobra.Command, args []string) error {
 	}
 
 	table := table.New(cmd.OutOrStdout())
-	table.SetHeader([]string{"NAME", "URL", "CREDENTIALS"})
+	table.SetHeader([]string{"NAME", "URL", "CREDENTIALS", "GLOBAL"})
 	for _, store := range response.Stores {
 		credentials := []string{}
 		if store.AWSAccessKeyID != "" {
@@ -40,7 +40,7 @@ func list(cmd *cobra.Command, args []string) error {
 				"AZURE_TENANT_ID=" + store.AzureTenantID,
 			}
 		}
-		table.Append([]string{store.Name, store.URL, strings.Join(credentials, "\n")})
+		table.Append([]string{store.Name, store.URL, strings.Join(credentials, "\n"), fmt.Sprintf("%t", store.IsGlobal)})
 	}
 	table.Render()
 

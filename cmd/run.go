@@ -2,8 +2,6 @@ package cmd
 
 import (
 	"bytes"
-	"crypto/rand"
-	"encoding/hex"
 	"fmt"
 	"io"
 	mathrand "math/rand"
@@ -17,6 +15,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/adviserlabs/cli/golang/pkg/uniqueid"
 	"github.com/adviserlabs/cli/golang/utils/cloudtypes"
 	"github.com/adviserlabs/cli/golang/utils/cloudutil"
 	"github.com/adviserlabs/cli/golang/utils/clusterutil"
@@ -47,17 +46,6 @@ func wrapInDockerContainer(args []string) string {
 	return fmt.Sprintf("docker run --rm -v output:/output ubuntu:latest sh -c '%s'", escapedCommand)
 }
 
-// generateUniqueID creates a unique identifier using timestamp, nanoseconds, PID, and random bytes
-func generateUniqueID() string {
-	now := time.Now()
-	timestamp := now.Unix()
-	nanoseconds := now.Nanosecond()
-	pid := os.Getpid()
-	randomBytes := make([]byte, 4)
-	rand.Read(randomBytes)
-	return fmt.Sprintf("%d-%d-%d-%s", timestamp, nanoseconds, pid, hex.EncodeToString(randomBytes))
-}
-
 // JobExecutionResult represents the result of a job execution attempt
 type JobExecutionResult struct {
 	Success      bool
@@ -85,8 +73,7 @@ func executeJobWithCluster(clusterID string, command string, setup, workDir, mou
 		tempDir = "/tmp"
 	}
 
-	uniqueID := generateUniqueID()
-	zipPath := filepath.Join(tempDir, fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueID))
+	zipPath := filepath.Join(tempDir, fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueid.Generate()))
 	exclusions := []string{mountDir} // Exclude the output directory from the zip
 	if err := ziputil.CreateZipFileWithExclusions(zipPath, workDir, exclusions); err != nil {
 		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("failed to create zip file: %v", err)}
@@ -319,7 +306,7 @@ func NewRunCmd() *cobra.Command {
 
 				for attempt := 1; attempt <= maxRetries; attempt++ {
 					// Use the cluster list functionality to find matching clusters
-					filter := ClusterFilter{
+					filter := clusterutil.ClusterFilter{
 						StatusFilters: []string{"ready"},
 						InstanceType:  instanceType,
 						Region:        region,
@@ -327,7 +314,7 @@ func NewRunCmd() *cobra.Command {
 						Stores:        stores,
 					}
 
-					allClusters, err := ListClusters(filter)
+					allClusters, err := clusterutil.ListClusters(filter)
 					if err != nil {
 						log.Error(requestid.FormatError(fmt.Sprintf("Failed to list clusters: %v", err)))
 						return
@@ -473,7 +460,7 @@ func NewRunCmd() *cobra.Command {
 			// No suitable clusters found, create a new one and then execute the job
 			log.Info("No suitable clusters found, creating a new cluster...")
 
-			clusterID, err = CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, "", stores)
+			clusterID, err = clusterutil.CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, "", stores)
 			if err != nil {
 				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create cluster: %v", err)))
 				return

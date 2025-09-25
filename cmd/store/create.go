@@ -9,7 +9,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func NewCreateCmd() *cobra.Command {
+func newCreateCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "create <name>",
 		Short:   "Create a new Adviser Store with an Azure Blob Storage URL",
@@ -24,6 +24,7 @@ func NewCreateCmd() *cobra.Command {
 	cmd.Flags().String("azure-client-id", "", "Azure Client ID")
 	cmd.Flags().String("azure-client-secret", "", "Azure Client Secret")
 	cmd.Flags().String("azure-tenant-id", "", "Azure Tenant ID")
+	cmd.Flags().Bool("global", false, "Automatically mount to all clusters and jobs")
 
 	cobra.CheckErr(cmd.MarkFlagRequired("url"))
 
@@ -82,6 +83,14 @@ func create(cmd *cobra.Command, args []string) error {
 		request.AzureTenantID = azureTenantID
 	}
 
+	global, err := cmd.Flags().GetBool("global")
+	if err != nil {
+		return err
+	}
+	if global {
+		request.IsGlobal = true
+	}
+
 	response, err := acp.NewClient().PostAPIV1Store(request)
 	if err != nil {
 		return fmt.Errorf("failed to create store: %v", err)
@@ -102,8 +111,8 @@ func create(cmd *cobra.Command, args []string) error {
 	}
 
 	table := table.New(cmd.OutOrStdout())
-	table.SetHeader([]string{"NAME", "URL", "CREDENTIALS"})
-	table.Append([]string{response.Name, response.URL, strings.Join(credentials, "\n")})
+	table.SetHeader([]string{"NAME", "URL", "CREDENTIALS", "GLOBAL"})
+	table.Append([]string{response.Name, response.URL, strings.Join(credentials, "\n"), fmt.Sprintf("%t", response.IsGlobal)})
 	table.Render()
 
 	return nil
