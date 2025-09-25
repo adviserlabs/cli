@@ -4,7 +4,7 @@ package clusterutil
 type ClusterFilter struct {
 	StatusFilters      []string
 	InstanceType       string
-	InstanceCount      int
+	NumNodes           int
 	Region             string
 	CloudProvider      string
 	Stores             []string

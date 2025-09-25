@@ -355,7 +355,7 @@ adviser cluster list [flags]
 ```
       --cloud string           Filter clusters by cloud provider (substring match)
   -h, --help                   help for list
-      --instance-count int     Filter clusters by minimum instance count
+      --num-nodes int          Filter clusters by minimum number of nodes
       --instance-type string   Filter clusters by instance type (substring match)
       --output string          Output format: table, json, or csv (default: table) (default "table")
       --region string          Filter clusters by region (substring match)
@@ -706,4 +706,3 @@ adviser signup [flags]
 ```
   -h, --help   help for signup
 ```
-

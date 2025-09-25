@@ -44,12 +44,12 @@ type InfraRecommendationRequest struct {
 
 // InfraRecommendationResponse represents the response from the infraRecommendation API
 type InfraRecommendationResponse struct {
-	Cloud         string `json:"cloud"`
-	Region        string `json:"region"`
-	InstanceType  string `json:"instance_type"`
-	InstanceCount int    `json:"instance_count"`
-	StorageType   string `json:"storage_type"`
-	StorageSize   string `json:"storage_size"`
+	Cloud        string `json:"cloud"`
+	Region       string `json:"region"`
+	InstanceType string `json:"instance_type"`
+	NumNodes     int    `json:"num_nodes"`
+	StorageType  string `json:"storage_type"`
+	StorageSize  string `json:"storage_size"`
 }
 
 // analyzeWorkdir calculates the size of the workdir, detects datasets, and identifies libraries in the code
@@ -235,9 +235,9 @@ func generateRunCommand(recommendation InfraRecommendationResponse) string {
 		cmd += fmt.Sprintf(" --instance-type %s", recommendation.InstanceType)
 	}
 
-	// Add instance count (if more than 1)
-	if recommendation.InstanceCount > 1 {
-		cmd += fmt.Sprintf(" --instance-count %d", recommendation.InstanceCount)
+	// Add num nodes (if more than 1)
+	if recommendation.NumNodes > 1 {
+		cmd += fmt.Sprintf(" --num-nodes %d", recommendation.NumNodes)
 	}
 
 	// Add storage type
@@ -482,7 +482,7 @@ func NewAISuggestCmd() *cobra.Command {
 			log.Info(fmt.Sprintf("- Cloud: %s", recommendation.Cloud))
 			log.Info(fmt.Sprintf("- Region: %s", recommendation.Region))
 			log.Info(fmt.Sprintf("- Instance Type: %s", recommendation.InstanceType))
-			log.Info(fmt.Sprintf("- Instance Count: %d", recommendation.InstanceCount))
+			log.Info(fmt.Sprintf("- Num Nodes: %d", recommendation.NumNodes))
 			log.Info(fmt.Sprintf("- Storage Type: %s", recommendation.StorageType))
 			log.Info(fmt.Sprintf("- Storage Size: %s", recommendation.StorageSize))
 

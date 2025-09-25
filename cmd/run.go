@@ -222,6 +222,7 @@ func NewRunCmd() *cobra.Command {
 			imageID, _ := cmd.Flags().GetString("image-id")
 			stores, _ := cmd.Flags().GetStringSlice("store")
 			container, _ := cmd.Flags().GetBool("container")
+			numNodes, _ := cmd.Flags().GetInt("num-nodes")
 
 			// Process command for container if --container flag is set
 			var commandToRun string
@@ -460,7 +461,7 @@ func NewRunCmd() *cobra.Command {
 			// No suitable clusters found, create a new one and then execute the job
 			log.Info("No suitable clusters found, creating a new cluster...")
 
-			clusterID, err = clusterutil.CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, "", stores)
+			clusterID, err = clusterutil.CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, "", stores, numNodes)
 			if err != nil {
 				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create cluster: %v", err)))
 				return
@@ -499,6 +500,7 @@ func NewRunCmd() *cobra.Command {
 	runCmd.Flags().String("image-id", "", "OS image ID for the instance (mainly for AWS)")
 	runCmd.Flags().StringSlice("store", nil, "Adviser Stores or Azure Blob Storage URLs")
 	runCmd.Flags().Bool("container", false, "Wrap the command in a Docker container")
+	runCmd.Flags().Int("num-nodes", 1, "Number of nodes to provision")
 
 	return runCmd
 }
