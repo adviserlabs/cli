@@ -25,7 +25,7 @@ func newListCmd() *cobra.Command {
 
 	cmd.Flags().String("status", "", "Filter clusters by status (comma-separated list for multiple statuses, eg 'ready,down', or 'all' to show all statuses)")
 	cmd.Flags().String("instance-type", "", "Filter clusters by instance type (substring match)")
-	cmd.Flags().Int("instance-count", 0, "Filter clusters by minimum instance count")
+	cmd.Flags().Int("num-nodes", 0, "Filter clusters by minimum number of nodes")
 	cmd.Flags().String("region", "", "Filter clusters by region (substring match)")
 	cmd.Flags().String("cloud", "", "Filter clusters by cloud provider (substring match)")
 	cmd.Flags().String("output", "table", "Output format: table, json, or csv (default: table)")
@@ -39,7 +39,7 @@ func list(cmd *cobra.Command, args []string) {
 
 	// Get the flags
 	instanceType, _ := cmd.Flags().GetString("instance-type")
-	instanceCount, _ := cmd.Flags().GetInt("instance-count")
+	numNodes, _ := cmd.Flags().GetInt("num-nodes")
 	region, _ := cmd.Flags().GetString("region")
 	cloudRaw, _ := cmd.Flags().GetString("cloud")
 	outputFormat, _ := cmd.Flags().GetString("output")
@@ -79,7 +79,7 @@ func list(cmd *cobra.Command, args []string) {
 	filter := clusterutil.ClusterFilter{
 		StatusFilters:      statusFilters,
 		InstanceType:       instanceType,
-		InstanceCount:      instanceCount,
+		NumNodes:           numNodes,
 		Region:             region,
 		CloudProvider:      cloudProvider,
 		OutputFormat:       outputFormat,
@@ -136,7 +136,7 @@ func renderClusterOutput(clusters []map[string]interface{}, format string, showi
 
 	case "csv":
 		// Print as CSV
-		fmt.Println("ID,CLUSTER NAME,SHORT NAME,STATUS,CLOUD,INSTANCE_TYPE,NODES,REGION,UPTIME")
+		fmt.Println("ID,CLUSTER NAME,SHORT NAME,STATUS,CLOUD,INSTANCE_TYPE,NUM NODES,REGION,UPTIME")
 		for _, cluster := range clusters {
 			// Get values with safe fallbacks
 			regionVal := "N/A"
@@ -144,9 +144,9 @@ func renderClusterOutput(clusters []map[string]interface{}, format string, showi
 				regionVal = fmt.Sprintf("%v", val)
 			}
 
-			instanceCountVal := "N/A"
-			if val, exists := cluster["instance_count"]; exists {
-				instanceCountVal = fmt.Sprintf("%v", val)
+			numNodesVal := "N/A"
+			if val, exists := cluster["num_nodes"]; exists {
+				numNodesVal = fmt.Sprintf("%v", val)
 			}
 
 			shortNameVal := "None"
@@ -164,7 +164,7 @@ func renderClusterOutput(clusters []map[string]interface{}, format string, showi
 				cluster["status"],
 				cluster["cloud"],
 				cluster["instance_type"],
-				instanceCountVal,
+				numNodesVal,
 				regionVal,
 				uptimeVal)
 		}
@@ -172,7 +172,7 @@ func renderClusterOutput(clusters []map[string]interface{}, format string, showi
 	default: // "table" or any other unrecognized format
 		// Create a table for output
 		table := tablewriter.NewWriter(os.Stdout)
-		table.SetHeader([]string{"ID", "CLUSTER NAME", "SHORT NAME", "STATUS", "CLOUD", "INSTANCE_TYPE", "NODES", "REGION", "UPTIME"})
+		table.SetHeader([]string{"ID", "CLUSTER NAME", "SHORT NAME", "STATUS", "CLOUD", "INSTANCE_TYPE", "NUM NODES", "REGION", "UPTIME"})
 		table.SetBorder(false)
 		table.SetCenterSeparator("---")
 		table.SetColumnSeparator(" | ")
@@ -187,9 +187,9 @@ func renderClusterOutput(clusters []map[string]interface{}, format string, showi
 				regionVal = fmt.Sprintf("%v", val)
 			}
 
-			instanceCountVal := "N/A"
-			if val, exists := cluster["instance_count"]; exists {
-				instanceCountVal = fmt.Sprintf("%v", val)
+			numNodesVal := "N/A"
+			if val, exists := cluster["num_nodes"]; exists {
+				numNodesVal = fmt.Sprintf("%v", val)
 			}
 
 			shortNameVal := "None"
@@ -207,7 +207,7 @@ func renderClusterOutput(clusters []map[string]interface{}, format string, showi
 				fmt.Sprintf("%v", cluster["status"]),
 				fmt.Sprintf("%v", cluster["cloud"]),
 				fmt.Sprintf("%v", cluster["instance_type"]),
-				instanceCountVal,
+				numNodesVal,
 				regionVal,
 				uptimeVal,
 			})

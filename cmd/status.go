@@ -29,7 +29,7 @@ type StatusCardData struct {
 	StatusProgress  int // percentage for status line
 	JobCount        int // original job count
 	JobCountPercent int // normalized percentage for bar display
-	NodeCount       int
+	NumNodes        int
 	StateLabel      string
 }
 
@@ -132,21 +132,21 @@ func prepareStatusOutput(colorOption bool) string {
 			}
 		}
 
-		nodeCount := 0
-		if val, exists := cluster["instance_count"]; exists {
+		numNodes := 0
+		if val, exists := cluster["num_nodes"]; exists {
 			switch v := val.(type) {
 			case float64:
-				nodeCount = int(v)
+				numNodes = int(v)
 			case int:
-				nodeCount = v
+				numNodes = v
 			case string:
 				if parsed, err := strconv.Atoi(v); err == nil {
-					nodeCount = parsed
+					numNodes = parsed
 				}
 			}
 		}
-		if nodeCount > maxNodes {
-			maxNodes = nodeCount
+		if numNodes > maxNodes {
+			maxNodes = numNodes
 		}
 
 		// Get status progress or default based on status
@@ -164,7 +164,7 @@ func prepareStatusOutput(colorOption bool) string {
 			Status:         strings.ToUpper(status),
 			StatusProgress: statusProgress,
 			JobCount:       jobCount,
-			NodeCount:      nodeCount,
+			NumNodes:       numNodes,
 			StateLabel:     fmt.Sprintf("%v", cluster["status"]),
 		})
 	}
@@ -380,7 +380,7 @@ func GeneratePlainCard(card StatusCardData) []string {
 	headerText := fmt.Sprintf("%s/%s %s", card.ID, card.ShortName, card.Status)
 	statusBar := generateBarPlain(card.StatusProgress, 23, "•")
 	jobBar := generateCountBarPlain(card.JobCount, 25, "⏺")
-	nodeBar := generateCountBarPlain(card.NodeCount, 25, "⏺")
+	nodeBar := generateCountBarPlain(card.NumNodes, 25, "⏺")
 
 	// Line 0: Top border - exactly 39 visual characters
 	// Format: ╭── headerText ────────╮
@@ -432,7 +432,7 @@ func GeneratePlainCard(card StatusCardData) []string {
 	lines[2] = "│" + jobContent + "│"
 
 	// Line 3: Nodes line
-	nodeContent := fmt.Sprintf(" Nodes (%02d): %s", card.NodeCount, nodeBar)
+	nodeContent := fmt.Sprintf(" Nodes (%02d): %s", card.NumNodes, nodeBar)
 	if utf8.RuneCountInString(nodeContent) > 37 {
 		runes := []rune(nodeContent)
 		nodeContent = string(runes[:37])
@@ -610,16 +610,16 @@ func GenerateCardColorAnnotations(card StatusCardData, lines []string) []ColorAn
 
 	// Line 3: Nodes line with colored label and bar
 	nodeLabelStart := utf8.RuneCountInString("│ ")
-	nodeLabelEnd := nodeLabelStart + utf8.RuneCountInString(fmt.Sprintf("Nodes (%02d):", card.NodeCount))
+	nodeLabelEnd := nodeLabelStart + utf8.RuneCountInString(fmt.Sprintf("Nodes (%02d):", card.NumNodes))
 	annotations = append(annotations, ColorAnnotation{
 		Line: 3, Start: nodeLabelStart, End: nodeLabelEnd,
 		Color: labelColor,
 	})
 
 	// Color the node bar
-	if card.NodeCount > 0 {
+	if card.NumNodes > 0 {
 		nodeBarStart := nodeLabelEnd + 1 // +1 for space
-		nodeBarLength := card.NodeCount
+		nodeBarLength := card.NumNodes
 		if nodeBarLength > 25 { // Max bar width
 			nodeBarLength = 22 // Account for "(+)" suffix
 		}

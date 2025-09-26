@@ -35,6 +35,7 @@ func newCreateCmd() *cobra.Command {
 	cmd.Flags().String("image-id", "", "OS image ID for the instance (mainly for AWS)")
 	cmd.Flags().String("short-name", "", "Short name for the cluster (up to 24 UTF-8 characters)")
 	cmd.Flags().StringSlice("store", nil, "Adviser Stores or Azure Blob Storage URLs")
+	cmd.Flags().Int("num-nodes", 1, "Number of nodes to provision")
 
 	return cmd
 }
@@ -54,6 +55,7 @@ func create(cmd *cobra.Command, args []string) {
 	imageID, _ := cmd.Flags().GetString("image-id")
 	shortName, _ := cmd.Flags().GetString("short-name")
 	stores, _ := cmd.Flags().GetStringSlice("store")
+	numNodes, _ := cmd.Flags().GetInt("num-nodes")
 
 	// Only prompt for values that weren't provided as flags
 	fields := []utils.Field{}
@@ -273,7 +275,7 @@ func create(cmd *cobra.Command, args []string) {
 	setup = clusterCreateInfo["setup"]
 
 	// Call CreateCluster with all the validated parameters
-	clusterID, err := clusterutil.CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, shortName, stores)
+	clusterID, err := clusterutil.CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, shortName, stores, numNodes)
 	if err != nil {
 		log.Error(requestid.FormatError(fmt.Sprintf("Failed to create cluster: %v", err)))
 		return

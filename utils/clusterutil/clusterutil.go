@@ -23,7 +23,7 @@ import (
 )
 
 // CreateCluster creates a cluster with the given parameters and returns the cluster ID
-func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, shortName string, stores []string) (string, error) {
+func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, shortName string, stores []string, numNodes int) (string, error) {
 	log := logger.GetLogger()
 
 	// Get ACP URL
@@ -64,6 +64,7 @@ func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, 
 		"work_dir":      workDir,
 		"setup":         setup,
 		"stores":        strings.Join(stores, ","),
+		"num_nodes":     fmt.Sprintf("%d", numNodes),
 	}
 
 	// Add storage size if provided (in GiB)
@@ -319,17 +320,17 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 			}
 		}
 
-		// Apply instance count filter
-		if filter.InstanceCount > 0 {
-			instanceCountVal, exists := cluster["instance_count"]
+		// Apply num nodes filter
+		if filter.NumNodes > 0 {
+			numNodesVal, exists := cluster["num_nodes"]
 			if !exists {
-				log.Debug("Field 'instance_count' not returned by server for some clusters")
+				log.Debug("Field 'num_nodes' not returned by server for some clusters")
 				continue
 			}
 
 			// Try to convert to int for comparison
 			var count int
-			switch v := instanceCountVal.(type) {
+			switch v := numNodesVal.(type) {
 			case float64:
 				count = int(v)
 			case int:
@@ -337,15 +338,15 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 			case string:
 				parsedCount, err := fmt.Sscanf(v, "%d", &count)
 				if err != nil || parsedCount != 1 {
-					log.Debug(fmt.Sprintf("Could not parse instance_count value '%v' as integer", v))
+					log.Debug(fmt.Sprintf("Could not parse num_nodes value '%v' as integer", v))
 					continue
 				}
 			default:
-				log.Debug(fmt.Sprintf("Unexpected type for instance_count: %T", instanceCountVal))
+				log.Debug(fmt.Sprintf("Unexpected type for num_nodes: %T", numNodesVal))
 				continue
 			}
 
-			if count < filter.InstanceCount {
+			if count < filter.NumNodes {
 				continue
 			}
 		}
