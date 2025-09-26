@@ -55,7 +55,7 @@ type JobExecutionResult struct {
 }
 
 // executeJobWithCluster attempts to execute a job with the given cluster and parameters
-func executeJobWithCluster(clusterID string, command string, setup, workDir, mountDir, storageType, storageSizeStr, imageID string, stores []string) JobExecutionResult {
+func executeJobWithCluster(clusterID, run, setup, workDir, mountDir, storageType, storageSizeStr, imageID string, stores []string, numNodes int) JobExecutionResult {
 	log := logger.GetLogger()
 
 	// Create zip file from working directory with unique name to avoid conflicts
@@ -100,9 +100,9 @@ func executeJobWithCluster(clusterID string, command string, setup, workDir, mou
 	writer := multipart.NewWriter(&buf)
 
 	// Add form fields
-	log.Debug(fmt.Sprintf("Adding form fields - cluster_id: %s, run: %s", clusterID, command))
+	log.Debug(fmt.Sprintf("Adding form fields - cluster_id: %s, run: %s, setup: %s, mount: %s, storage_type: %s", clusterID, run, setup, mountDir, storageType))
 	writer.WriteField("cluster_id", clusterID)
-	writer.WriteField("run", command)
+	writer.WriteField("run", run)
 	writer.WriteField("setup", setup)
 	writer.WriteField("mount", mountDir)
 	writer.WriteField("storage_type", storageType)
@@ -115,7 +115,12 @@ func executeJobWithCluster(clusterID string, command string, setup, workDir, mou
 		writer.WriteField("image_id", imageID)
 	}
 	if stores != nil {
-		writer.WriteField("input", strings.Join(stores, ","))
+		log.Debug(fmt.Sprintf("Adding stores: %s", strings.Join(stores, ",")))
+		writer.WriteField("stores", strings.Join(stores, ","))
+	}
+	if numNodes > 0 {
+		log.Debug(fmt.Sprintf("Adding num_nodes: %d", numNodes))
+		writer.WriteField("num_nodes", fmt.Sprintf("%d", numNodes))
 	}
 
 	// Add the zip file
@@ -289,7 +294,7 @@ func NewRunCmd() *cobra.Command {
 				log.Info(fmt.Sprintf("Using cluster %s (backend will validate cluster state)", clusterID))
 
 				// Execute job with user-provided cluster (no retry logic)
-				result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, imageID, stores)
+				result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, imageID, stores, numNodes)
 				if !result.Success {
 					log.Error(requestid.FormatError(result.Error.Error()))
 				}
@@ -310,6 +315,7 @@ func NewRunCmd() *cobra.Command {
 					filter := clusterutil.ClusterFilter{
 						StatusFilters: []string{"ready"},
 						InstanceType:  instanceType,
+						NumNodes:      numNodes,
 						Region:        region,
 						CloudProvider: cloud,
 						Stores:        stores,
@@ -348,7 +354,7 @@ func NewRunCmd() *cobra.Command {
 
 						// Skip the rest of the setup logic and jump straight to job execution
 						// We'll call the job execution function directly here
-						result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, imageID, stores)
+						result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, imageID, stores, numNodes)
 
 						if result.Success {
 							jobExecutionSucceeded = true
@@ -470,7 +476,7 @@ func NewRunCmd() *cobra.Command {
 			log.Info(fmt.Sprintf("Cluster created successfully with ID: %s, now executing job...", clusterID))
 
 			// Execute job on the newly created cluster
-			result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, imageID, stores)
+			result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, imageID, stores, numNodes)
 			if !result.Success {
 				log.Error(requestid.FormatError(result.Error.Error()))
 			} else {
