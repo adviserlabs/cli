@@ -31,20 +31,6 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
-// escapeSingleQuotes escapes single quotes in a string for shell usage
-func escapeSingleQuotes(s string) string {
-	return strings.ReplaceAll(s, "'", `'\''`)
-}
-
-// wrapInDockerContainer wraps a command array in a Docker container
-func wrapInDockerContainer(args []string) string {
-	// Join the original command and escape single quotes
-	originalCommand := strings.Join(args, " ")
-	escapedCommand := escapeSingleQuotes(originalCommand)
-
-	// Return the Docker command as a string with proper quoting
-	return fmt.Sprintf("docker run --rm -v output:/output ubuntu:latest sh -c '%s'", escapedCommand)
-}
 
 // JobExecutionResult represents the result of a job execution attempt
 type JobExecutionResult struct {
@@ -55,7 +41,7 @@ type JobExecutionResult struct {
 }
 
 // executeJobWithCluster attempts to execute a job with the given cluster and parameters
-func executeJobWithCluster(clusterID, run, setup, workDir, mountDir, storageType, storageSizeStr, imageID string, stores []string, numNodes int) JobExecutionResult {
+func executeJobWithCluster(clusterID, run, setup, workDir, mountDir, storageType, storageSizeStr, imageID string, stores []string, numNodes int, container bool, containerImageID, registryServer, registryUsername, registryPassword string) JobExecutionResult {
 	log := logger.GetLogger()
 
 	// Create zip file from working directory with unique name to avoid conflicts
@@ -121,6 +107,26 @@ func executeJobWithCluster(clusterID, run, setup, workDir, mountDir, storageType
 	if numNodes > 0 {
 		log.Debug(fmt.Sprintf("Adding num_nodes: %d", numNodes))
 		writer.WriteField("num_nodes", fmt.Sprintf("%d", numNodes))
+	}
+	if container {
+		log.Debug("Adding container: true")
+		writer.WriteField("container", "true")
+	}
+	if containerImageID != "" {
+		log.Debug(fmt.Sprintf("Adding container_image_id: %s", containerImageID))
+		writer.WriteField("container_image_id", containerImageID)
+	}
+	if registryServer != "" {
+		log.Debug(fmt.Sprintf("Adding registry_server: %s", registryServer))
+		writer.WriteField("registry_server", registryServer)
+	}
+	if registryUsername != "" {
+		log.Debug(fmt.Sprintf("Adding registry_username: %s", registryUsername))
+		writer.WriteField("registry_username", registryUsername)
+	}
+	if registryPassword != "" {
+		log.Debug("Adding registry_password: [REDACTED]")
+		writer.WriteField("registry_password", registryPassword)
 	}
 
 	// Add the zip file
@@ -227,15 +233,14 @@ func NewRunCmd() *cobra.Command {
 			imageID, _ := cmd.Flags().GetString("image-id")
 			stores, _ := cmd.Flags().GetStringSlice("store")
 			container, _ := cmd.Flags().GetBool("container")
+			containerImageID, _ := cmd.Flags().GetString("container-image-id")
+			registryServer, _ := cmd.Flags().GetString("registry-server")
+			registryUsername, _ := cmd.Flags().GetString("registry-username")
+			registryPassword, _ := cmd.Flags().GetString("registry-password")
 			numNodes, _ := cmd.Flags().GetInt("num-nodes")
 
-			// Process command for container if --container flag is set
-			var commandToRun string
-			if container {
-				commandToRun = wrapInDockerContainer(args)
-			} else {
-				commandToRun = strings.Join(args, " ")
-			}
+			// Join command args - container execution will be handled by the backend
+			commandToRun := strings.Join(args, " ")
 
 			// Set defaults
 			if workDir == "" {
@@ -294,7 +299,7 @@ func NewRunCmd() *cobra.Command {
 				log.Info(fmt.Sprintf("Using cluster %s (backend will validate cluster state)", clusterID))
 
 				// Execute job with user-provided cluster (no retry logic)
-				result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, imageID, stores, numNodes)
+				result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, imageID, stores, numNodes, container, containerImageID, registryServer, registryUsername, registryPassword)
 				if !result.Success {
 					log.Error(requestid.FormatError(result.Error.Error()))
 				}
@@ -354,7 +359,7 @@ func NewRunCmd() *cobra.Command {
 
 						// Skip the rest of the setup logic and jump straight to job execution
 						// We'll call the job execution function directly here
-						result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, imageID, stores, numNodes)
+						result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, imageID, stores, numNodes, container, containerImageID, registryServer, registryUsername, registryPassword)
 
 						if result.Success {
 							jobExecutionSucceeded = true
@@ -476,7 +481,7 @@ func NewRunCmd() *cobra.Command {
 			log.Info(fmt.Sprintf("Cluster created successfully with ID: %s, now executing job...", clusterID))
 
 			// Execute job on the newly created cluster
-			result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, imageID, stores, numNodes)
+			result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, imageID, stores, numNodes, container, containerImageID, registryServer, registryUsername, registryPassword)
 			if !result.Success {
 				log.Error(requestid.FormatError(result.Error.Error()))
 			} else {
@@ -506,6 +511,10 @@ func NewRunCmd() *cobra.Command {
 	runCmd.Flags().String("image-id", "", "OS image ID for the instance (mainly for AWS)")
 	runCmd.Flags().StringSlice("store", nil, "Adviser Stores or Azure Blob Storage URLs")
 	runCmd.Flags().Bool("container", false, "Wrap the command in a Docker container")
+	runCmd.Flags().String("container-image-id", "", "Container image ID (e.g. 'docker:ubuntu:20.04')")
+	runCmd.Flags().String("registry-server", "", "Container registry server URL")
+	runCmd.Flags().String("registry-username", "", "Container registry username")
+	runCmd.Flags().String("registry-password", "", "Container registry password")
 	runCmd.Flags().Int("num-nodes", 1, "Number of nodes to provision")
 
 	return runCmd
