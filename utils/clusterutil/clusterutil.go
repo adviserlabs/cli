@@ -23,7 +23,7 @@ import (
 )
 
 // CreateCluster creates a cluster with the given parameters and returns the cluster ID
-func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, shortName string, stores []string, numNodes int) (string, error) {
+func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, nodeOSImageID, shortName string, stores []string, numNodes int) (string, error) {
 	log := logger.GetLogger()
 
 	// Get ACP URL
@@ -83,8 +83,8 @@ func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, 
 	}
 
 	// Add image ID if provided
-	if imageID != "" {
-		acpRequestFields["image_id"] = imageID
+	if nodeOSImageID != "" {
+		acpRequestFields["nodeos_image_id"] = nodeOSImageID
 	}
 
 	for key, value := range acpRequestFields {

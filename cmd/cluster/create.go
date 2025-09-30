@@ -32,7 +32,7 @@ func newCreateCmd() *cobra.Command {
 	cmd.Flags().String("workdir", "", "Working directory to upload to the cluster")
 	cmd.Flags().String("setup", "", "Setup command to run in the cluster")
 	cmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
-	cmd.Flags().String("image-id", "", "OS image ID for the instance (mainly for AWS)")
+	cmd.Flags().String("nodeos-image-id", "", "OS image ID for the instance (mainly for AWS)")
 	cmd.Flags().String("short-name", "", "Short name for the cluster (up to 24 UTF-8 characters)")
 	cmd.Flags().StringSlice("store", nil, "Adviser Stores or Azure Blob Storage URLs")
 	cmd.Flags().Int("num-nodes", 1, "Number of nodes to provision")
@@ -52,7 +52,7 @@ func create(cmd *cobra.Command, args []string) {
 	workDir, _ := cmd.Flags().GetString("workdir")
 	setup, _ := cmd.Flags().GetString("setup")
 	storageSizeStr, _ := cmd.Flags().GetString("storage-size")
-	imageID, _ := cmd.Flags().GetString("image-id")
+	nodeOSImageID, _ := cmd.Flags().GetString("nodeos-image-id")
 	shortName, _ := cmd.Flags().GetString("short-name")
 	stores, _ := cmd.Flags().GetStringSlice("store")
 	numNodes, _ := cmd.Flags().GetInt("num-nodes")
@@ -191,8 +191,8 @@ func create(cmd *cobra.Command, args []string) {
 	if setup != "" {
 		clusterCreateInfo["setup"] = setup
 	}
-	if imageID != "" {
-		clusterCreateInfo["image_id"] = imageID
+	if nodeOSImageID != "" {
+		clusterCreateInfo["nodeos_image_id"] = nodeOSImageID
 	}
 
 	// Check if setup command from input is empty and substitute with echo command
@@ -275,7 +275,7 @@ func create(cmd *cobra.Command, args []string) {
 	setup = clusterCreateInfo["setup"]
 
 	// Call CreateCluster with all the validated parameters
-	clusterID, err := clusterutil.CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, shortName, stores, numNodes)
+	clusterID, err := clusterutil.CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, nodeOSImageID, shortName, stores, numNodes)
 	if err != nil {
 		log.Error(requestid.FormatError(fmt.Sprintf("Failed to create cluster: %v", err)))
 		return
