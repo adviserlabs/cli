@@ -8,6 +8,7 @@ import (
 	"os"
 
 	"github.com/adviserlabs/cli/golang/utils/config"
+	"github.com/adviserlabs/cli/golang/utils/requestid"
 )
 
 type Client struct {
@@ -27,10 +28,14 @@ func NewClient() *Client {
 	}
 }
 
+func (c *Client) DeleteAPIV1Cluster(id string) error {
+	return c.DoDjango(http.MethodDelete, fmt.Sprintf("/api/v1/cluster/%s/", id), nil, nil)
+}
+
 func (c *Client) GetAPIV1Store() (*StoresResponse, error) {
 	response := new(StoresResponse)
 
-	if err := c.DoDjango(http.MethodGet, c.URL+"/api/v1/store/", nil, response); err != nil {
+	if err := c.DoDjango(http.MethodGet, "/api/v1/store/", nil, response); err != nil {
 		return nil, err
 	}
 
@@ -40,7 +45,7 @@ func (c *Client) GetAPIV1Store() (*StoresResponse, error) {
 func (c *Client) PostAPIV1Store(request *StoreRequest) (*StoreResponse, error) {
 	response := new(StoreResponse)
 
-	if err := c.DoDjango(http.MethodPost, c.URL+"/api/v1/store/", request, response); err != nil {
+	if err := c.DoDjango(http.MethodPost, "/api/v1/store/", request, response); err != nil {
 		return nil, err
 	}
 
@@ -50,7 +55,7 @@ func (c *Client) PostAPIV1Store(request *StoreRequest) (*StoreResponse, error) {
 func (c *Client) PatchAPIV1Store(name string, request *StoreRequest) (*StoreResponse, error) {
 	response := new(StoreResponse)
 
-	if err := c.DoDjango(http.MethodPatch, c.URL+"/api/v1/store/?name="+name, request, response); err != nil {
+	if err := c.DoDjango(http.MethodPatch, "/api/v1/store/?name="+name, request, response); err != nil {
 		return nil, err
 	}
 
@@ -58,23 +63,24 @@ func (c *Client) PatchAPIV1Store(name string, request *StoreRequest) (*StoreResp
 }
 
 func (c *Client) DeleteAPIV1Store(name string) error {
-	return c.DoDjango(http.MethodDelete, c.URL+"/api/v1/store/?name="+name, nil, nil)
+	return c.DoDjango(http.MethodDelete, "/api/v1/store/?name="+name, nil, nil)
 }
 
-func (c *Client) DoDjango(method, url string, request, response any) error {
+func (c *Client) DoDjango(method, endpoint string, request, response any) error {
 	body := bytes.NewBuffer(nil)
 
 	if err := json.NewEncoder(body).Encode(request); err != nil {
 		return fmt.Errorf("failed to encode request: %w", err)
 	}
 
-	req, err := http.NewRequest(method, url, body)
+	req, err := http.NewRequest(method, c.URL+endpoint, body)
 	if err != nil {
 		return err
 	}
 
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", config.GetString(config.AccessToken)))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Request-ID", requestid.Get())
 
 	resp, err := c.Do(req)
 	if err != nil {
