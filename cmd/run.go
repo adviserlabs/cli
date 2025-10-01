@@ -31,20 +31,6 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
-// escapeSingleQuotes escapes single quotes in a string for shell usage
-func escapeSingleQuotes(s string) string {
-	return strings.ReplaceAll(s, "'", `'\''`)
-}
-
-// wrapInDockerContainer wraps a command array in a Docker container
-func wrapInDockerContainer(args []string) string {
-	// Join the original command and escape single quotes
-	originalCommand := strings.Join(args, " ")
-	escapedCommand := escapeSingleQuotes(originalCommand)
-
-	// Return the Docker command as a string with proper quoting
-	return fmt.Sprintf("docker run --rm -v output:/output ubuntu:latest sh -c '%s'", escapedCommand)
-}
 
 // JobExecutionResult represents the result of a job execution attempt
 type JobExecutionResult struct {
@@ -55,7 +41,7 @@ type JobExecutionResult struct {
 }
 
 // executeJobWithCluster attempts to execute a job with the given cluster and parameters
-func executeJobWithCluster(clusterID, run, setup, workDir, mountDir, storageType, storageSizeStr, imageID string, stores []string, numNodes int) JobExecutionResult {
+func executeJobWithCluster(clusterID, run, setup, workDir, mountDir, storageType, storageSizeStr, nodeOSImageID string, stores []string, numNodes int, container bool, containerImageURI, registryUsername, registryPassword string) JobExecutionResult {
 	log := logger.GetLogger()
 
 	// Create zip file from working directory with unique name to avoid conflicts
@@ -110,9 +96,9 @@ func executeJobWithCluster(clusterID, run, setup, workDir, mountDir, storageType
 		log.Debug(fmt.Sprintf("Adding storage_size: %d bytes", storageSize))
 		writer.WriteField("storage_size", fmt.Sprintf("%d", storageSize))
 	}
-	if imageID != "" {
-		log.Debug(fmt.Sprintf("Adding image_id: %s", imageID))
-		writer.WriteField("image_id", imageID)
+	if nodeOSImageID != "" {
+		log.Debug(fmt.Sprintf("Adding nodeos_image_id: %s", nodeOSImageID))
+		writer.WriteField("nodeos_image_id", nodeOSImageID)
 	}
 	if stores != nil {
 		log.Debug(fmt.Sprintf("Adding stores: %s", strings.Join(stores, ",")))
@@ -121,6 +107,22 @@ func executeJobWithCluster(clusterID, run, setup, workDir, mountDir, storageType
 	if numNodes > 0 {
 		log.Debug(fmt.Sprintf("Adding num_nodes: %d", numNodes))
 		writer.WriteField("num_nodes", fmt.Sprintf("%d", numNodes))
+	}
+	if container {
+		log.Debug("Adding container: true")
+		writer.WriteField("container", "true")
+	}
+	if containerImageURI != "" {
+		log.Debug(fmt.Sprintf("Adding container_image_uri: %s", containerImageURI))
+		writer.WriteField("container_image_uri", containerImageURI)
+	}
+	if registryUsername != "" {
+		log.Debug(fmt.Sprintf("Adding registry_username: %s", registryUsername))
+		writer.WriteField("registry_username", registryUsername)
+	}
+	if registryPassword != "" {
+		log.Debug("Adding registry_password: [REDACTED]")
+		writer.WriteField("registry_password", registryPassword)
 	}
 
 	// Add the zip file
@@ -224,18 +226,16 @@ func NewRunCmd() *cobra.Command {
 			cluster, _ := cmd.Flags().GetString("cluster")
 			storageType, _ := cmd.Flags().GetString("storage-type")
 			storageSizeStr, _ := cmd.Flags().GetString("storage-size")
-			imageID, _ := cmd.Flags().GetString("image-id")
+			nodeOSImageID, _ := cmd.Flags().GetString("nodeos-image-id")
 			stores, _ := cmd.Flags().GetStringSlice("store")
 			container, _ := cmd.Flags().GetBool("container")
+			containerImageURI, _ := cmd.Flags().GetString("container-image-uri")
+			registryUsername, _ := cmd.Flags().GetString("registry-username")
+			registryPassword, _ := cmd.Flags().GetString("registry-password")
 			numNodes, _ := cmd.Flags().GetInt("num-nodes")
 
-			// Process command for container if --container flag is set
-			var commandToRun string
-			if container {
-				commandToRun = wrapInDockerContainer(args)
-			} else {
-				commandToRun = strings.Join(args, " ")
-			}
+			// Join command args - container execution will be handled by the backend
+			commandToRun := strings.Join(args, " ")
 
 			// Set defaults
 			if workDir == "" {
@@ -294,7 +294,7 @@ func NewRunCmd() *cobra.Command {
 				log.Info(fmt.Sprintf("Using cluster %s (backend will validate cluster state)", clusterID))
 
 				// Execute job with user-provided cluster (no retry logic)
-				result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, imageID, stores, numNodes)
+				result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, nodeOSImageID, stores, numNodes, container, containerImageURI, registryUsername, registryPassword)
 				if !result.Success {
 					log.Error(requestid.FormatError(result.Error.Error()))
 				}
@@ -354,7 +354,7 @@ func NewRunCmd() *cobra.Command {
 
 						// Skip the rest of the setup logic and jump straight to job execution
 						// We'll call the job execution function directly here
-						result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, imageID, stores, numNodes)
+						result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, nodeOSImageID, stores, numNodes, container, containerImageURI, registryUsername, registryPassword)
 
 						if result.Success {
 							jobExecutionSucceeded = true
@@ -467,7 +467,7 @@ func NewRunCmd() *cobra.Command {
 			// No suitable clusters found, create a new one and then execute the job
 			log.Info("No suitable clusters found, creating a new cluster...")
 
-			clusterID, err = clusterutil.CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, imageID, "", stores, numNodes)
+			clusterID, err = clusterutil.CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, nodeOSImageID, "", stores, numNodes)
 			if err != nil {
 				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create cluster: %v", err)))
 				return
@@ -476,7 +476,7 @@ func NewRunCmd() *cobra.Command {
 			log.Info(fmt.Sprintf("Cluster created successfully with ID: %s, now executing job...", clusterID))
 
 			// Execute job on the newly created cluster
-			result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, imageID, stores, numNodes)
+			result := executeJobWithCluster(clusterID, commandToRun, setup, workDir, mountDir, storageType, storageSizeStr, nodeOSImageID, stores, numNodes, container, containerImageURI, registryUsername, registryPassword)
 			if !result.Success {
 				log.Error(requestid.FormatError(result.Error.Error()))
 			} else {
@@ -503,9 +503,12 @@ func NewRunCmd() *cobra.Command {
 	runCmd.Flags().String("cluster", "", "Cluster ID of already-running cluster; without this a cluster will be chosen, or created")
 	runCmd.Flags().String("storage-type", "", "Type of storage to provision")
 	runCmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
-	runCmd.Flags().String("image-id", "", "OS image ID for the instance (mainly for AWS)")
+	runCmd.Flags().String("nodeos-image-id", "", "OS image ID for the instance (mainly for AWS)")
 	runCmd.Flags().StringSlice("store", nil, "Adviser Stores or Azure Blob Storage URLs")
 	runCmd.Flags().Bool("container", false, "Wrap the command in a Docker container")
+	runCmd.Flags().String("container-image-uri", "", "Container image URI (e.g. 'docker.io/library/ubuntu:20.04', 'ghcr.io/owner/repo:latest')")
+	runCmd.Flags().String("registry-username", "", "Container registry username")
+	runCmd.Flags().String("registry-password", "", "Container registry password")
 	runCmd.Flags().Int("num-nodes", 1, "Number of nodes to provision")
 
 	return runCmd
