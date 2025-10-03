@@ -62,7 +62,7 @@ func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, 
 		"cloud":         cloud,
 		"region":        region,
 		"instance_type": instanceType,
-		"work_dir":      workDir,
+		"workdir":       workDir,
 		"setup":         setup,
 		"stores":        strings.Join(stores, ","),
 		"num_nodes":     fmt.Sprintf("%d", numNodes),
@@ -75,7 +75,7 @@ func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, 
 			return "", fmt.Errorf("invalid storage size format: %v", err)
 		}
 		storageSizeGiB := storageBytes / (1024 * 1024 * 1024)
-		acpRequestFields["storage_size_gib"] = fmt.Sprintf("%d", storageSizeGiB)
+		acpRequestFields["disk_size"] = fmt.Sprintf("%d", storageSizeGiB)
 	}
 
 	// Add short name if provided
@@ -85,7 +85,7 @@ func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, 
 
 	// Add image ID if provided
 	if nodeOSImageID != "" {
-		acpRequestFields["nodeos_image_id"] = nodeOSImageID
+		acpRequestFields["image_id"] = nodeOSImageID
 	}
 
 	for key, value := range acpRequestFields {
@@ -99,7 +99,7 @@ func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, 
 	homeDir, err := os.UserHomeDir()
 	if err == nil {
 		homeTmpDir := filepath.Join(homeDir, "tmp")
-		if _, err := os.Stat(homeTmpDir); err == nil {
+		if f, err := os.Stat(homeTmpDir); err == nil && f.IsDir() {
 			tempDir = homeTmpDir
 		} else {
 			tempDir = "/tmp"
@@ -110,7 +110,7 @@ func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, 
 
 	zipPath := filepath.Join(tempDir, fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueid.Generate()))
 	if err := ziputil.CreateZipFile(zipPath, workDir); err != nil {
-		return "", fmt.Errorf("failed to create zipFile=%v for workDir=%v: %v", zipPath, workDir, err)
+		return "", fmt.Errorf("failed to create zipFile=%s for workDir=%s: %v", zipPath, workDir, err)
 	}
 	defer os.Remove(zipPath)
 
@@ -132,7 +132,7 @@ func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, 
 	writer.Close()
 
 	// Create request
-	req, err := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/cluster/create/", acpURL), &acpRequestBody)
+	req, err := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/cluster/", acpURL), &acpRequestBody)
 	if err != nil {
 		return "", fmt.Errorf("error creating request: %v", err)
 	}
@@ -152,18 +152,17 @@ func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, 
 		return "", fmt.Errorf("failed to create cluster: status=%d, response=%s", resp.StatusCode, string(body))
 	}
 
-	log.Info("Creating cluster...")
-
 	// Stream response
-	clusterID := ""
-	jobResult := richstreamer.StreamRealtime(resp.Body, clusterID)
+	jobResult := richstreamer.StreamRealtime(resp.Body)
 	if jobResult.Error != nil {
 		return "", fmt.Errorf("cluster creation failed: %v", jobResult.Error)
+	}
+	if !jobResult.Success {
+		return "", fmt.Errorf("cluster creation failed")
 	}
 
 	// Use the cluster ID extracted from the stream
 	if jobResult.ClusterID != "" {
-		log.Info(fmt.Sprintf("Cluster created with ID: %s", jobResult.ClusterID))
 		return jobResult.ClusterID, nil
 	}
 
