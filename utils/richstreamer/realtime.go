@@ -39,6 +39,8 @@ func StreamRealtime(reader io.Reader, clusterID ...string) JobResult {
 	if len(clusterID) > 0 {
 		actualClusterID = clusterID[0]
 		log.Debug(fmt.Sprintf("StreamRealtime started with clusterID: %s", actualClusterID))
+	} else {
+		log.Debug("StreamRealtime started with unknown clusterID")
 	}
 
 	updateProgress := func(newProgress int) {
@@ -94,13 +96,13 @@ func StreamRealtime(reader io.Reader, clusterID ...string) JobResult {
 
 		// Extract cluster ID if we don't have one yet
 		if actualClusterID == "" {
-			// First priority: Look for cluster_name: pattern
-			if strings.Contains(lowerLine, "cluster_name") {
-				// Extract cluster ID from cluster_name=adviser-org-25-clst-251 format
-				clusterNameRegex := regexp.MustCompile(`(?i)cluster_name[=:\s]+[^\s]*-clst-(\d+)`)
+			// First priority: Look for adviser-org-: pattern
+			if strings.Contains(lowerLine, "adviser-org-") {
+				// Extract cluster ID from adviser-org-25-clst-251 format
+				clusterNameRegex := regexp.MustCompile(`adviser-org-\d+-clst-(\d+)`)
 				if matches := clusterNameRegex.FindStringSubmatch(line); len(matches) > 1 {
 					actualClusterID = matches[1]
-					log.Debug(fmt.Sprintf("Extracted cluster ID: %s from cluster_name line: %s", actualClusterID, line))
+					log.Debug(fmt.Sprintf("Extracted cluster ID: %s from adviser-org- line: %s", actualClusterID, line))
 					updateProgress(1) // Set initial progress now that we have an ID
 				}
 			} else {
@@ -216,7 +218,7 @@ func StreamRealtime(reader io.Reader, clusterID ...string) JobResult {
 		}
 
 		// Check for job failure indicators in the stream
-		if strings.Contains(lowerLine, "adviserrunner::userjobexitstatus=failure") {
+		if strings.Contains(lowerLine, "adviserrunner::userjobexitstatus=failure") || strings.Contains(lowerLine, "adviser cluster status: deleted") {
 			jobSuccessful = false
 			if !jobCompleted {
 				jobCompleted = true
