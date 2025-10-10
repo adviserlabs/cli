@@ -32,9 +32,10 @@ func main() {
 
 	// Set up the root command
 	rootCmd := &cobra.Command{
-		Use:   "adviser",
-		Short: "Adviser CLI",
-		Long:  "Command line interface for the Adviser platform",
+		Use:          "adviser",
+		Short:        "Adviser CLI",
+		Long:         "Command line interface for the Adviser platform",
+		SilenceUsage: true,
 	}
 
 	// Print debug info if environment variable is set
@@ -65,7 +66,6 @@ func main() {
 
 	// Execute the command
 	if err := rootCmd.Execute(); err != nil {
-		log.Error(fmt.Sprintf("Error executing command: %v", err))
 		os.Exit(1)
 	}
 }
