@@ -9,7 +9,7 @@ import (
 
 // CalculateDuration computes the duration string from start and end timestamps
 // This function is used for both cluster uptime and job duration calculations
-func CalculateDuration(startVal, endVal interface{}) string {
+func CalculateDuration(startVal, endVal any) string {
 	log := logger.GetLogger()
 
 	// Parse start timestamp

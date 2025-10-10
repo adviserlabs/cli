@@ -1,6 +1,6 @@
 module github.com/adviserlabs/cli/golang
 
-go 1.23.0
+go 1.24.8
 
 require (
 	github.com/Azure/azure-sdk-for-go/sdk/azidentity v1.9.0

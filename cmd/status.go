@@ -48,32 +48,34 @@ type CardContent struct {
 }
 
 func NewStatusCmd() *cobra.Command {
-	statusCmd := &cobra.Command{
+	cmd := &cobra.Command{
 		Use:   "status",
 		Short: "Display cluster and job status as cards",
 		Long:  "Display cluster and job status information formatted as visual cards with optional watch mode",
-		Run: func(cmd *cobra.Command, args []string) {
-			watchInterval, _ := cmd.Flags().GetInt("watch")
-			watchChanged := cmd.Flags().Changed("watch")
-
-			noColour, _ := cmd.Flags().GetBool("no-colour")
-			noColor, _ := cmd.Flags().GetBool("no-color")
-			colorOption := !(noColour || noColor) // true = colored, false = no color
-
-			if watchChanged {
-				runStatusWatch(watchInterval, colorOption)
-			} else {
-				displayStatus(colorOption)
-			}
-		},
+		Run:   status,
 	}
 
-	statusCmd.Flags().IntP("watch", "w", 0, "Run repeatedly every N seconds until Q or ESC is pressed (default: 2 seconds if no value specified)")
-	statusCmd.Flags().Lookup("watch").NoOptDefVal = "2"
-	statusCmd.Flags().Bool("no-colour", false, "Disable colored output")
-	statusCmd.Flags().Bool("no-color", false, "Disable colored output (alias for --no-colour)")
+	cmd.Flags().IntP("watch", "w", 0, "Run repeatedly every N seconds until Q or ESC is pressed (default: 2 seconds if no value specified)")
+	cmd.Flags().Lookup("watch").NoOptDefVal = "2"
+	cmd.Flags().Bool("no-colour", false, "Disable colored output")
+	cmd.Flags().Bool("no-color", false, "Disable colored output (alias for --no-colour)")
 
-	return statusCmd
+	return cmd
+}
+
+func status(cmd *cobra.Command, _ []string) {
+	watchInterval, _ := cmd.Flags().GetInt("watch")
+	watchChanged := cmd.Flags().Changed("watch")
+
+	noColour, _ := cmd.Flags().GetBool("no-colour")
+	noColor, _ := cmd.Flags().GetBool("no-color")
+	colorOption := !(noColour || noColor) // true = colored, false = no color
+
+	if watchChanged {
+		runStatusWatch(watchInterval, colorOption)
+	} else {
+		displayStatus(colorOption)
+	}
 }
 
 func prepareStatusOutput(colorOption bool) string {
@@ -224,7 +226,7 @@ func getJobCounts() (map[string]int, error) {
 		return nil, err
 	}
 
-	var jobs []map[string]interface{}
+	var jobs []map[string]any
 	if err := json.Unmarshal(body, &jobs); err != nil {
 		return nil, err
 	}

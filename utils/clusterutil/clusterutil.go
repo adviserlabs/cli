@@ -170,7 +170,7 @@ func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, 
 
 // ListClusters retrieves and optionally filters clusters for the current user.
 // It can be called from other parts of the codebase.
-func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
+func ListClusters(filter ClusterFilter) ([]map[string]any, error) {
 	log := logger.GetLogger()
 
 	// Validate user credentials
@@ -185,7 +185,7 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 	}
 
 	// Helper function to fetch clusters from a specific endpoint
-	fetchClustersFromEndpoint := func(endpoint string) ([]map[string]interface{}, error) {
+	fetchClustersFromEndpoint := func(endpoint string) ([]map[string]any, error) {
 		req, err := http.NewRequest("GET", endpoint, nil)
 		if err != nil {
 			return nil, fmt.Errorf("error creating request: %v", err)
@@ -216,14 +216,14 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 		}
 
 		// Parse the response
-		var clusters []map[string]interface{}
+		var clusters []map[string]any
 		if err := json.NewDecoder(resp.Body).Decode(&clusters); err != nil {
 			return nil, fmt.Errorf("error parsing response: %v", err)
 		}
 		return clusters, nil
 	}
 
-	var clusters []map[string]interface{}
+	var clusters []map[string]any
 
 	if filter.OrganizationWide {
 		// Fetch both user clusters and org clusters, then combine them
@@ -247,7 +247,7 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 
 		// Deduplicate clusters by ID
 		seen := make(map[string]bool)
-		deduplicatedClusters := make([]map[string]interface{}, 0)
+		deduplicatedClusters := make([]map[string]any, 0)
 		for _, cluster := range clusters {
 			if id, exists := cluster["id"]; exists {
 				idStr := fmt.Sprintf("%v", id)
@@ -270,11 +270,11 @@ func ListClusters(filter ClusterFilter) ([]map[string]interface{}, error) {
 
 	// Check if there are clusters
 	if len(clusters) == 0 {
-		return []map[string]interface{}{}, nil
+		return []map[string]any{}, nil
 	}
 
 	// Filter the clusters
-	filteredClusters := make([]map[string]interface{}, 0)
+	filteredClusters := make([]map[string]any, 0)
 	for _, cluster := range clusters {
 		// Filter by status
 		status, exists := cluster["status"]
