@@ -161,6 +161,17 @@ func RemoveClusterValue(clusterID, key string) error {
 	return nil
 }
 
+// RemoveClusterFile removes the entire cluster-specific file (~/.adviser/adviser-cluster-nnn)
+func RemoveClusterFile(clusterID string) error {
+	adviserDir, err := getAdviserDir()
+	if err != nil {
+		return err
+	}
+
+	clusterFile := filepath.Join(adviserDir, fmt.Sprintf("adviser-cluster-%s", clusterID))
+	return os.Remove(clusterFile)
+}
+
 // GetClusterProgressVariables returns all job progress variables for a cluster from its file
 func GetClusterProgressVariables(clusterID string) (map[string]string, error) {
 	adviserDir, err := getAdviserDir()
