@@ -12,13 +12,13 @@ import (
 func newCreateCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "create <name>",
-		Short:   "Create a new Adviser Store with an Azure Blob Storage URL",
+		Short:   "Create a new Adviser Store with an AWS S3 or Azure Blob Storage URL",
 		Example: "adviser create my-azure-store --url https://azurestorageaccount.blob.core.windows.net/containername",
 		Args:    cobra.MaximumNArgs(1),
 		RunE:    create,
 	}
 
-	cmd.Flags().String("url", "", "Azure Blob Storage URL")
+	cmd.Flags().String("url", "", "AWS S3 or Azure Blob Storage URL")
 	cmd.Flags().String("aws-access-key-id", "", "AWS Access Key ID")
 	cmd.Flags().String("aws-secret-access-key", "", "AWS Secret Access Key")
 	cmd.Flags().String("azure-client-id", "", "Azure Client ID")

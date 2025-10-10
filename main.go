@@ -9,6 +9,7 @@ import (
 
 	"github.com/adviserlabs/cli/golang/cmd"
 	"github.com/adviserlabs/cli/golang/cmd/cluster"
+	"github.com/adviserlabs/cli/golang/cmd/job"
 	"github.com/adviserlabs/cli/golang/cmd/store"
 	"github.com/adviserlabs/cli/golang/utils/config"
 	"github.com/adviserlabs/cli/golang/utils/logger"
@@ -51,14 +52,15 @@ func main() {
 	rootCmd.AddCommand(cmd.NewAISuggestCmd())
 	rootCmd.AddCommand(cmd.NewBillingCmd())
 	rootCmd.AddCommand(cmd.NewCliCmd())
-	rootCmd.AddCommand(cluster.NewCmd())
 	rootCmd.AddCommand(cmd.NewInviteCmd())
-	rootCmd.AddCommand(cmd.NewJobCmd())
 	rootCmd.AddCommand(cmd.NewLoginCmd())
 	rootCmd.AddCommand(cmd.NewLogoutCmd())
 	rootCmd.AddCommand(cmd.NewRunCmd())
 	rootCmd.AddCommand(cmd.NewSignupCmd())
 	rootCmd.AddCommand(cmd.NewStatusCmd())
+
+	rootCmd.AddCommand(cluster.NewCmd())
+	rootCmd.AddCommand(job.NewCmd())
 	rootCmd.AddCommand(store.NewCmd())
 
 	// Execute the command

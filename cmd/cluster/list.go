@@ -112,7 +112,7 @@ func list(cmd *cobra.Command, args []string) {
 }
 
 // renderClusterOutput renders the clusters list in the specified format
-func renderClusterOutput(clusters []map[string]interface{}, format string, showingDefaultFilter bool) {
+func renderClusterOutput(clusters []map[string]any, format string, showingDefaultFilter bool) {
 	log := logger.GetLogger()
 
 	if len(clusters) == 0 {
@@ -136,7 +136,7 @@ func renderClusterOutput(clusters []map[string]interface{}, format string, showi
 
 	case "csv":
 		// Print as CSV
-		fmt.Println("ID,CLUSTER NAME,SHORT NAME,STATUS,CLOUD,INSTANCE_TYPE,NUM NODES,REGION,UPTIME")
+		fmt.Println("ID,CLUSTER NAME,SHORT NAME,STATUS,CLOUD,INSTANCE TYPE,NUM NODES,REGION,UPTIME")
 		for _, cluster := range clusters {
 			// Get values with safe fallbacks
 			regionVal := "N/A"
@@ -172,7 +172,7 @@ func renderClusterOutput(clusters []map[string]interface{}, format string, showi
 	default: // "table" or any other unrecognized format
 		// Create a table for output
 		table := tablewriter.NewWriter(os.Stdout)
-		table.SetHeader([]string{"ID", "CLUSTER NAME", "SHORT NAME", "STATUS", "CLOUD", "INSTANCE_TYPE", "NUM NODES", "REGION", "UPTIME"})
+		table.SetHeader([]string{"ID", "CLUSTER NAME", "SHORT NAME", "STATUS", "CLOUD", "INSTANCE TYPE", "NUM NODES", "REGION", "UPTIME"})
 		table.SetBorder(false)
 		table.SetCenterSeparator("---")
 		table.SetColumnSeparator(" | ")
