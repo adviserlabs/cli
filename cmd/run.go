@@ -24,7 +24,6 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/requestid"
 	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 	"github.com/adviserlabs/cli/golang/utils/storageutil"
-	"github.com/adviserlabs/cli/golang/utils/validation"
 	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
 
@@ -46,7 +45,6 @@ func NewRunCmd() *cobra.Command {
 		Run:     run,
 	}
 
-	cmd.Flags().String("setup", "", "Setup command to run on the cluster before the main command")
 	cmd.Flags().String("workdir", ".", "Working directory for the task")
 	cmd.Flags().String("mount", "", "Directory to mount for output of your job")
 	cmd.Flags().String("cloud", "", "Cloud provider (AWS, GCP, Azure)")
@@ -70,7 +68,6 @@ func run(cmd *cobra.Command, args []string) {
 	log := logger.GetLogger()
 
 	// Get values from flags
-	setup, _ := cmd.Flags().GetString("setup")
 	workdir, _ := cmd.Flags().GetString("workdir")
 	mount, _ := cmd.Flags().GetString("mount")
 	cloudRaw, _ := cmd.Flags().GetString("cloud")
@@ -112,7 +109,7 @@ func run(cmd *cobra.Command, args []string) {
 		log.Info(fmt.Sprintf("Using cluster %s (backend will validate cluster state)", clusterID))
 
 		// Execute job with user-provided cluster (no retry logic)
-		result := executeJobWithCluster(clusterID, commandToRun, setup, workdir, mount, storageType, storageSizeStr, nodeOSImageID, stores, numNodes, container, containerImageURI, registryUsername, registryPassword, "", "", "")
+		result := executeJobWithCluster(clusterID, commandToRun, workdir, mount, storageType, storageSizeStr, nodeOSImageID, stores, numNodes, container, containerImageURI, registryUsername, registryPassword, "", "", "")
 		if !result.Success {
 			log.Error(requestid.FormatError(result.Error.Error()))
 		}
@@ -150,9 +147,6 @@ func run(cmd *cobra.Command, args []string) {
 		}
 	}
 
-	// Validate setup command for common issues
-	validation.ValidateSetupCommand(setup)
-
 	// Handle storage parameters
 	if storageType != "" {
 		log.Debug(fmt.Sprintf("Storage-Type of %s generated per node.", storageType))
@@ -170,7 +164,7 @@ func run(cmd *cobra.Command, args []string) {
 		log.Debug(fmt.Sprintf("Storage-Size of %d GiB (%d bytes) should be allocated per node.", storageSizeGiB, storageBytes))
 	}
 
-	result := executeJobWithCluster("", commandToRun, setup, workdir, mount, storageType, storageSizeStr, nodeOSImageID, stores, numNodes, container, containerImageURI, registryUsername, registryPassword, cloud, region, instanceType)
+	result := executeJobWithCluster("", commandToRun, workdir, mount, storageType, storageSizeStr, nodeOSImageID, stores, numNodes, container, containerImageURI, registryUsername, registryPassword, cloud, region, instanceType)
 	if !result.Success {
 		log.Error(requestid.FormatError(result.Error.Error()))
 	} else {
@@ -179,7 +173,7 @@ func run(cmd *cobra.Command, args []string) {
 }
 
 // executeJobWithCluster attempts to execute a job with the given cluster and parameters
-func executeJobWithCluster(clusterID, run, setup, workdir, mount, storageType, storageSizeStr, nodeOSImageID string, stores []string, numNodes int, container bool, containerImageURI, registryUsername, registryPassword, cloud, region, instanceType string) JobExecutionResult {
+func executeJobWithCluster(clusterID, run, workdir, mount, storageType, storageSizeStr, nodeOSImageID string, stores []string, numNodes int, container bool, containerImageURI, registryUsername, registryPassword, cloud, region, instanceType string) JobExecutionResult {
 	log := logger.GetLogger()
 
 	// Create zip file from working directory with unique name to avoid conflicts
@@ -223,12 +217,11 @@ func executeJobWithCluster(clusterID, run, setup, workdir, mount, storageType, s
 	writer := multipart.NewWriter(&buf)
 
 	// Add form fields
-	log.Debug(fmt.Sprintf("Adding form fields - cluster_id: %s, run: %s, setup: %s, mount: %s, storage_type: %s", clusterID, run, setup, mount, storageType))
+	log.Debug(fmt.Sprintf("Adding form fields - cluster_id: %s, run: %s, mount: %s, storage_type: %s", clusterID, run, mount, storageType))
 	if clusterID != "" {
 		writer.WriteField("cluster_id", clusterID)
 	}
 	writer.WriteField("run", run)
-	writer.WriteField("setup", setup)
 	if mount != "" {
 		writer.WriteField("mount", mount)
 	}
