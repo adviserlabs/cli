@@ -16,7 +16,7 @@ func Authenticate(_ *cobra.Command, _ []string) error {
 
 	token, _, err := jwt.NewParser().ParseUnverified(config.GetString(config.AccessToken), jwt.MapClaims{})
 	if err != nil {
-		return fmt.Errorf("Invalid token format. Please log in again with `adviser login`")
+		return fmt.Errorf("Invalid token format. Please log in again with `adviser login`.")
 	}
 
 	// Check if token has expired
