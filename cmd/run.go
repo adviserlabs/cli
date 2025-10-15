@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -18,7 +19,6 @@ import (
 	"github.com/adviserlabs/cli/golang/utils/cloudtypes"
 	"github.com/adviserlabs/cli/golang/utils/cloudutil"
 	"github.com/adviserlabs/cli/golang/utils/config"
-	"github.com/adviserlabs/cli/golang/utils/htmlutil"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/regionutil"
 	"github.com/adviserlabs/cli/golang/utils/requestid"
@@ -29,10 +29,8 @@ import (
 
 // JobExecutionResult represents the result of a job execution attempt
 type JobExecutionResult struct {
-	Success      bool
-	ShouldRetry  bool
-	Error        error
-	ResponseBody string
+	Success bool
+	Error   error
 }
 
 func NewRunCmd() *cobra.Command {
@@ -86,7 +84,7 @@ func run(cmd *cobra.Command, args []string) {
 	registryPassword, _ := cmd.Flags().GetString("registry-password")
 	numNodes, _ := cmd.Flags().GetInt("num-nodes")
 
-	// Join command args - container execution will be handled by the backend
+	clusterID := ""
 	commandToRun := strings.Join(args, " ")
 
 	// Handle cluster selection - if specific cluster ID provided, use it directly
@@ -98,7 +96,7 @@ func run(cmd *cobra.Command, args []string) {
 			return
 		}
 
-		clusterID := match[0]
+		clusterID = match[0]
 
 		// Check if the resulting string is numeric
 		if !regexp.MustCompile(`^[0-9]+$`).MatchString(clusterID) {
@@ -107,13 +105,6 @@ func run(cmd *cobra.Command, args []string) {
 		}
 
 		log.Info(fmt.Sprintf("Using cluster %s (backend will validate cluster state)", clusterID))
-
-		// Execute job with user-provided cluster (no retry logic)
-		result := executeJobWithCluster(clusterID, commandToRun, workdir, mount, storageType, storageSizeStr, nodeOSImageID, stores, numNodes, container, containerImageURI, registryUsername, registryPassword, "", "", "")
-		if !result.Success {
-			log.Error(requestid.FormatError(result.Error.Error()))
-		}
-		return
 	} else {
 		if cloud == "" {
 			// TODO: ask AIML to suggest a cloud, fallback on this dumb default if timeout in 2s
@@ -145,29 +136,29 @@ func run(cmd *cobra.Command, args []string) {
 			log.Error(requestid.FormatError(fmt.Sprintf("Small instances have insufficient resources to function properly. You specified instance type of %v for %v.", instanceType, cloud)))
 			return
 		}
-	}
 
-	// Handle storage parameters
-	if storageType != "" {
-		log.Debug(fmt.Sprintf("Storage-Type of %s generated per node.", storageType))
-	}
-
-	// Validate storage size if provided and convert to GiB
-	var storageSizeGiB int64
-	if storageSizeStr != "" {
-		storageBytes, err := storageutil.ParseStorageSize(storageSizeStr)
-		if err != nil {
-			log.Error(requestid.FormatError(fmt.Sprintf("Invalid storage size format: %v", err)))
-			return
+		// Handle storage parameters
+		if storageType != "" {
+			log.Debug(fmt.Sprintf("Storage-Type of %s generated per node.", storageType))
 		}
-		storageSizeGiB = storageBytes / (1024 * 1024 * 1024) // Convert bytes to GiB
-		log.Debug(fmt.Sprintf("Storage-Size of %d GiB (%d bytes) should be allocated per node.", storageSizeGiB, storageBytes))
+
+		// Validate storage size if provided and convert to GiB
+		var storageSizeGiB int64
+		if storageSizeStr != "" {
+			storageBytes, err := storageutil.ParseStorageSize(storageSizeStr)
+			if err != nil {
+				log.Error(requestid.FormatError(fmt.Sprintf("Invalid storage size format: %v", err)))
+				return
+			}
+			storageSizeGiB = storageBytes / (1024 * 1024 * 1024) // Convert bytes to GiB
+			log.Debug(fmt.Sprintf("Storage-Size of %d GiB (%d bytes) should be allocated per node.", storageSizeGiB, storageBytes))
+		}
 	}
 
-	result := executeJobWithCluster("", commandToRun, workdir, mount, storageType, storageSizeStr, nodeOSImageID, stores, numNodes, container, containerImageURI, registryUsername, registryPassword, cloud, region, instanceType)
-	if !result.Success {
+	result := executeJobWithCluster(clusterID, commandToRun, workdir, mount, storageType, storageSizeStr, nodeOSImageID, stores, numNodes, container, containerImageURI, registryUsername, registryPassword, cloud, region, instanceType)
+	if result.Error != nil {
 		log.Error(requestid.FormatError(result.Error.Error()))
-	} else {
+	} else if result.Success {
 		log.Info("Job completed successfully")
 	}
 }
@@ -193,7 +184,7 @@ func executeJobWithCluster(clusterID, run, workdir, mount, storageType, storageS
 
 	zipPath := filepath.Join(tempDir, fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueid.Generate()))
 	if err := ziputil.CreateZipFileWithExclusions(zipPath, workdir, []string{}); err != nil {
-		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("failed to create zip file: %v", err)}
+		return JobExecutionResult{Error: fmt.Errorf("failed to create zip file: %v", err)}
 	}
 	defer os.Remove(zipPath) // Ensure cleanup
 
@@ -202,7 +193,7 @@ func executeJobWithCluster(clusterID, run, workdir, mount, storageType, storageS
 	if storageSizeStr != "" {
 		size, err := storageutil.ParseStorageSize(storageSizeStr)
 		if err != nil {
-			return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("invalid storage size format: %v", err)}
+			return JobExecutionResult{Error: fmt.Errorf("invalid storage size format: %v", err)}
 		}
 		storageSize = size
 	}
@@ -274,30 +265,30 @@ func executeJobWithCluster(clusterID, run, workdir, mount, storageType, storageS
 	// Add the zip file
 	file, err := os.Open(zipPath)
 	if err != nil {
-		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("failed to open zip file: %v", err)}
+		return JobExecutionResult{Error: fmt.Errorf("failed to open zip file: %v", err)}
 	}
 	defer file.Close()
 
 	// Get file info for debugging
 	fileInfo, err := file.Stat()
 	if err != nil {
-		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("failed to get zip file info: %v", err)}
+		return JobExecutionResult{Error: fmt.Errorf("failed to get zip file info: %v", err)}
 	}
 	log.Debug(fmt.Sprintf("Zip file %s created successfully, size: %d bytes", zipPath, fileInfo.Size()))
 
 	part, err := writer.CreateFormFile("zip_file", filepath.Base(zipPath))
 	if err != nil {
-		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("failed to create form file: %v", err)}
+		return JobExecutionResult{Error: fmt.Errorf("failed to create form file: %v", err)}
 	}
 	bytesWritten, err := io.Copy(part, file)
 	if err != nil {
-		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("failed to copy file: %v", err)}
+		return JobExecutionResult{Error: fmt.Errorf("failed to copy file: %v", err)}
 	}
 	log.Debug(fmt.Sprintf("Copied %d bytes from zip file to multipart form", bytesWritten))
 
 	err = writer.Close()
 	if err != nil {
-		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("failed to close multipart writer: %v", err)}
+		return JobExecutionResult{Error: fmt.Errorf("failed to close multipart writer: %v", err)}
 	}
 
 	// Send the request
@@ -308,7 +299,7 @@ func executeJobWithCluster(clusterID, run, workdir, mount, storageType, storageS
 
 	runReq, err := http.NewRequest("POST", requestURL, &buf)
 	if err != nil {
-		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("error creating request: %v", err)}
+		return JobExecutionResult{Error: fmt.Errorf("error creating request: %v", err)}
 	}
 	runReq.Header.Set("Content-Type", writer.FormDataContentType())
 	runReq.Header.Set("Authorization", fmt.Sprintf("Bearer %s", config.GetString(config.AccessToken)))
@@ -319,34 +310,31 @@ func executeJobWithCluster(clusterID, run, workdir, mount, storageType, storageS
 	client := &http.Client{}
 	runResp, err := client.Do(runReq)
 	if err != nil {
-		return JobExecutionResult{Success: false, ShouldRetry: false, Error: fmt.Errorf("error sending request: %v", err)}
+		return JobExecutionResult{Error: fmt.Errorf("error sending request: %v", err)}
 	}
 	defer runResp.Body.Close()
 
 	if runResp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(runResp.Body)
-		bodyStr := string(body)
-
-		// Check if this is a "Cluster is not ready" error that we can retry
-		isClusterNotReady := runResp.StatusCode == http.StatusBadRequest && strings.Contains(bodyStr, "Cluster is not ready")
-
-		return JobExecutionResult{
-			Success:      false,
-			ShouldRetry:  isClusterNotReady,
-			Error:        fmt.Errorf("job execution failed: %s - %s", runResp.Status, htmlutil.FormatResponseBody(body)),
-			ResponseBody: bodyStr,
+		body := map[string]any{}
+		if err := json.NewDecoder(runResp.Body).Decode(&body); err != nil {
+			return JobExecutionResult{Error: fmt.Errorf("error decoding response: %v", err)}
 		}
+
+		error, ok := body["error"].(string)
+		if !ok {
+			return JobExecutionResult{Error: fmt.Errorf("bad error response: %v", body)}
+		}
+
+		return JobExecutionResult{Error: fmt.Errorf("%v", error)}
 	}
 
 	// Stream response with rich formatting in real-time
 	log.Info("Streaming job output:")
 	jobResult := richstreamer.StreamRealtime(runResp.Body, clusterID)
 
-	if jobResult.Success {
-		log.Debug("AdviserRunner Reports: User Job Success. For now we do not act on this information.")
-	} else {
-		log.Debug("AdviserRunner Reports: User Job Failure. For now we do not act on this information.")
+	if !jobResult.Success {
+		log.Debug("AdviserRunner Reports: User Job Failure.")
 	}
 
-	return JobExecutionResult{Success: true, ShouldRetry: false, Error: nil}
+	return JobExecutionResult{Success: jobResult.Success, Error: jobResult.Error}
 }
