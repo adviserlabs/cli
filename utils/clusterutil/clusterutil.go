@@ -173,11 +173,6 @@ func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, 
 func ListClusters(filter ClusterFilter) ([]map[string]any, error) {
 	log := logger.GetLogger()
 
-	// Validate user credentials
-	if err := config.ValidateCredentials(); err != nil {
-		return nil, fmt.Errorf("please log in to list clusters: %w", err)
-	}
-
 	// API endpoint to list clusters
 	backendURL := os.Getenv("ACP_URL")
 	if backendURL == "" {
