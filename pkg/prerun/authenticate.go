@@ -24,7 +24,7 @@ func Authenticate(_ *cobra.Command, _ []string) error {
 		if exp, ok := claims["exp"].(float64); ok {
 			expirationTime := time.Unix(int64(exp), 0)
 			if time.Now().After(expirationTime) {
-				return fmt.Errorf("Your session has expired. Please log in again with `adviser login`")
+				return fmt.Errorf("Your session has expired. Please log in again with `adviser login`.")
 			}
 		}
 	}
