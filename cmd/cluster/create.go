@@ -271,12 +271,6 @@ func create(cmd *cobra.Command, args []string) error {
 	workDir = clusterCreateInfo["workDir"]
 	setup = clusterCreateInfo["setup"]
 
-	// Get ACP URL
-	acpURL := os.Getenv("ACP_URL")
-	if acpURL == "" {
-		acpURL = "https://acp.prod.adviser.sh"
-	}
-
 	// Handle workDir path expansion
 	if workDir != "" && workDir[0] == '~' {
 		home, err := os.UserHomeDir()
