@@ -1,172 +1,20 @@
 package clusterutil
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 
 	"github.com/adviserlabs/cli/golang/pkg/acp"
-	"github.com/adviserlabs/cli/golang/pkg/uniqueid"
 	"github.com/adviserlabs/cli/golang/utils/config"
 	"github.com/adviserlabs/cli/golang/utils/htmlutil"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/requestid"
-	"github.com/adviserlabs/cli/golang/utils/richstreamer"
-	"github.com/adviserlabs/cli/golang/utils/storageutil"
-	"github.com/adviserlabs/cli/golang/utils/ziputil"
 )
-
-// CreateCluster creates a cluster with the given parameters and returns the cluster ID
-func CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, nodeOSImageID, shortName string, stores []string, numNodes int) (string, error) {
-	log := logger.GetLogger()
-
-	// Get ACP URL
-	acpURL := os.Getenv("ACP_URL")
-	if acpURL == "" {
-		acpURL = "https://acp.prod.adviser.sh"
-	}
-
-	// Handle workDir path expansion
-	if workDir != "" && workDir[0] == '~' {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", fmt.Errorf("error getting homedir from os to fix ~ in %v", workDir)
-		}
-		workDir = filepath.Join(home, workDir[1:])
-		absWorkDirPath, err := filepath.Abs(workDir)
-		if err != nil {
-			return "", fmt.Errorf("error getting absolute path from %v", workDir)
-		}
-		workDir = absWorkDirPath
-	}
-
-	// Create cluster using ACP
-	var acpRequestBody bytes.Buffer
-	writer := multipart.NewWriter(&acpRequestBody)
-
-	// Handle empty setup command
-	if setup == "" {
-		setup = "echo 'Adviser Empty Cluster Setup'"
-		log.Info("Cluster setup command cannot be blank. Using simple echo command which is quick and has no side-effects.")
-	}
-
-	// Add form fields
-	acpRequestFields := map[string]string{
-		"cloud":         cloud,
-		"region":        region,
-		"instance_type": instanceType,
-		"setup":         setup,
-		"stores":        strings.Join(stores, ","),
-		"num_nodes":     fmt.Sprintf("%d", numNodes),
-	}
-
-	// Add storage size if provided (in GiB)
-	if storageSizeStr != "" {
-		storageBytes, err := storageutil.ParseStorageSize(storageSizeStr)
-		if err != nil {
-			return "", fmt.Errorf("invalid storage size format: %v", err)
-		}
-		storageSizeGiB := storageBytes / (1024 * 1024 * 1024)
-		acpRequestFields["disk_size"] = fmt.Sprintf("%d", storageSizeGiB)
-	}
-
-	// Add short name if provided
-	if shortName != "" {
-		acpRequestFields["short_name"] = shortName
-	}
-
-	// Add image ID if provided
-	if nodeOSImageID != "" {
-		acpRequestFields["image_id"] = nodeOSImageID
-	}
-
-	for key, value := range acpRequestFields {
-		if err := writer.WriteField(key, value); err != nil {
-			return "", fmt.Errorf("error writing field %s: %v", key, err)
-		}
-	}
-
-	// Create zip file in temp directory for upload to ACP with unique name to avoid conflicts
-	var tempDir string
-	homeDir, err := os.UserHomeDir()
-	if err == nil {
-		homeTmpDir := filepath.Join(homeDir, "tmp")
-		if f, err := os.Stat(homeTmpDir); err == nil && f.IsDir() {
-			tempDir = homeTmpDir
-		} else {
-			tempDir = "/tmp"
-		}
-	} else {
-		tempDir = "/tmp"
-	}
-
-	zipPath := filepath.Join(tempDir, fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueid.Generate()))
-	if err := ziputil.CreateZipFile(zipPath, workDir); err != nil {
-		return "", fmt.Errorf("failed to create zipFile=%s for workDir=%s: %v", zipPath, workDir, err)
-	}
-	defer os.Remove(zipPath)
-
-	// Add zip file
-	zipFile, err := os.Open(zipPath)
-	if err != nil {
-		return "", fmt.Errorf("error opening zip file: %v", err)
-	}
-	defer zipFile.Close()
-
-	part, err := writer.CreateFormFile("zip_file", zipPath)
-	if err != nil {
-		return "", fmt.Errorf("error creating form file: %v", err)
-	}
-	_, err = io.Copy(part, zipFile)
-	if err != nil {
-		return "", fmt.Errorf("error copying zip file: %v", err)
-	}
-	writer.Close()
-
-	// Create request
-	req, err := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/cluster/", acpURL), &acpRequestBody)
-	if err != nil {
-		return "", fmt.Errorf("error creating request: %v", err)
-	}
-	req.Header.Set("Content-Type", writer.FormDataContentType())
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", config.GetString(config.AccessToken)))
-	requestid.AddToRequest(req)
-
-	client := &http.Client{}
-	resp, err := client.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("error sending request: %v", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return "", fmt.Errorf("failed to create cluster: status=%d, response=%s", resp.StatusCode, string(body))
-	}
-
-	// Stream response
-	jobResult := richstreamer.StreamRealtime(resp.Body)
-	if jobResult.Error != nil {
-		return "", fmt.Errorf("cluster creation failed: %v", jobResult.Error)
-	}
-	if !jobResult.Success {
-		return "", fmt.Errorf("cluster creation failed")
-	}
-
-	// Use the cluster ID extracted from the stream
-	if jobResult.ClusterID != "" {
-		return jobResult.ClusterID, nil
-	}
-
-	return "", fmt.Errorf("could not identify newly created cluster from stream")
-}
 
 // ListClusters retrieves and optionally filters clusters for the current user.
 // It can be called from other parts of the codebase.
