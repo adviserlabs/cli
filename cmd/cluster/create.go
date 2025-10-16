@@ -4,16 +4,19 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
+	"github.com/adviserlabs/cli/golang/pkg/acp"
+	"github.com/adviserlabs/cli/golang/pkg/uniqueid"
 	"github.com/adviserlabs/cli/golang/utils/cloudtypes"
 	"github.com/adviserlabs/cli/golang/utils/cloudutil"
-	"github.com/adviserlabs/cli/golang/utils/clusterutil"
 	utils "github.com/adviserlabs/cli/golang/utils/input"
 	"github.com/adviserlabs/cli/golang/utils/logger"
 	"github.com/adviserlabs/cli/golang/utils/regionutil"
-	"github.com/adviserlabs/cli/golang/utils/requestid"
+	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 	"github.com/adviserlabs/cli/golang/utils/storageutil"
 	"github.com/adviserlabs/cli/golang/utils/validation"
+	"github.com/adviserlabs/cli/golang/utils/ziputil"
 	"github.com/spf13/cobra"
 )
 
@@ -23,7 +26,7 @@ func newCreateCmd() *cobra.Command {
 		Short:   "Create a cluster",
 		Long:    "Create a new cluster on the specified Cloud, Region, with optional workdir and setup commands to help configure the cluster",
 		Example: "adviser cluster create --store my-input --store https://account.blob.core.windows.net/my-output",
-		Run:     create,
+		RunE:    create,
 	}
 
 	cmd.Flags().String("cloud", "", "Cloud provider (aws, azure, gcp)")
@@ -40,7 +43,7 @@ func newCreateCmd() *cobra.Command {
 	return cmd
 }
 
-func create(cmd *cobra.Command, args []string) {
+func create(cmd *cobra.Command, args []string) error {
 	log := logger.GetLogger()
 
 	// Get values from flags if provided
@@ -206,8 +209,7 @@ func create(cmd *cobra.Command, args []string) {
 	if storageSizeStr != "" {
 		storageBytes, err := storageutil.ParseStorageSize(storageSizeStr)
 		if err != nil {
-			log.Error(requestid.FormatError(fmt.Sprintf("Invalid storage size format: %v", err)))
-			return
+			return fmt.Errorf("Invalid storage size format: %v", err)
 		}
 		storageSizeGiB = storageBytes / (1024 * 1024 * 1024) // Convert bytes to GiB
 		log.Debug(fmt.Sprintf("Storage-Size of %d GiB (%d bytes) should be allocated per node.", storageSizeGiB, storageBytes))
@@ -217,8 +219,7 @@ func create(cmd *cobra.Command, args []string) {
 	if shortName != "" {
 		shortNameRunes := []rune(shortName)
 		if len(shortNameRunes) > 24 {
-			log.Error(requestid.FormatError(fmt.Sprintf("Short name must be 24 UTF-8 characters or less. Current length: %d characters", len(shortNameRunes))))
-			return
+			return fmt.Errorf("Short name must be 24 UTF-8 characters or less. Current length: %d characters", len(shortNameRunes))
 		}
 	}
 
@@ -234,14 +235,12 @@ func create(cmd *cobra.Command, args []string) {
 	// Validate region is valid for the specified cloud provider
 	if !regionutil.IsValidRegion(cloud, region) {
 		validRegions := regionutil.GetValidRegionsString(cloud)
-		log.Error(requestid.FormatError(fmt.Sprintf("Invalid region '%s' for %s. Valid regions are: %s", region, cloud, validRegions)))
-		return
+		return fmt.Errorf("Invalid region '%s' for %s. Valid regions are: %s", region, cloud, validRegions)
 	}
 
 	// Check for tiny instances across all cloud providers
 	if cloudtypes.IsInstanceTypeTooSmall(cloud, instanceType) {
-		log.Error(requestid.FormatError(fmt.Sprintf("Small instances have insufficient resources to function properly. You specified instance type of %v for %v.", instanceType, cloud)))
-		return
+		return fmt.Errorf("Small instances have insufficient resources to function properly. You specified instance type of %v for %v.", instanceType, cloud)
 	}
 
 	// clusterCreateInfo["workDir"] may need ~ interpolation
@@ -250,8 +249,7 @@ func create(cmd *cobra.Command, args []string) {
 		// Get the home directory
 		home, err := os.UserHomeDir()
 		if err != nil {
-			log.Error(requestid.FormatError(fmt.Sprintf("Error getting homedir from os to fix ~ in %v", workDir)))
-			return
+			return fmt.Errorf("Error getting homedir from os to fix ~ in %v", workDir)
 		}
 		// Replace ~ with home directory
 		workDir = filepath.Join(home, workDir[1:])
@@ -259,8 +257,7 @@ func create(cmd *cobra.Command, args []string) {
 		// Convert workDir to absolute path
 		absWorkDirPath, err := filepath.Abs(workDir)
 		if err != nil {
-			log.Error(requestid.FormatError(fmt.Sprintf("Error getting absolute path from %v", workDir)))
-			return
+			return fmt.Errorf("Error getting absolute path from %v", workDir)
 		}
 		workDir = absWorkDirPath
 
@@ -274,12 +271,104 @@ func create(cmd *cobra.Command, args []string) {
 	workDir = clusterCreateInfo["workDir"]
 	setup = clusterCreateInfo["setup"]
 
-	// Call CreateCluster with all the validated parameters
-	clusterID, err := clusterutil.CreateCluster(cloud, region, instanceType, workDir, setup, storageSizeStr, nodeOSImageID, shortName, stores, numNodes)
-	if err != nil {
-		log.Error(requestid.FormatError(fmt.Sprintf("Failed to create cluster: %v", err)))
-		return
+	// Handle workDir path expansion
+	if workDir != "" && workDir[0] == '~' {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return fmt.Errorf("error getting homedir from os to fix ~ in %v", workDir)
+		}
+		workDir = filepath.Join(home, workDir[1:])
+		absWorkDirPath, err := filepath.Abs(workDir)
+		if err != nil {
+			return fmt.Errorf("error getting absolute path from %v", workDir)
+		}
+		workDir = absWorkDirPath
 	}
 
-	log.Info(fmt.Sprintf("Cluster created successfully with ID: %s", clusterID))
+	// Handle empty setup command
+	if setup == "" {
+		setup = "echo 'Adviser Empty Cluster Setup'"
+		log.Info("Cluster setup command cannot be blank. Using simple echo command which is quick and has no side-effects.")
+	}
+
+	// Add form fields
+	acpRequestFields := map[string]string{
+		"cloud":         cloud,
+		"region":        region,
+		"instance_type": instanceType,
+		"setup":         setup,
+		"stores":        strings.Join(stores, ","),
+		"num_nodes":     fmt.Sprintf("%d", numNodes),
+	}
+
+	// Add storage size if provided (in GiB)
+	if storageSizeStr != "" {
+		storageBytes, err := storageutil.ParseStorageSize(storageSizeStr)
+		if err != nil {
+			return fmt.Errorf("invalid storage size format: %v", err)
+		}
+		storageSizeGiB := storageBytes / (1024 * 1024 * 1024)
+		acpRequestFields["disk_size"] = fmt.Sprintf("%d", storageSizeGiB)
+	}
+
+	// Add short name if provided
+	if shortName != "" {
+		acpRequestFields["short_name"] = shortName
+	}
+
+	// Add image ID if provided
+	if nodeOSImageID != "" {
+		acpRequestFields["image_id"] = nodeOSImageID
+	}
+
+	// Create zip file in temp directory for upload to ACP with unique name to avoid conflicts
+	var tempDir string
+	homeDir, err := os.UserHomeDir()
+	if err == nil {
+		homeTmpDir := filepath.Join(homeDir, "tmp")
+		if f, err := os.Stat(homeTmpDir); err == nil && f.IsDir() {
+			tempDir = homeTmpDir
+		} else {
+			tempDir = "/tmp"
+		}
+	} else {
+		tempDir = "/tmp"
+	}
+
+	zipPath := filepath.Join(tempDir, fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueid.Generate()))
+	if err := ziputil.CreateZipFile(zipPath, workDir); err != nil {
+		return fmt.Errorf("failed to create zipFile=%s for workDir=%s: %v", zipPath, workDir, err)
+	}
+	defer os.Remove(zipPath)
+
+	// Add zip file
+	zipFile, err := os.Open(zipPath)
+	if err != nil {
+		return fmt.Errorf("error opening zip file: %v", err)
+	}
+	defer zipFile.Close()
+
+	body, err := acp.NewClient().PostAPIV1Cluster(acpRequestFields, zipPath, zipFile)
+	if err != nil {
+		return fmt.Errorf("error creating cluster: %v", err)
+	}
+
+	// Stream response
+	jobResult := richstreamer.StreamRealtime(body)
+	if jobResult.Error != nil {
+		return fmt.Errorf("cluster creation failed: %v", jobResult.Error)
+	}
+
+	if !jobResult.Success {
+		return fmt.Errorf("cluster creation failed")
+	}
+
+	// Use the cluster ID extracted from the stream
+	if jobResult.ClusterID == "" {
+		return fmt.Errorf("could not identify newly created cluster from stream")
+	}
+
+	log.Info(fmt.Sprintf("Cluster created successfully with ID: %s", jobResult.ClusterID))
+
+	return nil
 }
