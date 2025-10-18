@@ -17,7 +17,7 @@ func Generate() string {
 	once.Do(func() {
 		bytes := make([]byte, 8) // 11 character base64 string
 		rand.Read(bytes)
-		requestID = base64.URLEncoding.EncodeToString(bytes)
+		requestID = base64.RawURLEncoding.EncodeToString(bytes)
 	})
 	return requestID
 }
