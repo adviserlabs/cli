@@ -167,22 +167,7 @@ func run(cmd *cobra.Command, args []string) {
 func executeJobWithCluster(clusterID, run, workdir, mount, storageType, storageSizeStr, nodeOSImageID string, stores []string, numNodes int, container bool, containerImageURI, registryUsername, registryPassword, cloud, region, instanceType string) JobExecutionResult {
 	log := logger.GetLogger()
 
-	// Create zip file from working directory with unique name to avoid conflicts
-	// Use ~/tmp if it exists, otherwise /tmp to avoid including other ZIP files
-	var tempDir string
-	homeDir, err := os.UserHomeDir()
-	if err == nil {
-		homeTmpDir := filepath.Join(homeDir, "tmp")
-		if f, err := os.Stat(homeTmpDir); err == nil && f.IsDir() {
-			tempDir = homeTmpDir
-		} else {
-			tempDir = "/tmp"
-		}
-	} else {
-		tempDir = "/tmp"
-	}
-
-	zipPath := filepath.Join(tempDir, fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueid.Generate()))
+	zipPath := filepath.Join(os.TempDir(), fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueid.Generate()))
 	if err := ziputil.CreateZipFileWithExclusions(zipPath, workdir, []string{}); err != nil {
 		return JobExecutionResult{Error: fmt.Errorf("failed to create zip file: %v", err)}
 	}

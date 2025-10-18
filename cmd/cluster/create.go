@@ -321,21 +321,7 @@ func create(cmd *cobra.Command, args []string) error {
 		acpRequestFields["image_id"] = nodeOSImageID
 	}
 
-	// Create zip file in temp directory for upload to ACP with unique name to avoid conflicts
-	var tempDir string
-	homeDir, err := os.UserHomeDir()
-	if err == nil {
-		homeTmpDir := filepath.Join(homeDir, "tmp")
-		if f, err := os.Stat(homeTmpDir); err == nil && f.IsDir() {
-			tempDir = homeTmpDir
-		} else {
-			tempDir = "/tmp"
-		}
-	} else {
-		tempDir = "/tmp"
-	}
-
-	zipPath := filepath.Join(tempDir, fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueid.Generate()))
+	zipPath := filepath.Join(os.TempDir(), fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueid.Generate()))
 	if err := ziputil.CreateZipFile(zipPath, workDir); err != nil {
 		return fmt.Errorf("failed to create zipFile=%s for workDir=%s: %v", zipPath, workDir, err)
 	}
