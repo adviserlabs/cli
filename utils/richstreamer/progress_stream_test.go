@@ -1,10 +1,8 @@
-package test
+package richstreamer
 
 import (
 	"strings"
 	"testing"
-
-	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 )
 
 func TestProgressStream(t *testing.T) {
@@ -27,7 +25,7 @@ Setup completed successfully.
 	println("=== Processed Output (with progress overwriting) ===")
 
 	reader := strings.NewReader(testData)
-	err := richstreamer.StreamSimple(reader)
+	err := StreamSimple(reader)
 	if err != nil {
 		t.Errorf("Error: %v", err)
 	}

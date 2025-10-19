@@ -1,10 +1,8 @@
-package test
+package richstreamer
 
 import (
 	"fmt"
 	"testing"
-
-	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 )
 
 func TestStateful(t *testing.T) {
@@ -27,7 +25,7 @@ func TestStateful(t *testing.T) {
 
 	fmt.Println("=== Processing lines individually with delays ===")
 
-	streamer := richstreamer.NewStatefulStreamer()
+	streamer := NewStatefulStreamer()
 
 	for i, line := range lines {
 		fmt.Printf("Processing line %d...\n", i+1)

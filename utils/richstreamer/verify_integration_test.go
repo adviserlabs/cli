@@ -1,11 +1,9 @@
-package test
+package richstreamer
 
 import (
 	"fmt"
 	"strings"
 	"testing"
-
-	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 )
 
 func TestVerifyIntegration(t *testing.T) {
@@ -33,7 +31,7 @@ AWS     t2.medium   2       4         -              us-west-2     0.05         
 	fmt.Println("=== Rich Streamer Processed Output ===")
 
 	reader := strings.NewReader(testOutput)
-	err := richstreamer.StreamSimple(reader)
+	err := StreamSimple(reader)
 	if err != nil {
 		t.Errorf("Error: %v", err)
 	}

@@ -1,11 +1,9 @@
-package test
+package richstreamer
 
 import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 )
 
 func TestProgress(t *testing.T) {
@@ -38,7 +36,7 @@ Setup completed successfully.
 
 		// Process this single line
 		reader := strings.NewReader(line)
-		err := richstreamer.StreamSimple(reader)
+		err := StreamSimple(reader)
 		if err != nil {
 			t.Errorf("Error: %v", err)
 		}

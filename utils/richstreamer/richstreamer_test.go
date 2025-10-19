@@ -1,10 +1,8 @@
-package test
+package richstreamer
 
 import (
 	"strings"
 	"testing"
-
-	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 )
 
 func TestRichStreamer(t *testing.T) {
@@ -30,7 +28,7 @@ AWS     t2.medium   2       4         -              us-west-2     0.05         
 	reader := strings.NewReader(testData)
 
 	// Test the StreamSimple function
-	err := richstreamer.StreamSimple(reader)
+	err := StreamSimple(reader)
 	if err != nil {
 		t.Errorf("Error: %v", err)
 	}

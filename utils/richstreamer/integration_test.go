@@ -1,11 +1,9 @@
-package test
+package richstreamer
 
 import (
 	"fmt"
 	"strings"
 	"testing"
-
-	"github.com/adviserlabs/cli/golang/utils/richstreamer"
 )
 
 func TestIntegration(t *testing.T) {
@@ -16,7 +14,7 @@ func TestIntegration(t *testing.T) {
 	reader := strings.NewReader(testData)
 
 	fmt.Println("About to call richstreamer.StreamSimple...")
-	err := richstreamer.StreamSimple(reader)
+	err := StreamSimple(reader)
 	if err != nil {
 		t.Errorf("Error: %v", err)
 	}
