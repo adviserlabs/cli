@@ -2,7 +2,11 @@ package richstreamer
 
 import (
 	"fmt"
+	"io"
+	"os"
 	"strings"
+
+	"github.com/charmbracelet/lipgloss"
 )
 
 // ASCII character mapping for rich tags
@@ -22,13 +26,14 @@ var progressChars = map[string]bool{
 
 // StatefulStreamer maintains state between individual line processing calls
 type StatefulStreamer struct {
+	io.Writer
 	lastProgressChar string
 	hasProgressLine  bool
 }
 
 // NewStatefulStreamer creates a new stateful line processor
-func NewStatefulStreamer() *StatefulStreamer {
-	return &StatefulStreamer{}
+func NewStatefulStreamer(w io.Writer) *StatefulStreamer {
+	return &StatefulStreamer{Writer: w}
 }
 
 // ProcessLine processes a single line and maintains progress state
@@ -43,25 +48,25 @@ func (s *StatefulStreamer) ProcessLine(line string) {
 			// Check if this should overwrite previous progress
 			if s.hasProgressLine && progressChars[char] && progressChars[s.lastProgressChar] {
 				// Overwrite the previous line
-				fmt.Printf("\r%s", display)
+				_, _ = s.Write([]byte("\r" + display))
 				// Clear any remaining characters from the previous line
-				fmt.Print("\033[K")
+				_, _ = s.Write([]byte("\033[K"))
 				s.lastProgressChar = char
 			} else {
 				// New line or different type of message
 				if s.hasProgressLine {
-					fmt.Println() // Complete the previous progress line
+					_, _ = s.Write([]byte("\n")) // Complete the previous progress line
 				}
 
 				// Output the new content
-				fmt.Print(display)
+				_, _ = s.Write([]byte(display))
 
 				// If this is a progress character, don't add newline yet
 				if progressChars[char] {
 					s.hasProgressLine = true
 					s.lastProgressChar = char
 				} else {
-					fmt.Println() // Add newline for non-progress messages
+					_, _ = s.Write([]byte("\n")) // Add newline for non-progress messages
 					s.hasProgressLine = false
 					s.lastProgressChar = ""
 				}
@@ -71,13 +76,13 @@ func (s *StatefulStreamer) ProcessLine(line string) {
 		// Regular log line - overwrite any pending progress line
 		if s.hasProgressLine {
 			// Overwrite the progress line with this regular content
-			fmt.Printf("\r")
-			displayLine(line)
+			_, _ = s.Write([]byte("\r"))
+			s.displayLine(line)
 			s.hasProgressLine = false
 			s.lastProgressChar = ""
 		} else {
 			// No pending progress, just display normally
-			displayLine(line)
+			s.displayLine(line)
 		}
 	}
 }
@@ -85,14 +90,36 @@ func (s *StatefulStreamer) ProcessLine(line string) {
 // Finish completes any pending progress line
 func (s *StatefulStreamer) Finish() {
 	if s.hasProgressLine {
-		fmt.Println()
+		_, _ = s.Write([]byte("\n"))
 		s.hasProgressLine = false
 		s.lastProgressChar = ""
 	}
 }
 
+func (s *StatefulStreamer) displayLine(line string) {
+	trimmed := strings.TrimSpace(line)
+
+	// Check for common patterns and style accordingly
+	if strings.Contains(strings.ToLower(line), "error") ||
+		strings.Contains(strings.ToLower(line), "failed") ||
+		strings.Contains(strings.ToLower(line), "exception") {
+		_, _ = s.Write([]byte(simpleErrorStyle.Render("! " + trimmed)))
+	} else if strings.HasPrefix(strings.TrimSpace(line), "✓") {
+		_, _ = s.Write([]byte(simpleSuccessStyle.Render(trimmed)))
+	} else if strings.HasPrefix(trimmed, "INFO:") {
+		// Style INFO logs differently
+		_, _ = s.Write([]byte(simpleInfoStyle.Render("I " + strings.TrimPrefix(trimmed, "INFO:"))))
+	} else if strings.HasPrefix(trimmed, "WARNING:") || strings.HasPrefix(trimmed, "WARN:") {
+		_, _ = s.Write([]byte(lipgloss.NewStyle().Foreground(lipgloss.Color("3")).Render("W " + trimmed)))
+	} else {
+		// Regular line, just print with slight styling
+		_, _ = s.Write([]byte(trimmed))
+	}
+	_, _ = s.Write([]byte("\n"))
+}
+
 // Global instance for simple usage
-var globalStreamer = NewStatefulStreamer()
+var globalStreamer = NewStatefulStreamer(os.Stdout)
 
 // ProcessLineGlobal processes a single line using the global streamer instance
 func ProcessLineGlobal(line string) {

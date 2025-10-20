@@ -2,240 +2,107 @@ package richstreamer
 
 import (
 	"bufio"
-	"fmt"
 	"io"
+	"os"
 	"regexp"
-	"strconv"
 	"strings"
 
-	"github.com/adviserlabs/cli/golang/utils/envutil"
-	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/charmbracelet/bubbles/progress"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/esdandreu/tapioca"
+	tapiocaprogress "github.com/esdandreu/tapioca/progress"
 )
+
+const maxWidth = 80
 
 // JobResult represents the outcome of a job execution
 type JobResult struct {
 	Success   bool
-	Error     error
 	ClusterID string // The cluster ID extracted from the stream, if any
+}
+
+var clusterNameRegex = regexp.MustCompile(`adviser-org-\d+-clst-(\d+)`)
+
+var execStates = map[string]float64{
+	"Running on cluster:":            0.1,
+	"Syncing files.":                 0.3,
+	"Syncing workdir":                0.5,
+	"Job submitted":                  0.8,
+	"Waiting for task resources":     0.9,
+	"Job started. Streaming logs...": 1.0,
+}
+
+var launchStates = map[string]float64{
+	"Creating cluster":               0.1, // adviser cluster create
+	"Running on cluster:":            0.1, // adviser run
+	"Verifying bucket for storage":   0.15,
+	"The cluster will be torn down":  0.2,
+	"Launching on":                   0.25,
+	"Instance is up.":                0.5,
+	"Syncing files.":                 0.75,
+	"Syncing workdir":                0.8, // adviser cluster create
+	"Mounting":                       0.8, // adviser run
+	"Setup detached.":                0.85,
+	"Job submitted":                  0.9,
+	"Waiting for task resources":     0.95,
+	"Job started. Streaming logs...": 1.0,
 }
 
 // StreamRealtime processes an HTTP response stream in real-time with stateful rich formatting
 // This handles the case where lines arrive over time and progress should overwrite
 // If clusterID is provided, enables progress tracking for cluster and job operations
 // Returns JobResult indicating if the job completed successfully based on backend messages
-func StreamRealtime(reader io.Reader, clusterID ...string) JobResult {
-	log := logger.GetLogger()
-	streamer := NewStatefulStreamer()
+func StreamRealtime(reader io.Reader, clusterID string) (*JobResult, error) {
+	program := tapioca.NewProgram(tapiocaprogress.New(progress.WithSolidFill(string(lipgloss.Color("2")))))
 	scanner := bufio.NewScanner(reader)
 
-	jobSuccessful := true
-	progress := 1 // Start at 1%
-	initializingCount := 0
-	actualClusterID := ""
-	jobID := ""
-	jobCompleted := false // Track if we've already processed job completion
-
-	// Extract cluster ID if provided
-	if len(clusterID) > 0 {
-		actualClusterID = clusterID[0]
-		log.Debug(fmt.Sprintf("StreamRealtime started with clusterID: %s", actualClusterID))
-	} else {
-		log.Debug("StreamRealtime started with unknown clusterID")
-	}
-
-	updateProgress := func(newProgress int) {
-		if actualClusterID != "" && newProgress != progress {
-			progress = newProgress
-			progressKey := fmt.Sprintf("CLUSTER_%s_PROGRESS", actualClusterID)
-			envutil.UpdateClusterValue(actualClusterID, progressKey, strconv.Itoa(progress))
-			// Debug logging
-			log.Debug(fmt.Sprintf("Progress update: %s = %d%%", progressKey, progress))
+	program.GoRun(func(_ tea.Model, _ error) {
+		// We weren't done scanning, assume Ctrl+C
+		if scanner.Scan() {
+			os.Exit(1)
 		}
+	})
+	defer program.QuitAndWait()
+
+	streamer := NewStatefulStreamer(program)
+	success := false
+
+	states := launchStates
+	if clusterID != "" {
+		states = execStates
 	}
 
-	updateJobProgress := func(newProgress int) {
-		if jobID != "" && actualClusterID != "" {
-			progressKey := fmt.Sprintf("CLUSTER_%s_JOB_%s_PROGRESS", actualClusterID, jobID)
-			log.Debug(fmt.Sprintf("Updating job progress: %s = %d%%", progressKey, newProgress))
-			err := envutil.UpdateClusterValue(actualClusterID, progressKey, strconv.Itoa(newProgress))
-			if err != nil {
-				log.Debug(fmt.Sprintf("Error updating job progress: %v", err))
-			} else {
-				log.Debug("Successfully updated job progress in cluster file")
-			}
-		} else {
-			log.Debug(fmt.Sprintf("Cannot update job progress - missing jobID (%s) or clusterID (%s)", jobID, actualClusterID))
-		}
-	}
-
-	removeJobProgress := func() {
-		if jobID != "" && actualClusterID != "" {
-			progressKey := fmt.Sprintf("CLUSTER_%s_JOB_%s_PROGRESS", actualClusterID, jobID)
-			log.Debug(fmt.Sprintf("Removing completed job progress: %s", progressKey))
-			err := envutil.RemoveClusterValue(actualClusterID, progressKey)
-			if err != nil {
-				log.Debug(fmt.Sprintf("Error removing job progress: %v", err))
-			} else {
-				log.Debug("Successfully removed completed job progress from cluster file")
-			}
-		}
-	}
-
-	// Set initial progress if we have a cluster ID
-	if actualClusterID != "" {
-		updateProgress(1)
-	}
-
-	// Process each line as it arrives
 	for scanner.Scan() {
 		line := scanner.Text()
 		streamer.ProcessLine(line)
 
+		if clusterID == "" {
+			if matches := clusterNameRegex.FindStringSubmatch(line); len(matches) == 2 {
+				clusterID = matches[1]
+				if strings.Contains(line, "Running on cluster:") {
+					states = execStates
+				}
+			}
+		}
+
 		// Track progress based on specific messages
-		lowerLine := strings.ToLower(line)
-
-		// Extract cluster ID if we don't have one yet
-		if actualClusterID == "" {
-			// First priority: Look for adviser-org-: pattern
-			if strings.Contains(lowerLine, "adviser-org-") {
-				// Extract cluster ID from adviser-org-25-clst-251 format
-				clusterNameRegex := regexp.MustCompile(`adviser-org-\d+-clst-(\d+)`)
-				if matches := clusterNameRegex.FindStringSubmatch(line); len(matches) > 1 {
-					actualClusterID = matches[1]
-					log.Debug(fmt.Sprintf("Extracted cluster ID: %s from adviser-org- line: %s", actualClusterID, line))
-					updateProgress(1) // Set initial progress now that we have an ID
+		for substring, percent := range states {
+			if strings.Contains(line, substring) {
+				program.Send(percent)
+				if percent == 1.0 {
+					success = true
 				}
-			} else {
-				// Fallback patterns (excluding the problematic 3+ digit fallback)
-				patterns := []string{
-					`(?i)(?:cluster\s*(?:id|#)\s*:?\s*)(\d+)`, // "Cluster ID: 1234"
-					`(?i)(?:cluster[-_])(\d+)`,                // "cluster-1234" or "cluster_1234"
-					`(?i)(?:id\s*:?\s*)(\d+)`,                 // "ID: 1234" or "id 1234"
-					`(?i)(?:#)(\d+)`,                          // "#1234"
-				}
-
-				for _, pattern := range patterns {
-					clusterIDRegex := regexp.MustCompile(pattern)
-					if matches := clusterIDRegex.FindStringSubmatch(line); len(matches) > 1 {
-						// Additional validation: skip if it looks like a line number (e.g., "file.py:137")
-						if !strings.Contains(line, ".py:") && !strings.Contains(line, ".go:") && !strings.Contains(line, ".java:") {
-							actualClusterID = matches[1]
-							log.Debug(fmt.Sprintf("Extracted cluster ID: %s from line: %s", actualClusterID, line))
-							updateProgress(1) // Set initial progress now that we have an ID
-							break
-						}
-					}
-				}
-			}
-		}
-
-		// Extract job ID if we don't have one yet
-		if jobID == "" && strings.Contains(lowerLine, "job submitted, id") {
-			// Look for "Job submitted, ID: Adviser-772" pattern and extract just the numeric part
-			jobIDRegex := regexp.MustCompile(`(?i)job\s+submitted,\s+id\s*:?\s*[A-Za-z]*-?(\d+)`)
-			if matches := jobIDRegex.FindStringSubmatch(line); len(matches) > 1 {
-				jobID = matches[1]
-				// Debug logging
-				log.Debug(fmt.Sprintf("Extracted job ID: %s from line: %s", jobID, line))
-				log.Debug(fmt.Sprintf("ClusterID: %s, JobID: %s - attempting job progress update", actualClusterID, jobID))
-				updateJobProgress(10) // Set initial job progress
-			} else {
-				// Debug - log when regex doesn't match
-				log.Debug(fmt.Sprintf("Job ID regex did not match line: %s", line))
-			}
-		}
-
-		// Update progress based on streaming messages
-		if strings.Contains(lowerLine, "starting cluster creation") {
-			log.Debug("Found 'starting cluster creation' - updating to 5%")
-			updateProgress(5)
-		} else if strings.Contains(lowerLine, "launch command completed") {
-			log.Debug("Found 'launch command completed' - updating to 20%")
-			updateProgress(20)
-		} else if strings.Contains(lowerLine, "is still initializing") {
-			if initializingCount == 0 {
-				// First "is still initializing" -> 30%
-				initializingCount = 1
-				updateProgress(30)
-			} else {
-				// Subsequent "is still initializing"
-				if progress < 70 {
-					// Add 10 each time until 70%
-					newProgress := progress + 10
-					if newProgress > 70 {
-						newProgress = 70
-					}
-					updateProgress(newProgress)
-					initializingCount++
-				} else if progress < 95 {
-					// After 70%, add 5 each time until 95%
-					newProgress := progress + 5
-					if newProgress > 95 {
-						newProgress = 95
-					}
-					updateProgress(newProgress)
-				}
-				// Don't increment past 95% until completion
-			}
-		} else if strings.Contains(lowerLine, "creation completed successfully") ||
-			strings.Contains(lowerLine, "cluster creation completed") ||
-			strings.Contains(lowerLine, "successfully created") {
-			updateProgress(100)
-		}
-
-		// Job progress tracking
-		if jobID != "" {
-			if strings.Contains(lowerLine, "syncing files") {
-				updateJobProgress(20)
-			} else if strings.Contains(lowerLine, "waiting for task resources") {
-				updateJobProgress(30)
-			} else if strings.Contains(lowerLine, "job started. streaming logs") {
-				updateJobProgress(35)
-			} else if strings.Contains(lowerLine, "adviser job percent complete") {
-				// Extract percentage from "Adviser job percent complete=NNN"
-				percentRegex := regexp.MustCompile(`AdviserRunner::UserJobProgress=(\d+)`)
-				if matches := percentRegex.FindStringSubmatch(line); len(matches) > 0 {
-					if percent, err := strconv.Atoi(matches[0]); err == nil {
-						jobProgress := 35 + (percent / 2) // 35 + (NNN/2)
-						if jobProgress > 90 {
-							jobProgress = 90 // Cap at 90 until job finished
-						}
-						updateJobProgress(jobProgress)
-					}
-				}
-			} else if strings.Contains(lowerLine, "job finished") {
-				updateJobProgress(90)
-			} else if strings.Contains(lowerLine, "seconds for storage sync to complete") {
-				updateJobProgress(95)
-			} else if strings.Contains(lowerLine, "storage sync wait period completed") {
-				updateJobProgress(100)
-				// Job completed successfully, remove progress entry
-				if !jobCompleted {
-					jobCompleted = true
-					removeJobProgress()
-				}
-			}
-		}
-
-		// Check for job failure indicators in the stream
-		if strings.Contains(lowerLine, "adviserrunner::userjobexitstatus=failure") || strings.Contains(lowerLine, "adviser cluster status: deleted") {
-			jobSuccessful = false
-			if !jobCompleted {
-				jobCompleted = true
-				removeJobProgress()
+				break
 			}
 		}
 	}
 
-	// Complete any pending progress line
 	streamer.Finish()
 
-	// If job failed, we might want to keep the progress as-is or mark it as failed
-	// For now, we'll leave the progress at whatever it was when it failed
-
 	if err := scanner.Err(); err != nil {
-		return JobResult{Success: false, Error: err, ClusterID: actualClusterID}
+		return nil, err
 	}
 
-	return JobResult{Success: jobSuccessful, Error: nil, ClusterID: actualClusterID}
+	return &JobResult{Success: success, ClusterID: clusterID}, nil
 }

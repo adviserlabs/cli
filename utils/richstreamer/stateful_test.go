@@ -2,6 +2,7 @@ package richstreamer
 
 import (
 	"fmt"
+	"os"
 	"testing"
 )
 
@@ -25,7 +26,7 @@ func TestStateful(t *testing.T) {
 
 	fmt.Println("=== Processing lines individually with delays ===")
 
-	streamer := NewStatefulStreamer()
+	streamer := NewStatefulStreamer(os.Stdout)
 
 	for i, line := range lines {
 		fmt.Printf("Processing line %d...\n", i+1)
