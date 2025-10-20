@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"os"
 	"regexp"
 	"strings"
 
@@ -74,7 +75,7 @@ func StreamSimple(reader io.Reader) error {
 				lastProgressEmoji = ""
 			}
 			// Display regular log line with appropriate styling
-			displayLine(line)
+			displayLine(os.Stdout, line)
 		}
 	}
 
@@ -90,25 +91,26 @@ func StreamSimple(reader io.Reader) error {
 	return nil
 }
 
-func displayLine(line string) {
+func displayLine(w io.Writer, line string) {
 	trimmed := strings.TrimSpace(line)
 
 	// Check for common patterns and style accordingly
 	if strings.Contains(strings.ToLower(line), "error") ||
 		strings.Contains(strings.ToLower(line), "failed") ||
 		strings.Contains(strings.ToLower(line), "exception") {
-		fmt.Println(simpleErrorStyle.Render("! " + trimmed))
+		_, _ = w.Write([]byte(simpleErrorStyle.Render("! " + trimmed)))
 	} else if strings.HasPrefix(strings.TrimSpace(line), "✓") {
-		fmt.Println(simpleSuccessStyle.Render(trimmed))
+		_, _ = w.Write([]byte(simpleSuccessStyle.Render(trimmed)))
 	} else if strings.HasPrefix(trimmed, "INFO:") {
 		// Style INFO logs differently
-		fmt.Println(simpleInfoStyle.Render("I " + strings.TrimPrefix(trimmed, "INFO:")))
+		_, _ = w.Write([]byte(simpleInfoStyle.Render("I " + strings.TrimPrefix(trimmed, "INFO:"))))
 	} else if strings.HasPrefix(trimmed, "WARNING:") || strings.HasPrefix(trimmed, "WARN:") {
-		fmt.Println(lipgloss.NewStyle().Foreground(lipgloss.Color("3")).Render("W " + trimmed))
+		_, _ = w.Write([]byte(lipgloss.NewStyle().Foreground(lipgloss.Color("3")).Render("W " + trimmed)))
 	} else {
 		// Regular line, just print with slight styling
-		fmt.Println(trimmed)
+		_, _ = w.Write([]byte(trimmed))
 	}
+	_, _ = w.Write([]byte("\n"))
 }
 
 // ParseRichLine extracts and formats just the rich content from a line, if any

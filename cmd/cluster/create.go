@@ -340,11 +340,10 @@ func create(cmd *cobra.Command, args []string) error {
 	}
 
 	// Stream response
-	jobResult := richstreamer.StreamRealtime(body)
-	if jobResult.Error != nil {
-		return fmt.Errorf("cluster creation failed: %v", jobResult.Error)
+	jobResult, err := richstreamer.StreamRealtime(body, "")
+	if err != nil {
+		return fmt.Errorf("cluster creation failed: %v", err)
 	}
-
 	if !jobResult.Success {
 		return fmt.Errorf("cluster creation failed")
 	}
