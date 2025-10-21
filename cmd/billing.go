@@ -374,7 +374,7 @@ func getPaymentMethods() ([]PaymentMethod, error) {
 			log.Debug(fmt.Sprintf("Get payment methods failed - Status: %d, Response: %s", resp.StatusCode, string(body)))
 			// Translate the error to a human-readable message
 			humanError := translatePaymentError(resp.StatusCode, string(body))
-			return nil, fmt.Errorf(humanError)
+			return nil, fmt.Errorf("%s", humanError)
 		}
 	}
 

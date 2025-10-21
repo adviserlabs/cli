@@ -10,7 +10,7 @@ func handleDjangoError(resp *http.Response) error {
 	m := map[string]any{}
 	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
 		// Not Found, Internal Server Error, etc.
-		return fmt.Errorf(http.StatusText(resp.StatusCode))
+		return fmt.Errorf("%s", http.StatusText(resp.StatusCode))
 	}
 
 	for _, value := range m {
