@@ -10,11 +10,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/adviserlabs/cli/golang/utils/config"
-	utils "github.com/adviserlabs/cli/golang/utils/input"
-	"github.com/adviserlabs/cli/golang/utils/logger"
-	"github.com/adviserlabs/cli/golang/utils/requestid"
-	"github.com/adviserlabs/cli/golang/utils/validation"
+	"github.com/adviserlabs/cli/pkg/config"
+	"github.com/adviserlabs/cli/pkg/input"
+	"github.com/adviserlabs/cli/pkg/logger"
+	"github.com/adviserlabs/cli/pkg/requestid"
+	"github.com/adviserlabs/cli/pkg/validation"
 )
 
 type InviteResponse struct {
@@ -56,17 +56,17 @@ func NewInviteCmd() *cobra.Command {
 
 			// Get name from flag or prompt the user
 			if name == "" {
-				nameField := utils.Field{
+				nameField := input.Field{
 					Key:    "name",
 					Prompt: "Invitee Name",
 				}
-				nameResult := utils.CollectInputFields([]utils.Field{nameField})
+				nameResult := input.CollectInputFields([]input.Field{nameField})
 				name = nameResult["name"]
 			}
 
 			// Get email from flag or prompt the user with validation
 			if email == "" {
-				emailField := utils.Field{
+				emailField := input.Field{
 					Key:    "email",
 					Prompt: "Invitee Email",
 					Validator: func(email string) bool {
@@ -75,7 +75,7 @@ func NewInviteCmd() *cobra.Command {
 					},
 					ErrorPrompt: "Please enter a valid email address",
 				}
-				emailResult := utils.CollectInputFields([]utils.Field{emailField})
+				emailResult := input.CollectInputFields([]input.Field{emailField})
 
 				// Validate and normalize the email
 				emailInfo, err := validation.ValidateEmail(emailResult["email"])

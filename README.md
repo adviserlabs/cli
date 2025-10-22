@@ -13,7 +13,7 @@ for command-line interfaces.
 Prerequisites:
 
 ```bash
-go get github.com/adviserlabs/cli/golang
+go get github.com/adviserlabs/cli
 go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
 ```
 

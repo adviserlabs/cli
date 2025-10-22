@@ -14,17 +14,17 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/adviserlabs/cli/golang/pkg/prerun"
-	"github.com/adviserlabs/cli/golang/pkg/uniqueid"
-	"github.com/adviserlabs/cli/golang/utils/cloudtypes"
-	"github.com/adviserlabs/cli/golang/utils/cloudutil"
-	"github.com/adviserlabs/cli/golang/utils/config"
-	"github.com/adviserlabs/cli/golang/utils/logger"
-	"github.com/adviserlabs/cli/golang/utils/regionutil"
-	"github.com/adviserlabs/cli/golang/utils/requestid"
-	"github.com/adviserlabs/cli/golang/utils/richstreamer"
-	"github.com/adviserlabs/cli/golang/utils/storageutil"
-	"github.com/adviserlabs/cli/golang/utils/ziputil"
+	"github.com/adviserlabs/cli/pkg/cloudtypes"
+	"github.com/adviserlabs/cli/pkg/cloudutil"
+	"github.com/adviserlabs/cli/pkg/config"
+	"github.com/adviserlabs/cli/pkg/logger"
+	"github.com/adviserlabs/cli/pkg/prerun"
+	"github.com/adviserlabs/cli/pkg/regionutil"
+	"github.com/adviserlabs/cli/pkg/requestid"
+	"github.com/adviserlabs/cli/pkg/richstreamer"
+	"github.com/adviserlabs/cli/pkg/storageutil"
+	"github.com/adviserlabs/cli/pkg/uniqueid"
+	"github.com/adviserlabs/cli/pkg/ziputil"
 )
 
 func NewRunCmd() *cobra.Command {

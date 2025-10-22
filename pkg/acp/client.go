@@ -9,8 +9,8 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/adviserlabs/cli/golang/utils/config"
-	"github.com/adviserlabs/cli/golang/utils/requestid"
+	"github.com/adviserlabs/cli/pkg/config"
+	"github.com/adviserlabs/cli/pkg/requestid"
 )
 
 type Client struct {

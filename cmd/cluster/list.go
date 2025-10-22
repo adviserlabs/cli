@@ -6,11 +6,11 @@ import (
 	"os"
 	"strings"
 
-	"github.com/adviserlabs/cli/golang/utils/cloudutil"
-	"github.com/adviserlabs/cli/golang/utils/clusterutil"
-	"github.com/adviserlabs/cli/golang/utils/logger"
-	"github.com/adviserlabs/cli/golang/utils/requestid"
-	"github.com/adviserlabs/cli/golang/utils/timeutil"
+	"github.com/adviserlabs/cli/pkg/cloudutil"
+	"github.com/adviserlabs/cli/pkg/clusterutil"
+	"github.com/adviserlabs/cli/pkg/logger"
+	"github.com/adviserlabs/cli/pkg/requestid"
+	"github.com/adviserlabs/cli/pkg/timeutil"
 	"github.com/olekukonko/tablewriter"
 	"github.com/spf13/cobra"
 )

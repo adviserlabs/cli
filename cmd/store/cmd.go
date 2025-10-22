@@ -1,7 +1,7 @@
 package store
 
 import (
-	"github.com/adviserlabs/cli/golang/pkg/prerun"
+	"github.com/adviserlabs/cli/pkg/prerun"
 	"github.com/spf13/cobra"
 )
 

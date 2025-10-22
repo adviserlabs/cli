@@ -14,7 +14,7 @@ A utility library for parsing and displaying rich text streams with interactive 
 ### Simple Usage
 
 ```go
-import "github.com/adviserlabs/cli/golang/utils/richstreamer"
+import "github.com/adviserlabs/cli/pkg/richstreamer"
 
 // Stream an HTTP response body with rich parsing
 err := richstreamer.StreamWithRichParsing(resp.Body)
@@ -41,7 +41,7 @@ finalModel, err := program.Run()
 The streamer automatically parses these rich payload types:
 
 - `<rich_init>` - Initialization messages (|)
-- `<rich_update>` - Progress updates (+)  
+- `<rich_update>` - Progress updates (+)
 - `<rich_start>` - Start notifications (>)
 - `<rich_exit>` - Completion messages (no output)
 

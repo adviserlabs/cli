@@ -6,17 +6,17 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/adviserlabs/cli/golang/pkg/acp"
-	"github.com/adviserlabs/cli/golang/pkg/uniqueid"
-	"github.com/adviserlabs/cli/golang/utils/cloudtypes"
-	"github.com/adviserlabs/cli/golang/utils/cloudutil"
-	utils "github.com/adviserlabs/cli/golang/utils/input"
-	"github.com/adviserlabs/cli/golang/utils/logger"
-	"github.com/adviserlabs/cli/golang/utils/regionutil"
-	"github.com/adviserlabs/cli/golang/utils/richstreamer"
-	"github.com/adviserlabs/cli/golang/utils/storageutil"
-	"github.com/adviserlabs/cli/golang/utils/validation"
-	"github.com/adviserlabs/cli/golang/utils/ziputil"
+	"github.com/adviserlabs/cli/pkg/acp"
+	"github.com/adviserlabs/cli/pkg/cloudtypes"
+	"github.com/adviserlabs/cli/pkg/cloudutil"
+	"github.com/adviserlabs/cli/pkg/input"
+	"github.com/adviserlabs/cli/pkg/logger"
+	"github.com/adviserlabs/cli/pkg/regionutil"
+	"github.com/adviserlabs/cli/pkg/richstreamer"
+	"github.com/adviserlabs/cli/pkg/storageutil"
+	"github.com/adviserlabs/cli/pkg/uniqueid"
+	"github.com/adviserlabs/cli/pkg/validation"
+	"github.com/adviserlabs/cli/pkg/ziputil"
 	"github.com/spf13/cobra"
 )
 
@@ -61,13 +61,13 @@ func create(cmd *cobra.Command, args []string) error {
 	numNodes, _ := cmd.Flags().GetInt("num-nodes")
 
 	// Only prompt for values that weren't provided as flags
-	fields := []utils.Field{}
+	fields := []input.Field{}
 
 	// First, collect the cloud provider if it wasn't provided as a flag
 	cloudValue := cloud
 	if cloudValue == "" {
 		// If cloud wasn't provided as a flag, collect it interactively first
-		cloudFields := []utils.Field{
+		cloudFields := []input.Field{
 			{
 				Key:    "cloud",
 				Prompt: "Cloud provider",
@@ -80,13 +80,13 @@ func create(cmd *cobra.Command, args []string) error {
 			},
 		}
 
-		cloudInfo := utils.CollectInputFields(cloudFields)
+		cloudInfo := input.CollectInputFields(cloudFields)
 		cloudValue = cloudutil.NormalizeCloudProvider(cloudInfo["cloud"])
 	}
 
 	// Now prompt for region with appropriate default based on selected cloud provider
 	if region == "" {
-		fields = append(fields, utils.Field{
+		fields = append(fields, input.Field{
 			Key:     "region",
 			Prompt:  fmt.Sprintf("Region for %s", cloudValue),
 			Default: regionutil.GetDefaultRegion(cloudValue),
@@ -114,7 +114,7 @@ func create(cmd *cobra.Command, args []string) error {
 		}
 
 		// Create the input field with cloud-specific instance types
-		fields = append(fields, utils.Field{
+		fields = append(fields, input.Field{
 			Key:        "instanceType",
 			Prompt:     "Instance type",
 			PreMessage: fmt.Sprintf("Suggestions for %s:%s", cloudValue, instanceTypesList),
@@ -128,7 +128,7 @@ func create(cmd *cobra.Command, args []string) error {
 	}
 
 	if workDir == "" {
-		fields = append(fields, utils.Field{
+		fields = append(fields, input.Field{
 			Key:     "workDir",
 			Prompt:  "Working directory",
 			Default: ".",
@@ -164,7 +164,7 @@ func create(cmd *cobra.Command, args []string) error {
 			defaultSetup = "go mod download"
 		}
 
-		fields = append(fields, utils.Field{
+		fields = append(fields, input.Field{
 			Key:     "setup",
 			Prompt:  "Cluster Setup Cmd",
 			Default: defaultSetup,
@@ -174,7 +174,7 @@ func create(cmd *cobra.Command, args []string) error {
 	// Collect any missing values interactively
 	clusterCreateInfo := make(map[string]string)
 	if len(fields) > 0 {
-		clusterCreateInfo = utils.CollectInputFields(fields)
+		clusterCreateInfo = input.CollectInputFields(fields)
 	}
 
 	// Set values from flags that were provided

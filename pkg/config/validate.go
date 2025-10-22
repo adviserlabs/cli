@@ -8,7 +8,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/pkg/logger"
 )
 
 type AccessKeyResponse struct {

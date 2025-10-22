@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/adviserlabs/cli/golang/utils/config"
+	"github.com/adviserlabs/cli/pkg/config"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/spf13/cobra"
 )

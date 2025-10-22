@@ -3,7 +3,7 @@ package store
 import (
 	"fmt"
 
-	"github.com/adviserlabs/cli/golang/pkg/acp"
+	"github.com/adviserlabs/cli/pkg/acp"
 	"github.com/spf13/cobra"
 )
 
