@@ -7,7 +7,7 @@ SHELL := /bin/bash
 BINARY_NAME=adviser
 BUILD_DIR=build
 SRC_DIR=.
-PACKAGE_PATH=github.com/adviserlabs/cli/golang
+PACKAGE_PATH=github.com/adviserlabs/cli
 CODE_SIGN_TOOL=./lib/code_sign_tool-1.3.2.jar
 
 # Set the default goal when make is run without arguments

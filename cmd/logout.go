@@ -9,9 +9,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/adviserlabs/cli/golang/utils/config"
-	"github.com/adviserlabs/cli/golang/utils/logger"
-	"github.com/adviserlabs/cli/golang/utils/requestid"
+	"github.com/adviserlabs/cli/pkg/config"
+	"github.com/adviserlabs/cli/pkg/logger"
+	"github.com/adviserlabs/cli/pkg/requestid"
 )
 
 func NewLogoutCmd() *cobra.Command {

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/pkg/logger"
 )
 
 // CalculateDuration computes the duration string from start and end timestamps

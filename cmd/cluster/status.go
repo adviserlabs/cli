@@ -9,10 +9,10 @@ import (
 	"os"
 	"strings"
 
-	"github.com/adviserlabs/cli/golang/utils/clusterutil"
-	"github.com/adviserlabs/cli/golang/utils/config"
-	"github.com/adviserlabs/cli/golang/utils/logger"
-	"github.com/adviserlabs/cli/golang/utils/requestid"
+	"github.com/adviserlabs/cli/pkg/clusterutil"
+	"github.com/adviserlabs/cli/pkg/config"
+	"github.com/adviserlabs/cli/pkg/logger"
+	"github.com/adviserlabs/cli/pkg/requestid"
 	"github.com/spf13/cobra"
 )
 

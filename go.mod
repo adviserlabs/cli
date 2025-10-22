@@ -1,4 +1,4 @@
-module github.com/adviserlabs/cli/golang
+module github.com/adviserlabs/cli
 
 go 1.24.8
 

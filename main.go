@@ -7,13 +7,13 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
 
-	"github.com/adviserlabs/cli/golang/cmd"
-	"github.com/adviserlabs/cli/golang/cmd/cluster"
-	"github.com/adviserlabs/cli/golang/cmd/job"
-	"github.com/adviserlabs/cli/golang/cmd/store"
-	"github.com/adviserlabs/cli/golang/utils/config"
-	"github.com/adviserlabs/cli/golang/utils/logger"
-	"github.com/adviserlabs/cli/golang/utils/requestid"
+	"github.com/adviserlabs/cli/cmd"
+	"github.com/adviserlabs/cli/cmd/cluster"
+	"github.com/adviserlabs/cli/cmd/job"
+	"github.com/adviserlabs/cli/cmd/store"
+	"github.com/adviserlabs/cli/pkg/config"
+	"github.com/adviserlabs/cli/pkg/logger"
+	"github.com/adviserlabs/cli/pkg/requestid"
 )
 
 func main() {

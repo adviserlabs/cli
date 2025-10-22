@@ -1,7 +1,7 @@
 package cmd
 
 import (
-	"github.com/adviserlabs/cli/golang/utils/logger"
+	"github.com/adviserlabs/cli/pkg/logger"
 	"github.com/spf13/cobra"
 )
 

@@ -12,11 +12,11 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	"github.com/adviserlabs/cli/golang/utils/config"
-	utils "github.com/adviserlabs/cli/golang/utils/input"
-	"github.com/adviserlabs/cli/golang/utils/logger"
-	"github.com/adviserlabs/cli/golang/utils/requestid"
-	"github.com/adviserlabs/cli/golang/utils/validation"
+	"github.com/adviserlabs/cli/pkg/config"
+	"github.com/adviserlabs/cli/pkg/input"
+	"github.com/adviserlabs/cli/pkg/logger"
+	"github.com/adviserlabs/cli/pkg/requestid"
+	"github.com/adviserlabs/cli/pkg/validation"
 )
 
 type LoginResponse struct {
@@ -133,7 +133,7 @@ func NewLoginCmd() *cobra.Command {
 			cachedEmail := config.GetString(config.DefaultCustEmail)
 
 			// Create field for email input
-			emailField := utils.Field{
+			emailField := input.Field{
 				Key:    "email",
 				Prompt: "Enter your email",
 				Validator: func(email string) bool {
@@ -152,7 +152,7 @@ func NewLoginCmd() *cobra.Command {
 				emailField.Default = cachedEmail
 			}
 
-			emailResult := utils.CollectInputFields([]utils.Field{emailField})
+			emailResult := input.CollectInputFields([]input.Field{emailField})
 			email := emailResult["email"]
 
 			// If email is blank and we have a cached email, use the cached one

@@ -3,8 +3,8 @@ package validation
 import (
 	"strings"
 
-	"github.com/adviserlabs/cli/golang/utils/logger"
-	"github.com/adviserlabs/cli/golang/utils/requestid"
+	"github.com/adviserlabs/cli/pkg/logger"
+	"github.com/adviserlabs/cli/pkg/requestid"
 )
 
 // ValidateSetupCommand checks for common issues in setup commands and logs warnings

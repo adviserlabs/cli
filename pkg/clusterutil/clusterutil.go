@@ -9,11 +9,11 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/adviserlabs/cli/golang/pkg/acp"
-	"github.com/adviserlabs/cli/golang/utils/config"
-	"github.com/adviserlabs/cli/golang/utils/htmlutil"
-	"github.com/adviserlabs/cli/golang/utils/logger"
-	"github.com/adviserlabs/cli/golang/utils/requestid"
+	"github.com/adviserlabs/cli/pkg/acp"
+	"github.com/adviserlabs/cli/pkg/config"
+	"github.com/adviserlabs/cli/pkg/htmlutil"
+	"github.com/adviserlabs/cli/pkg/logger"
+	"github.com/adviserlabs/cli/pkg/requestid"
 )
 
 // ListClusters retrieves and optionally filters clusters for the current user.

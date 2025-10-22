@@ -12,11 +12,11 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	"github.com/adviserlabs/cli/golang/utils/config"
-	utils "github.com/adviserlabs/cli/golang/utils/input"
-	"github.com/adviserlabs/cli/golang/utils/logger"
-	"github.com/adviserlabs/cli/golang/utils/requestid"
-	"github.com/adviserlabs/cli/golang/utils/validation"
+	"github.com/adviserlabs/cli/pkg/config"
+	"github.com/adviserlabs/cli/pkg/input"
+	"github.com/adviserlabs/cli/pkg/logger"
+	"github.com/adviserlabs/cli/pkg/requestid"
+	"github.com/adviserlabs/cli/pkg/validation"
 )
 
 func NewSignupCmd() *cobra.Command {
@@ -41,7 +41,7 @@ func NewSignupCmd() *cobra.Command {
 			fmt.Println("1. Personal Information")
 
 			// Collect name and email using improved input system
-			personalFields := []utils.Field{
+			personalFields := []input.Field{
 				{
 					Key:    "name",
 					Prompt: "Enter your name",
@@ -57,7 +57,7 @@ func NewSignupCmd() *cobra.Command {
 				},
 			}
 
-			personalInfo := utils.CollectInputFields(personalFields)
+			personalInfo := input.CollectInputFields(personalFields)
 			userSignupInfo["name"] = personalInfo["name"]
 
 			// Validate and normalize the email
@@ -126,7 +126,7 @@ func NewSignupCmd() *cobra.Command {
 
 			orgNameRegex := regexp.MustCompile(`^[a-zA-Z0-9\ \-\,\.\"\'\(\)\!\:]*$`)
 
-			orgField := utils.Field{
+			orgField := input.Field{
 				Key:    "organization",
 				Prompt: "Enter your organization",
 				Validator: func(org string) bool {
@@ -138,7 +138,7 @@ func NewSignupCmd() *cobra.Command {
 				ErrorPrompt: "32 or fewer characters, letters, numbers, dashes, quotes, dots, and commas only, please!",
 			}
 
-			orgInfo := utils.CollectInputFields([]utils.Field{orgField})
+			orgInfo := input.CollectInputFields([]input.Field{orgField})
 			userSignupInfo["organization"] = orgInfo["organization"]
 
 			// 4. Finalizing signup
