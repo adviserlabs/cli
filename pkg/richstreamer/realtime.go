@@ -14,8 +14,6 @@ import (
 	tapiocaprogress "github.com/esdandreu/tapioca/progress"
 )
 
-const maxWidth = 80
-
 // JobResult represents the outcome of a job execution
 type JobResult struct {
 	Success   bool
@@ -25,7 +23,7 @@ type JobResult struct {
 var clusterNameRegex = regexp.MustCompile(`adviser-org-\d+-clst-(\d+)`)
 
 var execStates = map[string]float64{
-	"Running on cluster:":            0.1,
+	"Running on cluster":             0.1,
 	"Syncing files.":                 0.3,
 	"Syncing workdir":                0.5,
 	"Job submitted":                  0.8,
@@ -35,7 +33,7 @@ var execStates = map[string]float64{
 
 var launchStates = map[string]float64{
 	"Creating cluster":               0.1, // adviser cluster create
-	"Running on cluster:":            0.1, // adviser run
+	"Creating temporary cluster":     0.1, // adviser run
 	"Verifying bucket for storage":   0.15,
 	"The cluster will be torn down":  0.2,
 	"Launching on":                   0.25,
