@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -32,7 +31,7 @@ func newDownloadCmd() *cobra.Command {
 		Run:   download,
 	}
 
-	cmd.Flags().String("destination", "output", "Destination directory to save downloaded files")
+	cmd.Flags().String("destination", "adviser_output", "Destination directory to save downloaded files")
 
 	return cmd
 }
@@ -51,17 +50,6 @@ func download(cmd *cobra.Command, args []string) {
 			log.Error(requestid.FormatError(fmt.Sprintf("Failed to create destination directory: %v", err)))
 			return
 		}
-	}
-
-	// Check if the destination directory is empty
-	isEmpty, err := dirutil.IsDirEmpty(destination)
-	if err != nil {
-		log.Error(requestid.FormatError(fmt.Sprintf("Failed to read destination directory: %v", err)))
-		return
-	}
-	if !isEmpty {
-		log.Error(requestid.FormatError(fmt.Sprintf("Destination directory '%s' on local workstation is not empty. Please set a different destination directory using the --destination flag or clear the existing directory.", destination)))
-		return
 	}
 
 	// Get backend URL from environment or use default
@@ -145,7 +133,7 @@ func download(cmd *cobra.Command, args []string) {
 		os.Setenv("AWS_SESSION_TOKEN", config.GetString(config.AWSSessionToken))
 
 		// Download files from S3
-		bucketName := fmt.Sprintf("%v", job["bucket_name"])
+		bucketName := fmt.Sprintf("%v", job["cluster_name"])
 
 		log.Debug(fmt.Sprintf("Downloading from AWS S3 bucket: %s", bucketName))
 
@@ -179,13 +167,12 @@ func download(cmd *cobra.Command, args []string) {
 				// Get the relative path and create directories if needed
 				key := *obj.Key
 
-				// Skip files named exactly "Adviser_Output_Directory"
-				if filepath.Base(key) == "Adviser_Output_Directory" {
-					log.Debug(fmt.Sprintf("Skipping file: %s (exact match 'Adviser_Output_Directory')", key))
+				// Only get results from current job, skip directories
+				if !strings.HasPrefix(key, jobID) || strings.HasSuffix(key, "/") {
 					continue
 				}
 
-				objectNames = append(objectNames, *obj.Key)
+				objectNames = append(objectNames, key)
 
 				destPath := fmt.Sprintf("%s/%s", destination, key)
 
@@ -247,100 +234,102 @@ func download(cmd *cobra.Command, args []string) {
 			bucketRegionPattern := regexp.MustCompile(`bucket is in '([^']+)' region`)
 			matches := bucketRegionPattern.FindStringSubmatch(errStr)
 
-			if len(matches) >= 2 && strings.Contains(errStr, "BucketRegionError") {
-				correctRegion := matches[1]
-				log.Warning(requestid.FormatWarning(fmt.Sprintf("Job region '%s' was incorrect. Bucket is actually in '%s' region. Retrying with correct region.", jobRegion, correctRegion)))
-
-				// Create new session with correct region
-				retrySession, retryErr := session.NewSession(&aws.Config{
-					Region: aws.String(correctRegion),
-				})
-				if retryErr != nil {
-					log.Error(requestid.FormatError(fmt.Sprintf("Failed to create AWS session with correct region %s: %v", correctRegion, retryErr)))
-					return
-				}
-
-				// Create new S3 service client with correct region
-				retrySvc := s3.New(retrySession)
-
-				// Retry the operation
-				var retryTotalObjects int
-				var retryObjectNames []string
-				err = retrySvc.ListObjectsV2Pages(&s3.ListObjectsV2Input{
-					Bucket: aws.String(bucketName),
-				}, func(page *s3.ListObjectsV2Output, lastPage bool) bool {
-					log.Debug(fmt.Sprintf("S3 retry page contains %d objects", len(page.Contents)))
-					for _, obj := range page.Contents {
-						retryTotalObjects++
-						retryObjectNames = append(retryObjectNames, *obj.Key)
-						// Get the relative path and create directories if needed
-						key := *obj.Key
-						destPath := fmt.Sprintf("%s/%s", destination, key)
-
-						// Create parent directories if they don't exist
-						dir := destPath[:strings.LastIndex(destPath, "/")]
-						if dir != "" {
-							if err := os.MkdirAll(dir, 0755); err != nil {
-								log.Error(requestid.FormatError(fmt.Sprintf("Failed to create directory %s: %v", dir, err)))
-								continue
-							}
-						}
-
-						// Create a new file for downloading
-						file, err := os.Create(destPath)
-						if err != nil {
-							log.Error(requestid.FormatError(fmt.Sprintf("Failed to create file %s: %v", destPath, err)))
-							continue
-						}
-
-						// Download the S3 object content to the file
-						result, err := retrySvc.GetObject(&s3.GetObjectInput{
-							Bucket: aws.String(bucketName),
-							Key:    aws.String(key),
-						})
-
-						// If object retrieval fails, log and continue with next object
-						if err != nil {
-							file.Close()
-							log.Error(requestid.FormatError(fmt.Sprintf("Failed to download %s: %v", key, err)))
-							continue
-						}
-
-						// Copy the S3 object content to the local file
-						_, err = io.Copy(file, result.Body)
-						result.Body.Close()
-						file.Close()
-
-						if err != nil {
-							log.Error(requestid.FormatError(fmt.Sprintf("Failed to save %s: %v", key, err)))
-							continue
-						}
-
-						log.Debug(fmt.Sprintf("Downloaded: %s", key))
-					}
-					return true // Continue pagination
-				})
-
-				// Debug output for retry operation
-				log.Debug(fmt.Sprintf("S3 retry bucket scan complete. Found %d total objects: %v", retryTotalObjects, retryObjectNames))
-				if retryTotalObjects == 0 {
-					log.Warning(requestid.FormatWarning("No objects found in S3 bucket during retry - the bucket appears to be empty"))
-				}
-
-				if err != nil {
-					log.Error(requestid.FormatError(fmt.Sprintf("Failed to list objects in bucket %s even with correct region %s: %v", bucketName, correctRegion, err)))
-					return
-				}
-			} else {
+			if len(matches) < 2 || !strings.Contains(errStr, "BucketRegionError") {
 				log.Error(requestid.FormatError(fmt.Sprintf("Failed to list objects in bucket %s: %v", bucketName, err)))
+				return
+			}
+
+			correctRegion := matches[1]
+			log.Warning(requestid.FormatWarning(fmt.Sprintf("Job region '%s' was incorrect. Bucket is actually in '%s' region. Retrying with correct region.", jobRegion, correctRegion)))
+
+			// Create new session with correct region
+			retrySession, retryErr := session.NewSession(&aws.Config{
+				Region: aws.String(correctRegion),
+			})
+			if retryErr != nil {
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create AWS session with correct region %s: %v", correctRegion, retryErr)))
+				return
+			}
+
+			// Create new S3 service client with correct region
+			retrySvc := s3.New(retrySession)
+
+			// Retry the operation
+			var retryTotalObjects int
+			var retryObjectNames []string
+			err = retrySvc.ListObjectsV2Pages(&s3.ListObjectsV2Input{
+				Bucket: aws.String(bucketName),
+			}, func(page *s3.ListObjectsV2Output, lastPage bool) bool {
+				log.Debug(fmt.Sprintf("S3 retry page contains %d objects", len(page.Contents)))
+				for _, obj := range page.Contents {
+					retryTotalObjects++
+					retryObjectNames = append(retryObjectNames, *obj.Key)
+					// Get the relative path and create directories if needed
+					key := *obj.Key
+					destPath := fmt.Sprintf("%s/%s", destination, key)
+
+					// Create parent directories if they don't exist
+					dir := destPath[:strings.LastIndex(destPath, "/")]
+					if dir != "" {
+						if err := os.MkdirAll(dir, 0755); err != nil {
+							log.Error(requestid.FormatError(fmt.Sprintf("Failed to create directory %s: %v", dir, err)))
+							continue
+						}
+					}
+
+					// Create a new file for downloading
+					file, err := os.Create(destPath)
+					if err != nil {
+						log.Error(requestid.FormatError(fmt.Sprintf("Failed to create file %s: %v", destPath, err)))
+						continue
+					}
+
+					// Download the S3 object content to the file
+					result, err := retrySvc.GetObject(&s3.GetObjectInput{
+						Bucket: aws.String(bucketName),
+						Key:    aws.String(key),
+					})
+
+					// If object retrieval fails, log and continue with next object
+					if err != nil {
+						file.Close()
+						log.Error(requestid.FormatError(fmt.Sprintf("Failed to download %s: %v", key, err)))
+						continue
+					}
+
+					// Copy the S3 object content to the local file
+					_, err = io.Copy(file, result.Body)
+					result.Body.Close()
+					file.Close()
+
+					if err != nil {
+						log.Error(requestid.FormatError(fmt.Sprintf("Failed to save %s: %v", key, err)))
+						continue
+					}
+
+					log.Debug(fmt.Sprintf("Downloaded: %s", key))
+				}
+				return true // Continue pagination
+			})
+
+			// Debug output for retry operation
+			log.Debug(fmt.Sprintf("S3 retry bucket scan complete. Found %d total objects: %v", retryTotalObjects, retryObjectNames))
+			if retryTotalObjects == 0 {
+				log.Warning(requestid.FormatWarning("No objects found in S3 bucket during retry - the bucket appears to be empty"))
+			}
+
+			if err != nil {
+				log.Error(requestid.FormatError(fmt.Sprintf("Failed to list objects in bucket %s even with correct region %s: %v", bucketName, correctRegion, err)))
 				return
 			}
 		}
 
-		if len(objectNames) > 0 {
-			log.Info(fmt.Sprintf("Received %d objects from AWS storage to local directory '%s'.", len(objectNames), destination))
-		} else {
+		if len(objectNames) == 0 {
 			log.Info(fmt.Sprintf("No files to download from S3 bucket %s - bucket is empty", bucketName))
+		} else if len(objectNames) == 1 {
+			log.Info(fmt.Sprintf("Received 1 file from AWS storage to local directory '%s'.", destination))
+		} else {
+			log.Info(fmt.Sprintf("Received %d files from AWS storage to local directory '%s'.", len(objectNames), destination))
 		}
 	} else if cloud == "azure" {
 		// Get Azure credentials from backend

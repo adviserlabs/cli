@@ -1,3 +1,4 @@
+adviser_output/
 build/
 .env
 .DS_Store

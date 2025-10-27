@@ -38,7 +38,6 @@ func NewRunCmd() *cobra.Command {
 	}
 
 	cmd.Flags().String("workdir", ".", "Working directory for the task")
-	cmd.Flags().String("mount", "", "Directory to mount for output of your job")
 	cmd.Flags().String("cloud", "", "Cloud provider (AWS, GCP, Azure)")
 	cmd.Flags().String("region", "", "Region to use for cloud provider")
 	cmd.Flags().String("instance-type", "", "Instance type to use if creating a cluster")
@@ -61,7 +60,6 @@ func run(cmd *cobra.Command, args []string) {
 
 	// Get values from flags
 	workdir, _ := cmd.Flags().GetString("workdir")
-	mount, _ := cmd.Flags().GetString("mount")
 	cloudRaw, _ := cmd.Flags().GetString("cloud")
 	// Normalize cloud provider
 	cloud := cloudutil.NormalizeCloudProvider(cloudRaw)
@@ -149,7 +147,7 @@ func run(cmd *cobra.Command, args []string) {
 		}
 	}
 
-	ok, err := executeJobWithCluster(clusterID, commandToRun, workdir, mount, storageType, storageSizeStr, nodeOSImageID, stores, numNodes, container, containerImageURI, registryUsername, registryPassword, cloud, region, instanceType)
+	ok, err := executeJobWithCluster(clusterID, commandToRun, workdir, storageType, storageSizeStr, nodeOSImageID, stores, numNodes, container, containerImageURI, registryUsername, registryPassword, cloud, region, instanceType)
 	if err != nil {
 		log.Error(requestid.FormatError(err.Error()))
 	} else if ok {
@@ -158,7 +156,7 @@ func run(cmd *cobra.Command, args []string) {
 }
 
 // executeJobWithCluster attempts to execute a job with the given cluster and parameters
-func executeJobWithCluster(clusterID, run, workdir, mount, storageType, storageSizeStr, nodeOSImageID string, stores []string, numNodes int, container bool, containerImageURI, registryUsername, registryPassword, cloud, region, instanceType string) (bool, error) {
+func executeJobWithCluster(clusterID, run, workdir, storageType, storageSizeStr, nodeOSImageID string, stores []string, numNodes int, container bool, containerImageURI, registryUsername, registryPassword, cloud, region, instanceType string) (bool, error) {
 	log := logger.GetLogger()
 
 	zipPath := filepath.Join(os.TempDir(), fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueid.Generate()))
@@ -187,14 +185,11 @@ func executeJobWithCluster(clusterID, run, workdir, mount, storageType, storageS
 	writer := multipart.NewWriter(&buf)
 
 	// Add form fields
-	log.Debug(fmt.Sprintf("Adding form fields - cluster_id: %s, run: %s, mount: %s, storage_type: %s", clusterID, run, mount, storageType))
+	log.Debug(fmt.Sprintf("Adding form fields - cluster_id: %s, run: %s, storage_type: %s", clusterID, run, storageType))
 	if clusterID != "" {
 		writer.WriteField("cluster_id", clusterID)
 	}
 	writer.WriteField("run", run)
-	if mount != "" {
-		writer.WriteField("mount", mount)
-	}
 	writer.WriteField("storage_type", storageType)
 	if storageSize > 0 {
 		log.Debug(fmt.Sprintf("Adding storage_size: %d bytes", storageSize))
