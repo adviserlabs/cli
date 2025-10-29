@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -129,57 +130,66 @@ func NewLoginCmd() *cobra.Command {
 			// Get email with validation
 			userLoginInfo := make(map[string]string)
 
-			// Check for cached email
-			cachedEmail := config.GetString(config.DefaultCustEmail)
+			username := os.Getenv("ADVISER_USERNAME")
+			password := os.Getenv("ADVISER_PASSWORD")
 
-			// Create field for email input
-			emailField := input.Field{
-				Key:    "email",
-				Prompt: "Enter your email",
-				Validator: func(email string) bool {
-					// If email is blank and we have a cached email, allow it
-					if email == "" && cachedEmail != "" {
-						return true
-					}
-					_, err := validation.ValidateEmail(email)
-					return err == nil
-				},
-				ErrorPrompt: "Please enter a valid email address",
-			}
+			if username != "" {
+				log.Info(fmt.Sprintf("ADVISER_USERNAME=%s", username))
+			} else {
+				// Check for cached email
+				cachedEmail := config.GetString(config.DefaultCustEmail)
 
-			if cachedEmail != "" {
-				emailField.Prompt = fmt.Sprintf("Enter your email (leave blank for %s)", cachedEmail)
-				emailField.Default = cachedEmail
-			}
+				// Create field for email input
+				emailField := input.Field{
+					Key:    "email",
+					Prompt: "Enter your email",
+					Validator: func(email string) bool {
+						// If email is blank and we have a cached email, allow it
+						if email == "" && cachedEmail != "" {
+							return true
+						}
+						_, err := validation.ValidateEmail(email)
+						return err == nil
+					},
+					ErrorPrompt: "Please enter a valid email address",
+				}
 
-			emailResult := input.CollectInputFields([]input.Field{emailField})
-			email := emailResult["email"]
+				if cachedEmail != "" {
+					emailField.Prompt = fmt.Sprintf("Enter your email (leave blank for %s)", cachedEmail)
+					emailField.Default = cachedEmail
+				}
 
-			// If email is blank and we have a cached email, use the cached one
-			if email == "" && cachedEmail != "" {
-				email = cachedEmail
-				fmt.Printf("Using cached email: %s\n", email)
+				username = input.CollectInputFields([]input.Field{emailField})["email"]
+
+				// If email is blank and we have a cached email, use the cached one
+				if username == "" && cachedEmail != "" {
+					username = cachedEmail
+					log.Info(fmt.Sprintf("Using cached email: %s", username))
+				}
 			}
 
 			// Validate and normalize the email
-			emailInfo, err := validation.ValidateEmail(email)
+			emailInfo, err := validation.ValidateEmail(username)
 			if err != nil {
 				log.Error(requestid.FormatError(fmt.Sprintf("Email validation failed: %v", err)))
 				return
 			}
-
 			userLoginInfo["email"] = emailInfo.Normalized
 
-			// Get password (hidden input)
-			fmt.Print("Enter your password: ")
-			passwordBytes, err := term.ReadPassword(int(os.Stdin.Fd()))
-			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Error reading password: %v", err)))
-				return
+			if password != "" {
+				log.Info(fmt.Sprintf("ADVISER_PASSWORD=%s", strings.Repeat("*", 8)))
+			} else {
+				// Get password (hidden input)
+				fmt.Print("Enter your password: ")
+				passwordBytes, err := term.ReadPassword(int(os.Stdin.Fd()))
+				if err != nil {
+					log.Error(requestid.FormatError(fmt.Sprintf("Error reading password: %v", err)))
+					return
+				}
+				fmt.Println() // Add newline after password input
+				password = string(passwordBytes)
 			}
-			fmt.Println() // Add newline after password input
-
-			userLoginInfo["password"] = string(passwordBytes)
+			userLoginInfo["password"] = password
 
 			// Prepare request body
 			jsonData, err := json.Marshal(userLoginInfo)
