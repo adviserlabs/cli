@@ -10,9 +10,9 @@ import (
 	"github.com/charmbracelet/bubbles/progress"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/term"
 	"github.com/esdandreu/tapioca"
 	tapiocaprogress "github.com/esdandreu/tapioca/progress"
+	"golang.org/x/term"
 )
 
 // JobResult represents the outcome of a job execution
@@ -56,7 +56,7 @@ func StreamRealtime(reader io.Reader, clusterID string) (*JobResult, error) {
 	var program *tapioca.Program
 	scanner := bufio.NewScanner(reader)
 
-	if term.IsTerminal(os.Stdout.Fd()) {
+	if term.IsTerminal(int(os.Stdout.Fd())) {
 		program = tapioca.NewProgram(tapiocaprogress.New(progress.WithSolidFill(string(lipgloss.Color("2")))))
 		defer program.QuitAndWait()
 
