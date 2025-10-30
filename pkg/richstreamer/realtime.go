@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/bubbles/progress"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/term"
 	"github.com/esdandreu/tapioca"
 	tapiocaprogress "github.com/esdandreu/tapioca/progress"
 )
@@ -52,18 +53,27 @@ var launchStates = map[string]float64{
 // If clusterID is provided, enables progress tracking for cluster and job operations
 // Returns JobResult indicating if the job completed successfully based on backend messages
 func StreamRealtime(reader io.Reader, clusterID string) (*JobResult, error) {
-	program := tapioca.NewProgram(tapiocaprogress.New(progress.WithSolidFill(string(lipgloss.Color("2")))))
+	var program *tapioca.Program
 	scanner := bufio.NewScanner(reader)
 
-	program.GoRun(func(_ tea.Model, _ error) {
-		// We weren't done scanning, assume Ctrl+C
-		if scanner.Scan() {
-			os.Exit(1)
-		}
-	})
-	defer program.QuitAndWait()
+	if term.IsTerminal(os.Stdout.Fd()) {
+		program = tapioca.NewProgram(tapiocaprogress.New(progress.WithSolidFill(string(lipgloss.Color("2")))))
+		defer program.QuitAndWait()
 
-	streamer := NewStatefulStreamer(program)
+		program.GoRun(func(_ tea.Model, _ error) {
+			// We weren't done scanning, assume Ctrl+C
+			if scanner.Scan() {
+				os.Exit(1)
+			}
+		})
+	}
+
+	var w io.Writer = os.Stdout
+	if program != nil {
+		w = program
+	}
+
+	streamer := NewStatefulStreamer(w)
 	success := false
 
 	states := launchStates
@@ -87,7 +97,9 @@ func StreamRealtime(reader io.Reader, clusterID string) (*JobResult, error) {
 		// Track progress based on specific messages
 		for substring, percent := range states {
 			if strings.Contains(line, substring) {
-				program.Send(percent)
+				if program != nil {
+					program.Send(percent)
+				}
 				if percent == 1.0 {
 					success = true
 				}
