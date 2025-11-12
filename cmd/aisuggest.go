@@ -339,7 +339,7 @@ func NewAISuggestCmd() *cobra.Command {
 				return
 			}
 
-			log.Info(fmt.Sprintf("Workdir analysis complete:"))
+			log.Info("Workdir analysis complete:")
 			log.Info(fmt.Sprintf("- Workdir size: %d KB", workdirSize/1024))
 			log.Info(fmt.Sprintf("- Dataset size: %d KB", datasetSize/1024))
 			log.Info(fmt.Sprintf("- Code size: %d KB", codeSize/1024))

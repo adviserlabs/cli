@@ -29,7 +29,7 @@ import (
 
 func NewRunCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:     "run [command]",
+		Use:     "run <command>",
 		Short:   "Run a job",
 		Long:    "Run a job on an available cluster",
 		Args:    cobra.MinimumNArgs(1),
@@ -307,6 +307,10 @@ func executeJobWithCluster(clusterID, run, workdir, storageType, storageSizeStr,
 	jobResult, err := richstreamer.StreamRealtime(runResp.Body, clusterID)
 	if err != nil {
 		return false, fmt.Errorf("error streaming response: %v", err)
+	}
+
+	if jobResult.Success && jobResult.JobID != "" {
+		log.Info(fmt.Sprintf("Download the adviser_output directory for this job with `adviser job download %s`", jobResult.JobID))
 	}
 
 	return jobResult.Success, nil
