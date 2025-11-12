@@ -18,10 +18,14 @@ import (
 // JobResult represents the outcome of a job execution
 type JobResult struct {
 	Success   bool
-	ClusterID string // The cluster ID extracted from the stream, if any
+	ClusterID string // Extracted from the stream
+	JobID     string // Extracted from the stream
 }
 
-var clusterNameRegex = regexp.MustCompile(`adviser-org-\d+-clst-(\d+)`)
+var (
+	clusterIDRegex = regexp.MustCompile(`adviser-org-\d+-clst-(\d+)`)
+	jobIDRegex     = regexp.MustCompile(`Job (\d+):`)
+)
 
 var execStates = map[string]float64{
 	"Running on cluster":             0.1,
@@ -81,16 +85,24 @@ func StreamRealtime(reader io.Reader, clusterID string) (*JobResult, error) {
 		states = execStates
 	}
 
+	var jobID string
+
 	for scanner.Scan() {
 		line := scanner.Text()
 		streamer.ProcessLine(line)
 
 		if clusterID == "" {
-			if matches := clusterNameRegex.FindStringSubmatch(line); len(matches) == 2 {
+			if matches := clusterIDRegex.FindStringSubmatch(line); len(matches) == 2 {
 				clusterID = matches[1]
 				if strings.Contains(line, "Running on cluster:") {
 					states = execStates
 				}
+			}
+		}
+
+		if jobID == "" {
+			if matches := jobIDRegex.FindStringSubmatch(line); len(matches) == 2 {
+				jobID = matches[1]
 			}
 		}
 
@@ -114,5 +126,11 @@ func StreamRealtime(reader io.Reader, clusterID string) (*JobResult, error) {
 		return nil, err
 	}
 
-	return &JobResult{Success: success, ClusterID: clusterID}, nil
+	result := &JobResult{
+		Success:   success,
+		ClusterID: clusterID,
+		JobID:     jobID,
+	}
+
+	return result, nil
 }

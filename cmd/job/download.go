@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"regexp"
 	"strings"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
@@ -137,31 +136,40 @@ func download(cmd *cobra.Command, args []string) {
 
 		log.Debug(fmt.Sprintf("Downloading from AWS S3 bucket: %s", bucketName))
 
-		// Get the region from job details
-		jobRegion := fmt.Sprintf("%v", job["region"])
-		if jobRegion == "" || jobRegion == "<nil>" {
-			jobRegion = "us-west-2" // Fallback to default region
-		}
-
-		// Create an AWS session using the job's region
-		sess, err := session.NewSession(&aws.Config{
-			Region: aws.String(jobRegion),
-		})
+		sess, err := session.NewSession(&aws.Config{Region: aws.String("us-east-2")})
 		if err != nil {
 			log.Error(requestid.FormatError(fmt.Sprintf("Failed to create AWS session: %v", err)))
 			return
 		}
 
-		// Create S3 service client
-		svc := s3.New(sess)
+		s3Client := s3.New(sess)
 
-		log.Info(fmt.Sprintf("Downloading files from S3 bucket: %s (region: %s) to %s", bucketName, jobRegion, destination))
+		location, err := s3Client.GetBucketLocation(&s3.GetBucketLocationInput{Bucket: aws.String(bucketName)})
+		if err != nil {
+			log.Error(requestid.FormatError(fmt.Sprintf("Failed to get bucket location: %v", err)))
+			return
+		}
+
+		// The AWS SDK returns nil when region is us-east-1
+		bucketRegion := "us-east-1"
+		if location.LocationConstraint != nil && *location.LocationConstraint != "" {
+			bucketRegion = *location.LocationConstraint
+			log.Debug(fmt.Sprintf("Found bucket %s in region %s", bucketName, bucketRegion))
+		}
+
+		sess, err = session.NewSession(&aws.Config{Region: aws.String(bucketRegion)})
+		if err != nil {
+			log.Error(requestid.FormatError(fmt.Sprintf("Failed to create AWS session for region %s: %v", bucketRegion, err)))
+			return
+		}
+
+		s3Client = s3.New(sess)
+
+		log.Info(fmt.Sprintf("Downloading files from S3 bucket %s to %s", bucketName, destination))
 
 		// Try to list objects in the bucket, with retry logic for region errors
 		var objectNames []string
-		err = svc.ListObjectsV2Pages(&s3.ListObjectsV2Input{
-			Bucket: aws.String(bucketName),
-		}, func(page *s3.ListObjectsV2Output, lastPage bool) bool {
+		err = s3Client.ListObjectsV2Pages(&s3.ListObjectsV2Input{Bucket: aws.String(bucketName)}, func(page *s3.ListObjectsV2Output, lastPage bool) bool {
 			log.Debug(fmt.Sprintf("S3 page contains %d objects", len(page.Contents)))
 			for _, obj := range page.Contents {
 				// Get the relative path and create directories if needed
@@ -193,7 +201,7 @@ func download(cmd *cobra.Command, args []string) {
 				}
 
 				// Download the S3 object content to the file
-				result, err := svc.GetObject(&s3.GetObjectInput{
+				result, err := s3Client.GetObject(&s3.GetObjectInput{
 					Bucket: aws.String(bucketName),
 					Key:    aws.String(key),
 				})
@@ -221,116 +229,7 @@ func download(cmd *cobra.Command, args []string) {
 		})
 
 		// Debug output to show what was found in the bucket
-		log.Debug(fmt.Sprintf("S3 bucket scan complete. Found %d total objects: %v", len(objectNames), objectNames))
-		if len(objectNames) == 0 {
-			log.Warning(requestid.FormatWarning("No objects found in S3 bucket - the bucket appears to be empty"))
-		}
-
-		// Check for BucketRegionError and retry with correct region
-		if err != nil {
-			errStr := err.Error()
-
-			// Look for BucketRegionError pattern: "bucket is in 'region' region"
-			bucketRegionPattern := regexp.MustCompile(`bucket is in '([^']+)' region`)
-			matches := bucketRegionPattern.FindStringSubmatch(errStr)
-
-			if len(matches) < 2 || !strings.Contains(errStr, "BucketRegionError") {
-				log.Error(requestid.FormatError(fmt.Sprintf("Failed to list objects in bucket %s: %v", bucketName, err)))
-				return
-			}
-
-			correctRegion := matches[1]
-			log.Warning(requestid.FormatWarning(fmt.Sprintf("Job region '%s' was incorrect. Bucket is actually in '%s' region. Retrying with correct region.", jobRegion, correctRegion)))
-
-			// Create new session with correct region
-			retrySession, retryErr := session.NewSession(&aws.Config{
-				Region: aws.String(correctRegion),
-			})
-			if retryErr != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Failed to create AWS session with correct region %s: %v", correctRegion, retryErr)))
-				return
-			}
-
-			// Create new S3 service client with correct region
-			retrySvc := s3.New(retrySession)
-
-			// Retry the operation
-			var retryTotalObjects int
-			var retryObjectNames []string
-			err = retrySvc.ListObjectsV2Pages(&s3.ListObjectsV2Input{
-				Bucket: aws.String(bucketName),
-			}, func(page *s3.ListObjectsV2Output, lastPage bool) bool {
-				log.Debug(fmt.Sprintf("S3 retry page contains %d objects", len(page.Contents)))
-				for _, obj := range page.Contents {
-					retryTotalObjects++
-					retryObjectNames = append(retryObjectNames, *obj.Key)
-					// Get the relative path and create directories if needed
-					key := *obj.Key
-					destPath := fmt.Sprintf("%s/%s", destination, key)
-
-					// Create parent directories if they don't exist
-					dir := destPath[:strings.LastIndex(destPath, "/")]
-					if dir != "" {
-						if err := os.MkdirAll(dir, 0755); err != nil {
-							log.Error(requestid.FormatError(fmt.Sprintf("Failed to create directory %s: %v", dir, err)))
-							continue
-						}
-					}
-
-					// Create a new file for downloading
-					file, err := os.Create(destPath)
-					if err != nil {
-						log.Error(requestid.FormatError(fmt.Sprintf("Failed to create file %s: %v", destPath, err)))
-						continue
-					}
-
-					// Download the S3 object content to the file
-					result, err := retrySvc.GetObject(&s3.GetObjectInput{
-						Bucket: aws.String(bucketName),
-						Key:    aws.String(key),
-					})
-
-					// If object retrieval fails, log and continue with next object
-					if err != nil {
-						file.Close()
-						log.Error(requestid.FormatError(fmt.Sprintf("Failed to download %s: %v", key, err)))
-						continue
-					}
-
-					// Copy the S3 object content to the local file
-					_, err = io.Copy(file, result.Body)
-					result.Body.Close()
-					file.Close()
-
-					if err != nil {
-						log.Error(requestid.FormatError(fmt.Sprintf("Failed to save %s: %v", key, err)))
-						continue
-					}
-
-					log.Debug(fmt.Sprintf("Downloaded: %s", key))
-				}
-				return true // Continue pagination
-			})
-
-			// Debug output for retry operation
-			log.Debug(fmt.Sprintf("S3 retry bucket scan complete. Found %d total objects: %v", retryTotalObjects, retryObjectNames))
-			if retryTotalObjects == 0 {
-				log.Warning(requestid.FormatWarning("No objects found in S3 bucket during retry - the bucket appears to be empty"))
-			}
-
-			if err != nil {
-				log.Error(requestid.FormatError(fmt.Sprintf("Failed to list objects in bucket %s even with correct region %s: %v", bucketName, correctRegion, err)))
-				return
-			}
-		}
-
-		if len(objectNames) == 0 {
-			log.Info(fmt.Sprintf("No files to download from S3 bucket %s - bucket is empty", bucketName))
-		} else if len(objectNames) == 1 {
-			log.Info(fmt.Sprintf("Received 1 file from AWS storage to local directory '%s'.", destination))
-		} else {
-			log.Info(fmt.Sprintf("Received %d files from AWS storage to local directory '%s'.", len(objectNames), destination))
-		}
+		log.Debug(fmt.Sprintf("S3 bucket scan complete. Downloaded (%d) total objects: %v", len(objectNames), objectNames))
 	} else if cloud == "azure" {
 		// Get Azure credentials from backend
 		azureReq, err := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/get-azure-credential/", backendURL), nil)
@@ -392,7 +291,7 @@ func download(cmd *cobra.Command, args []string) {
 			log.Error(requestid.FormatError(fmt.Sprintf("Failed to create Azure credential: %v", err)))
 
 			// Debug log Azure credentials on failure
-			log.Debug(fmt.Sprintf("Azure credentials used for failed credential creation:"))
+			log.Debug("Azure credentials used for failed credential creation:")
 			log.Debug(fmt.Sprintf("  AZURE_TENANT_ID: %s", tenantID))
 			log.Debug(fmt.Sprintf("  AZURE_CLIENT_ID: %s", clientID))
 			log.Debug(fmt.Sprintf("  AZURE_CLIENT_SECRET: %s", maskAzureSecret(clientSecret)))
@@ -406,7 +305,7 @@ func download(cmd *cobra.Command, args []string) {
 			log.Error(requestid.FormatError(fmt.Sprintf("Failed to create Azure blob client: %v", err)))
 
 			// Debug log Azure credentials on failure
-			log.Debug(fmt.Sprintf("Azure credentials used for failed blob client creation:"))
+			log.Debug("Azure credentials used for failed blob client creation:")
 			log.Debug(fmt.Sprintf("  AZURE_TENANT_ID: %s", tenantID))
 			log.Debug(fmt.Sprintf("  AZURE_CLIENT_ID: %s", clientID))
 			log.Debug(fmt.Sprintf("  AZURE_CLIENT_SECRET: %s", maskAzureSecret(clientSecret)))
@@ -420,7 +319,6 @@ func download(cmd *cobra.Command, args []string) {
 		if totalObjects > 0 {
 			log.Info(fmt.Sprintf("Received %d objects from Azure storage to local directory '%s'.", totalObjects, destination))
 		}
-
 	} else {
 		log.Error(requestid.FormatError(fmt.Sprintf("Unsupported cloud provider: %s", cloud)))
 		return

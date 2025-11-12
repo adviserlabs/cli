@@ -270,7 +270,7 @@ func downloadAllBlobs(client *azblob.Client, containerName string, downloadDir s
 			log.Error(requestid.FormatError(fmt.Sprintf("Failed to list blobs: %v", err)))
 
 			// Debug log Azure credentials on failure
-			log.Debug(fmt.Sprintf("Azure credentials used for failed request:"))
+			log.Debug("Azure credentials used for failed request:")
 			log.Debug(fmt.Sprintf("  AZURE_TENANT_ID: %s", os.Getenv("AZURE_TENANT_ID")))
 			log.Debug(fmt.Sprintf("  AZURE_CLIENT_ID: %s", os.Getenv("AZURE_CLIENT_ID")))
 			log.Debug(fmt.Sprintf("  AZURE_CLIENT_SECRET: %s", maskAzureSecret(os.Getenv("AZURE_CLIENT_SECRET"))))
