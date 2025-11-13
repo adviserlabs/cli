@@ -10,6 +10,7 @@ import (
 	"github.com/adviserlabs/cli/cmd"
 	"github.com/adviserlabs/cli/cmd/cluster"
 	"github.com/adviserlabs/cli/cmd/job"
+	"github.com/adviserlabs/cli/cmd/run"
 	"github.com/adviserlabs/cli/cmd/store"
 	"github.com/adviserlabs/cli/pkg/config"
 	"github.com/adviserlabs/cli/pkg/logger"
@@ -56,12 +57,12 @@ func main() {
 	rootCmd.AddCommand(cmd.NewInviteCmd())
 	rootCmd.AddCommand(cmd.NewLoginCmd())
 	rootCmd.AddCommand(cmd.NewLogoutCmd())
-	rootCmd.AddCommand(cmd.NewRunCmd())
 	rootCmd.AddCommand(cmd.NewSignupCmd())
 	rootCmd.AddCommand(cmd.NewStatusCmd())
 
 	rootCmd.AddCommand(cluster.NewCmd())
 	rootCmd.AddCommand(job.NewCmd())
+	rootCmd.AddCommand(run.NewCmd())
 	rootCmd.AddCommand(store.NewCmd())
 
 	// Execute the command
