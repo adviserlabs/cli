@@ -1,4 +1,4 @@
-package cmd
+package run
 
 import (
 	"bytes"
@@ -27,7 +27,7 @@ import (
 	"github.com/adviserlabs/cli/pkg/ziputil"
 )
 
-func NewRunCmd() *cobra.Command {
+func NewCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "run <command>",
 		Short:   "Run a job",
@@ -42,7 +42,6 @@ func NewRunCmd() *cobra.Command {
 	cmd.Flags().String("region", "", "Region to use for cloud provider")
 	cmd.Flags().String("instance-type", "", "Instance type to use if creating a cluster")
 	cmd.Flags().String("cluster", "", "Cluster ID of already-running cluster; without this a cluster will be chosen, or created")
-	cmd.Flags().String("storage-type", "", "Type of storage to provision")
 	cmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
 	cmd.Flags().String("nodeos-image-id", "", "OS image ID for the instance (mainly for AWS)")
 	cmd.Flags().StringSlice("store", nil, "Adviser Stores or Azure Blob Storage URLs")
@@ -66,7 +65,6 @@ func run(cmd *cobra.Command, args []string) {
 	region, _ := cmd.Flags().GetString("region")
 	instanceType, _ := cmd.Flags().GetString("instance-type")
 	cluster, _ := cmd.Flags().GetString("cluster")
-	storageType, _ := cmd.Flags().GetString("storage-type")
 	storageSizeStr, _ := cmd.Flags().GetString("storage-size")
 	nodeOSImageID, _ := cmd.Flags().GetString("nodeos-image-id")
 	stores, _ := cmd.Flags().GetStringSlice("store")
@@ -83,7 +81,7 @@ func run(cmd *cobra.Command, args []string) {
 	if cluster != "" {
 		// Strip non-numeric characters from before the end of the string
 		match := regexp.MustCompile(`[0-9]+$`).FindStringSubmatch(cluster)
-		if match == nil || len(match) == 0 {
+		if len(match) == 0 {
 			log.Error(requestid.FormatError(fmt.Sprintf("Invalid cluster ID format: %s", cluster)))
 			return
 		}
@@ -129,11 +127,6 @@ func run(cmd *cobra.Command, args []string) {
 			return
 		}
 
-		// Handle storage parameters
-		if storageType != "" {
-			log.Debug(fmt.Sprintf("Storage-Type of %s generated per node.", storageType))
-		}
-
 		// Validate storage size if provided and convert to GiB
 		var storageSizeGiB int64
 		if storageSizeStr != "" {
@@ -147,7 +140,7 @@ func run(cmd *cobra.Command, args []string) {
 		}
 	}
 
-	ok, err := executeJobWithCluster(clusterID, commandToRun, workdir, storageType, storageSizeStr, nodeOSImageID, stores, numNodes, container, containerImageURI, registryUsername, registryPassword, cloud, region, instanceType)
+	ok, err := executeJobWithCluster(clusterID, commandToRun, workdir, storageSizeStr, nodeOSImageID, stores, numNodes, container, containerImageURI, registryUsername, registryPassword, cloud, region, instanceType)
 	if err != nil {
 		log.Error(requestid.FormatError(err.Error()))
 	} else if ok {
@@ -156,7 +149,7 @@ func run(cmd *cobra.Command, args []string) {
 }
 
 // executeJobWithCluster attempts to execute a job with the given cluster and parameters
-func executeJobWithCluster(clusterID, run, workdir, storageType, storageSizeStr, nodeOSImageID string, stores []string, numNodes int, container bool, containerImageURI, registryUsername, registryPassword, cloud, region, instanceType string) (bool, error) {
+func executeJobWithCluster(clusterID, run, workdir, storageSizeStr, nodeOSImageID string, stores []string, numNodes int, container bool, containerImageURI, registryUsername, registryPassword, cloud, region, instanceType string) (bool, error) {
 	log := logger.GetLogger()
 
 	zipPath := filepath.Join(os.TempDir(), fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueid.Generate()))
@@ -185,12 +178,12 @@ func executeJobWithCluster(clusterID, run, workdir, storageType, storageSizeStr,
 	writer := multipart.NewWriter(&buf)
 
 	// Add form fields
-	log.Debug(fmt.Sprintf("Adding form fields - cluster_id: %s, run: %s, storage_type: %s", clusterID, run, storageType))
+	log.Debug(fmt.Sprintf("Adding form fields - run: %s", run))
+	writer.WriteField("run", run)
 	if clusterID != "" {
+		log.Debug(fmt.Sprintf("Adding cluster_id: %s", clusterID))
 		writer.WriteField("cluster_id", clusterID)
 	}
-	writer.WriteField("run", run)
-	writer.WriteField("storage_type", storageType)
 	if storageSize > 0 {
 		log.Debug(fmt.Sprintf("Adding storage_size: %d bytes", storageSize))
 		writer.WriteField("storage_size", fmt.Sprintf("%d", storageSize))

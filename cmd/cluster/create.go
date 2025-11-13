@@ -142,8 +142,7 @@ func create(cmd *cobra.Command, args []string) error {
 			workDirValue = "." // Default if not provided
 		}
 
-		// I think Sky needs setup cmd on cluster create so make it a no-op
-		defaultSetup := "echo 'Adviser Empty Cluster Setup'"
+		var defaultSetup string
 
 		// Check for Python
 		_, reqTxtErr := os.Stat(filepath.Join(workDirValue, "requirements.txt"))
@@ -164,11 +163,13 @@ func create(cmd *cobra.Command, args []string) error {
 			defaultSetup = "go mod download"
 		}
 
-		fields = append(fields, input.Field{
-			Key:     "setup",
-			Prompt:  "Cluster Setup Cmd",
-			Default: defaultSetup,
-		})
+		if defaultSetup != "" {
+			fields = append(fields, input.Field{
+				Key:     "setup",
+				Prompt:  "Cluster Setup Command",
+				Default: defaultSetup,
+			})
+		}
 	}
 
 	// Collect any missing values interactively
@@ -196,12 +197,6 @@ func create(cmd *cobra.Command, args []string) error {
 	}
 	if nodeOSImageID != "" {
 		clusterCreateInfo["nodeos_image_id"] = nodeOSImageID
-	}
-
-	// Check if setup command from input is empty and substitute with echo command
-	if setupFromInput, exists := clusterCreateInfo["setup"]; exists && setupFromInput == "" {
-		clusterCreateInfo["setup"] = "echo 'Adviser Empty Cluster Setup'"
-		log.Info("Cluster setup command cannot be blank. Using simple echo command which is quick and has no side-effects.")
 	}
 
 	// Validate storage size if provided and convert to GiB
@@ -260,35 +255,6 @@ func create(cmd *cobra.Command, args []string) error {
 			return fmt.Errorf("Error getting absolute path from %v", workDir)
 		}
 		workDir = absWorkDirPath
-
-		clusterCreateInfo["workDir"] = workDir
-	}
-
-	// Use the CreateCluster function to create the cluster
-	cloud = clusterCreateInfo["cloud"]
-	region = clusterCreateInfo["region"]
-	instanceType = clusterCreateInfo["instanceType"]
-	workDir = clusterCreateInfo["workDir"]
-	setup = clusterCreateInfo["setup"]
-
-	// Handle workDir path expansion
-	if workDir != "" && workDir[0] == '~' {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return fmt.Errorf("error getting homedir from os to fix ~ in %v", workDir)
-		}
-		workDir = filepath.Join(home, workDir[1:])
-		absWorkDirPath, err := filepath.Abs(workDir)
-		if err != nil {
-			return fmt.Errorf("error getting absolute path from %v", workDir)
-		}
-		workDir = absWorkDirPath
-	}
-
-	// Handle empty setup command
-	if setup == "" {
-		setup = "echo 'Adviser Empty Cluster Setup'"
-		log.Info("Cluster setup command cannot be blank. Using simple echo command which is quick and has no side-effects.")
 	}
 
 	// Add form fields
