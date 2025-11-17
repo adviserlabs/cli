@@ -28,10 +28,10 @@ var (
 )
 
 var execStates = map[string]float64{
-	"Running on cluster":             0.1,
-	"Syncing files.":                 0.3,
-	"Syncing workdir":                0.5,
-	"Job submitted":                  0.8,
+	"Running on cluster":             0.05,
+	"Syncing files.":                 0.1,
+	"Syncing workdir":                0.25,
+	"Job submitted":                  0.5,
 	"Waiting for task resources":     0.9,
 	"Job started. Streaming logs...": 1.0,
 }
@@ -94,7 +94,7 @@ func StreamRealtime(reader io.Reader, clusterID string) (*JobResult, error) {
 		if clusterID == "" {
 			if matches := clusterIDRegex.FindStringSubmatch(line); len(matches) == 2 {
 				clusterID = matches[1]
-				if strings.Contains(line, "Running on cluster:") {
+				if strings.Contains(line, "Running on cluster") {
 					states = execStates
 				}
 			}
