@@ -43,9 +43,9 @@ var launchStates = map[string]float64{
 	"The cluster will be torn down":  0.2,
 	"Launching on":                   0.25,
 	"Instance is up.":                0.5,
-	"Syncing files.":                 0.75,
-	"Syncing workdir":                0.8, // adviser cluster create
-	"Mounting":                       0.8, // adviser run
+	"Syncing files.":                 0.7,
+	"Syncing workdir":                0.75, // adviser cluster create
+	"Mounting":                       0.75, // adviser run
 	"Setup detached.":                0.85,
 	"Job submitted":                  0.9,
 	"Waiting for task resources":     0.95,
