@@ -112,11 +112,12 @@ func StreamRealtime(reader io.Reader, clusterID string) (*JobResult, error) {
 				if program != nil {
 					program.Send(percent)
 				}
-				if percent == 1.0 {
-					success = true
-				}
 				break
 			}
+		}
+
+		if strings.Contains(line, "Job finished (status: SUCCEEDED)") {
+			success = true
 		}
 	}
 
