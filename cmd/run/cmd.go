@@ -42,6 +42,7 @@ func NewCmd() *cobra.Command {
 	cmd.Flags().String("region", "", "Region to use for cloud provider")
 	cmd.Flags().String("instance-type", "", "Instance type to use if creating a cluster")
 	cmd.Flags().String("cluster", "", "Cluster ID of already-running cluster; without this a cluster will be chosen, or created")
+	cmd.Flags().String("setup", "", "Setup command to run before the main command")
 	cmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
 	cmd.Flags().String("nodeos-image-id", "", "OS image ID for the instance (mainly for AWS)")
 	cmd.Flags().StringSlice("store", nil, "Adviser Stores or Azure Blob Storage URLs")
@@ -65,6 +66,7 @@ func run(cmd *cobra.Command, args []string) {
 	region, _ := cmd.Flags().GetString("region")
 	instanceType, _ := cmd.Flags().GetString("instance-type")
 	cluster, _ := cmd.Flags().GetString("cluster")
+	setup, _ := cmd.Flags().GetString("setup")
 	storageSizeStr, _ := cmd.Flags().GetString("storage-size")
 	nodeOSImageID, _ := cmd.Flags().GetString("nodeos-image-id")
 	stores, _ := cmd.Flags().GetStringSlice("store")
@@ -140,7 +142,7 @@ func run(cmd *cobra.Command, args []string) {
 		}
 	}
 
-	ok, err := executeJobWithCluster(clusterID, commandToRun, workdir, storageSizeStr, nodeOSImageID, stores, numNodes, container, containerImageURI, registryUsername, registryPassword, cloud, region, instanceType)
+	ok, err := executeJobWithCluster(clusterID, setup, commandToRun, workdir, storageSizeStr, nodeOSImageID, stores, numNodes, container, containerImageURI, registryUsername, registryPassword, cloud, region, instanceType)
 	if err != nil {
 		log.Error(requestid.FormatError(err.Error()))
 	} else if ok {
@@ -149,7 +151,7 @@ func run(cmd *cobra.Command, args []string) {
 }
 
 // executeJobWithCluster attempts to execute a job with the given cluster and parameters
-func executeJobWithCluster(clusterID, run, workdir, storageSizeStr, nodeOSImageID string, stores []string, numNodes int, container bool, containerImageURI, registryUsername, registryPassword, cloud, region, instanceType string) (bool, error) {
+func executeJobWithCluster(clusterID, setup, run, workdir, storageSizeStr, nodeOSImageID string, stores []string, numNodes int, container bool, containerImageURI, registryUsername, registryPassword, cloud, region, instanceType string) (bool, error) {
 	log := logger.GetLogger()
 
 	zipPath := filepath.Join(os.TempDir(), fmt.Sprintf("Adviser-Cloudproxy-User-Workdir-%s.zip", uniqueid.Generate()))
@@ -183,6 +185,10 @@ func executeJobWithCluster(clusterID, run, workdir, storageSizeStr, nodeOSImageI
 	if clusterID != "" {
 		log.Debug(fmt.Sprintf("Adding cluster_id: %s", clusterID))
 		writer.WriteField("cluster_id", clusterID)
+	}
+	if setup != "" {
+		log.Debug(fmt.Sprintf("Adding setup: %s", setup))
+		writer.WriteField("setup", setup)
 	}
 	if storageSize > 0 {
 		log.Debug(fmt.Sprintf("Adding storage_size: %d bytes", storageSize))
