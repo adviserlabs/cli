@@ -32,6 +32,9 @@ func newCreateCmd() *cobra.Command {
 	cmd.Flags().String("cloud", "", "Cloud provider (aws, azure, gcp)")
 	cmd.Flags().String("region", "", "Region for the cluster")
 	cmd.Flags().String("instance-type", "", "Instance type for the cluster")
+	cmd.Flags().Int("cpu", 0, "Minimum number of CPUs needed")
+	cmd.Flags().Int("gpu", 0, "Minimum number of GPUs needed")
+	cmd.Flags().Float64("ram", 0, "Minimum amount of RAM needed in (GiB)")
 	cmd.Flags().String("workdir", "", "Working directory to upload to the cluster")
 	cmd.Flags().String("setup", "", "Setup command to run in the cluster")
 	cmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
@@ -52,6 +55,9 @@ func create(cmd *cobra.Command, args []string) error {
 	cloud := cloudutil.NormalizeCloudProvider(cloudRaw)
 	region, _ := cmd.Flags().GetString("region")
 	instanceType, _ := cmd.Flags().GetString("instance-type")
+	cpu, _ := cmd.Flags().GetInt("cpu")
+	gpu, _ := cmd.Flags().GetInt("gpu")
+	ram, _ := cmd.Flags().GetFloat64("ram")
 	workDir, _ := cmd.Flags().GetString("workdir")
 	setup, _ := cmd.Flags().GetString("setup")
 	storageSizeStr, _ := cmd.Flags().GetString("storage-size")
@@ -64,8 +70,7 @@ func create(cmd *cobra.Command, args []string) error {
 	fields := []input.Field{}
 
 	// First, collect the cloud provider if it wasn't provided as a flag
-	cloudValue := cloud
-	if cloudValue == "" {
+	if cloud == "" {
 		// If cloud wasn't provided as a flag, collect it interactively first
 		cloudFields := []input.Field{
 			{
@@ -81,46 +86,52 @@ func create(cmd *cobra.Command, args []string) error {
 		}
 
 		cloudInfo := input.CollectInputFields(cloudFields)
-		cloudValue = cloudutil.NormalizeCloudProvider(cloudInfo["cloud"])
+		cloud = cloudutil.NormalizeCloudProvider(cloudInfo["cloud"])
 	}
 
 	// Now prompt for region with appropriate default based on selected cloud provider
 	if region == "" {
 		fields = append(fields, input.Field{
 			Key:     "region",
-			Prompt:  fmt.Sprintf("Region for %s", cloudValue),
-			Default: regionutil.GetDefaultRegion(cloudValue),
+			Prompt:  fmt.Sprintf("Region for %s", cloud),
+			Default: regionutil.GetDefaultRegion(cloud),
 		})
 	}
 
 	if instanceType == "" {
-		// Use the cloud value we already collected
+		filter := cloudtypes.Instance{
+			CPU: cpu,
+			GPU: gpu,
+			RAM: ram,
+		}
 
-		// Get all instance types for the selected cloud
-		instancesForCloud := cloudtypes.GetInstanceTypesForCloud(cloudValue)
+		instances := cloudtypes.GetMatchingInstances(cloud, filter)
+		if len(instances) == 0 {
+			return fmt.Errorf("no instances found matching CPU=%d, GPU=%d, RAM=%f", cpu, gpu, ram)
+		}
 
 		// Get default instance type for the cloud
-		defaultInstanceType := cloudtypes.GetDefaultInstanceType(cloudValue)
+		defaultInstanceType := cloudtypes.GetCheapestInstanceType(instances)
 
 		// Create a formatted list of available instance types
 		var instanceTypesList string
-		for _, instance := range instancesForCloud {
+		for _, instance := range instances {
 			defaultMark := ""
-			if instance.Default {
+			if instance.IsRecommended {
 				defaultMark = " (recommended)"
 			}
 			instanceTypesList += fmt.Sprintf("\n - %s: %s%s",
-				instance.Name, instance.Description, defaultMark)
+				instance.Type, instance.Description, defaultMark)
 		}
 
 		// Create the input field with cloud-specific instance types
 		fields = append(fields, input.Field{
 			Key:        "instanceType",
 			Prompt:     "Instance type",
-			PreMessage: fmt.Sprintf("Suggestions for %s:%s", cloudValue, instanceTypesList),
+			PreMessage: fmt.Sprintf("Suggestions for %s:%s", cloud, instanceTypesList),
 			Validator: func(input string) bool {
 				// Prevent tiny instances using centralized validation
-				return !cloudtypes.IsInstanceTypeTooSmall(cloudValue, input)
+				return !cloudtypes.IsInstanceTypeTooSmall(cloud, input)
 			},
 			Default:     defaultInstanceType,
 			ErrorPrompt: "Invalid instance type. Small instances (AWS: nano/micro, Azure: A0/A1/B0/B1, GCP: e2-micro/e2-small/f1-micro) have insufficient resources to function properly.",
@@ -230,7 +241,7 @@ func create(cmd *cobra.Command, args []string) error {
 	// Validate region is valid for the specified cloud provider
 	if !regionutil.IsValidRegion(cloud, region) {
 		validRegions := regionutil.GetValidRegionsString(cloud)
-		return fmt.Errorf("Invalid region '%s' for %s. Valid regions are: %s", region, cloud, validRegions)
+		return fmt.Errorf(`Invalid region "%s" for %s. Valid regions are: %s`, region, cloud, validRegions)
 	}
 
 	// Check for tiny instances across all cloud providers

@@ -42,6 +42,10 @@ func NewCmd() *cobra.Command {
 	cmd.Flags().String("region", "", "Region to use for cloud provider")
 	cmd.Flags().String("instance-type", "", "Instance type to use if creating a cluster")
 	cmd.Flags().String("cluster", "", "Cluster ID of already-running cluster; without this a cluster will be chosen, or created")
+	cmd.Flags().Bool("min-time", false, "Select the instance which will minimize runtime")
+	cmd.Flags().Int("cpu", 0, "Minimum number of CPUs needed")
+	cmd.Flags().Int("gpu", 0, "Minimum number of GPUs needed")
+	cmd.Flags().Float64("ram", 0, "Minimum amount of RAM needed in (GiB)")
 	cmd.Flags().String("setup", "", "Setup command to run before the main command")
 	cmd.Flags().String("storage-size", "", "Size of storage to provision (e.g. '1TB', '500GB', '1MiB')")
 	cmd.Flags().String("nodeos-image-id", "", "OS image ID for the instance (mainly for AWS)")
@@ -66,6 +70,10 @@ func run(cmd *cobra.Command, args []string) {
 	region, _ := cmd.Flags().GetString("region")
 	instanceType, _ := cmd.Flags().GetString("instance-type")
 	cluster, _ := cmd.Flags().GetString("cluster")
+	minTime, _ := cmd.Flags().GetBool("min-time")
+	cpu, _ := cmd.Flags().GetInt("cpu")
+	gpu, _ := cmd.Flags().GetInt("gpu")
+	ram, _ := cmd.Flags().GetFloat64("ram")
 	setup, _ := cmd.Flags().GetString("setup")
 	storageSizeStr, _ := cmd.Flags().GetString("storage-size")
 	nodeOSImageID, _ := cmd.Flags().GetString("nodeos-image-id")
@@ -101,7 +109,7 @@ func run(cmd *cobra.Command, args []string) {
 		if cloud == "" {
 			// TODO: ask AIML to suggest a cloud, fallback on this dumb default if timeout in 2s
 			cloud = "aws"
-			log.Info("Cloud not specified, defaulting to 'AWS'")
+			log.Info(`Cloud not specified, defaulting to "AWS"`)
 		}
 		cloud = strings.ToLower(cloud)
 
@@ -109,17 +117,35 @@ func run(cmd *cobra.Command, args []string) {
 		if region == "" {
 			// TODO: have regionutil use AIML to suggest a region, fallback on this dumb default if timeout in 2s
 			region = regionutil.GetDefaultRegion(cloud)
-			log.Info(fmt.Sprintf("Region not specified, defaulting to '%s'", region))
+			log.Info(fmt.Sprintf(`Region not specified, defaulting to "%s"`, region))
 		}
 
 		if instanceType == "" {
-			instanceType = cloudtypes.GetDefaultInstanceType(cloud)
+			filter := cloudtypes.Instance{
+				CPU: cpu,
+				GPU: gpu,
+				RAM: ram,
+			}
+
+			instances := cloudtypes.GetMatchingInstances(cloud, filter)
+			if len(instances) == 0 {
+				log.Error(requestid.FormatError(fmt.Sprintf("no instances found matching CPU=%d, GPU=%d, RAM=%f", cpu, gpu, ram)))
+				return
+			}
+
+			if minTime {
+				instanceType = cloudtypes.GetFastestInstanceType(instances)
+				log.Info(fmt.Sprintf(`Instance type not specified, identified "%s" as the fastest type`, instanceType))
+			} else {
+				instanceType = cloudtypes.GetCheapestInstanceType(instances)
+				log.Info(fmt.Sprintf(`Instance type not specified, identified "%s" as the cheapest type`, instanceType))
+			}
 		}
 
 		// Validate region is valid for the specified cloud provider
 		if !regionutil.IsValidRegion(cloud, region) {
 			validRegions := regionutil.GetValidRegionsString(cloud)
-			log.Error(requestid.FormatError(fmt.Sprintf("Invalid region '%s' for %s. Valid regions are: %s", region, cloud, validRegions)))
+			log.Error(requestid.FormatError(fmt.Sprintf(`Invalid region "%s" for %s. Valid regions are: %s`, region, cloud, validRegions)))
 			return
 		}
 
