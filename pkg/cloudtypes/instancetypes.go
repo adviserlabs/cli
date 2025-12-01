@@ -80,6 +80,13 @@ func GetCloudInstanceTypes() CloudInstanceTypes {
 					GPU:         1,
 					RAM:         16,
 				},
+				{
+					Type:        "g4dn.12xlarge",
+					Description: "4 NVIDIA T4 GPUs, 48 vCPU, 192 GiB RAM",
+					CPU:         48,
+					GPU:         4,
+					RAM:         192,
+				},
 			},
 			RAM: []*Instance{
 				{
@@ -258,9 +265,9 @@ func GetMatchingInstances(cloud string, filter Instance) []*Instance {
 	}
 
 	var instances []*Instance
-	instances = append(instances, filterAndMarkRecommended(instanceTypesByCategory.CPU, filter)...)
 	instances = append(instances, filterAndMarkRecommended(instanceTypesByCategory.GPU, filter)...)
 	instances = append(instances, filterAndMarkRecommended(instanceTypesByCategory.RAM, filter)...)
+	instances = append(instances, filterAndMarkRecommended(instanceTypesByCategory.CPU, filter)...)
 
 	return instances
 }
