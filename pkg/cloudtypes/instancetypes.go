@@ -1,6 +1,8 @@
 package cloudtypes
 
-import "strings"
+import (
+	"strings"
+)
 
 // TODO: To make this data structure dynamic and updated from cloud providers:
 // 1. Create API clients for AWS, Azure, and GCP to fetch instance types programmatically
@@ -19,16 +21,23 @@ type CloudInstanceTypes struct {
 
 // InstanceTypesByCategory groups instance types by their optimization category
 type InstanceTypesByCategory struct {
-	Compute []InstanceType
-	GPU     []InstanceType
-	Storage []InstanceType
+	CPU []*Instance
+	GPU []*Instance
+	RAM []*Instance
 }
 
-// InstanceType represents a cloud instance type with its details
-type InstanceType struct {
-	Name        string
-	Description string
-	Default     bool
+// Instance represents a cloud instance type with its details
+type Instance struct {
+	Type          string
+	Description   string
+	CPU           int
+	GPU           int
+	RAM           float64
+	IsRecommended bool
+}
+
+func (i Instance) IsSupersetOf(other Instance) bool {
+	return i.CPU >= other.CPU && i.GPU >= other.GPU && i.RAM >= other.RAM
 }
 
 // GetCloudInstanceTypes returns the static mapping of cloud instance types
@@ -36,100 +45,239 @@ type InstanceType struct {
 func GetCloudInstanceTypes() CloudInstanceTypes {
 	return CloudInstanceTypes{
 		AWS: InstanceTypesByCategory{
-			Compute: []InstanceType{
-				{Name: "t2.medium", Description: "2 vCPU, 4 GiB RAM", Default: true},
-				{Name: "c5.large", Description: "2 vCPU, 4 GiB RAM, compute-optimized"},
-				{Name: "c5.xlarge", Description: "4 vCPU, 8 GiB RAM, compute-optimized"},
+			CPU: []*Instance{
+				{
+					Type:        "t2.medium",
+					Description: "2 vCPU, 4 GiB RAM",
+					CPU:         2,
+					RAM:         4,
+				},
+				{
+					Type:        "c5.large",
+					Description: "2 vCPU, 4 GiB RAM, compute-optimized",
+					CPU:         2,
+					RAM:         4,
+				},
+				{
+					Type:        "c5.xlarge",
+					Description: "4 vCPU, 8 GiB RAM, compute-optimized",
+					CPU:         4,
+					RAM:         8,
+				},
 			},
-			GPU: []InstanceType{
-				{Name: "p3.2xlarge", Description: "1 NVIDIA V100 GPU, 8 vCPU, 16 GiB RAM", Default: true},
-				{Name: "g4dn.xlarge", Description: "1 NVIDIA T4 GPU, 4 vCPU, 16 GiB RAM"},
-				{Name: "g5.xlarge", Description: "1 NVIDIA A10G GPU, 4 vCPU, 16 GiB RAM"},
+			GPU: []*Instance{
+				{
+					Type:        "g4dn.xlarge",
+					Description: "1 NVIDIA T4 GPU, 4 vCPU, 16 GiB RAM",
+					CPU:         4,
+					GPU:         1,
+					RAM:         16,
+				},
+				{
+					Type:        "g5.xlarge",
+					Description: "1 NVIDIA A10G GPU, 4 vCPU, 16 GiB RAM",
+					CPU:         4,
+					GPU:         1,
+					RAM:         16,
+				},
 			},
-			Storage: []InstanceType{
-				{Name: "i3.large", Description: "2 vCPU, 15.25 GiB RAM, NVMe SSD", Default: true},
-				{Name: "i3.xlarge", Description: "4 vCPU, 30.5 GiB RAM, NVMe SSD"},
-				{Name: "d2.xlarge", Description: "4 vCPU, 30.5 GiB RAM, HDD storage-optimized"},
+			RAM: []*Instance{
+				{
+					Type:        "i3.large",
+					Description: "2 vCPU, 15.25 GiB RAM, NVMe SSD",
+					CPU:         2,
+					RAM:         15.25,
+				},
+				{
+					Type:        "i3.xlarge",
+					Description: "4 vCPU, 30.5 GiB RAM, NVMe SSD",
+					CPU:         4,
+					RAM:         30.5,
+				},
+				{
+					Type:        "d2.xlarge",
+					Description: "4 vCPU, 30.5 GiB RAM, HDD storage-optimized",
+					CPU:         4,
+					RAM:         30.5,
+				},
 			},
 		},
 		Azure: InstanceTypesByCategory{
-			Compute: []InstanceType{
-				{Name: "Standard_B2ms", Description: "2 vCPU, 8 GiB RAM, burstable performance", Default: true},
-				{Name: "Standard_D2s_v5", Description: "2 vCPU, 8 GiB RAM, general purpose"},
-				{Name: "Standard_F4s_v2", Description: "4 vCPU, 8 GiB RAM, compute-optimized"},
+			CPU: []*Instance{
+				{
+					Type:        "Standard_B2ms",
+					Description: "2 vCPU, 8 GiB RAM, burstable performance",
+					CPU:         2,
+					RAM:         8,
+				},
+				{
+					Type:        "Standard_D2s_v5",
+					Description: "2 vCPU, 8 GiB RAM, general purpose",
+					CPU:         2,
+					RAM:         8,
+				},
+				{
+					Type:        "Standard_F4s_v2",
+					Description: "4 vCPU, 8 GiB RAM, compute-optimized",
+					CPU:         4,
+					RAM:         8,
+				},
 			},
-			GPU: []InstanceType{
-				{Name: "Standard_NC4as_T4_v3", Description: "1 NVIDIA T4 GPU, 4 vCPU, 28 GiB RAM", Default: true},
-				{Name: "Standard_NC8as_T4_v3", Description: "1 NVIDIA T4 GPU, 8 vCPU, 56 GiB RAM"},
-				{Name: "Standard_NC16as_T4_v3", Description: "1 NVIDIA T4 GPU, 16 vCPU, 110 GiB RAM"},
+			GPU: []*Instance{
+				{
+					Type:        "Standard_NC4as_T4_v3",
+					Description: "1 NVIDIA T4 GPU, 4 vCPU, 28 GiB RAM",
+					GPU:         1,
+					CPU:         4,
+					RAM:         28,
+				},
+				{
+					Type:        "Standard_NC8as_T4_v3",
+					Description: "1 NVIDIA T4 GPU, 8 vCPU, 56 GiB RAM",
+					GPU:         1,
+					CPU:         8,
+					RAM:         56,
+				},
+				{
+					Type:        "Standard_NC16as_T4_v3",
+					Description: "1 NVIDIA T4 GPU, 16 vCPU, 110 GiB RAM",
+					GPU:         1,
+					CPU:         16,
+					RAM:         110,
+				},
 			},
-			Storage: []InstanceType{
-				{Name: "Standard_L8s_v3", Description: "8 vCPU, 64 GiB RAM, NVMe SSD storage-optimized", Default: true},
-				{Name: "Standard_L16s_v3", Description: "16 vCPU, 128 GiB RAM, NVMe SSD storage-optimized"},
-				{Name: "Standard_L8as_v3", Description: "8 vCPU, 64 GiB RAM, NVMe SSD storage-optimized (AMD)"},
+			RAM: []*Instance{
+				{
+					Type:        "Standard_L8s_v3",
+					Description: "8 vCPU, 64 GiB RAM, NVMe SSD storage-optimized", IsRecommended: true,
+					CPU: 8,
+					RAM: 64,
+				},
+				{
+					Type:        "Standard_L16s_v3",
+					Description: "16 vCPU, 128 GiB RAM, NVMe SSD storage-optimized",
+					CPU:         16,
+					RAM:         128,
+				},
+				{
+					Type:        "Standard_L8as_v3",
+					Description: "8 vCPU, 64 GiB RAM, NVMe SSD storage-optimized (AMD)",
+					CPU:         8,
+					RAM:         64,
+				},
 			},
 		},
 		GCP: InstanceTypesByCategory{
-			Compute: []InstanceType{
-				{Name: "n2-standard-2", Description: "2 vCPU, 8 GiB RAM", Default: true},
-				{Name: "c2-standard-4", Description: "4 vCPU, 16 GiB RAM, compute-optimized"},
-				{Name: "c2-standard-8", Description: "8 vCPU, 32 GiB RAM, compute-optimized"},
+			CPU: []*Instance{
+				{
+					Type:        "n2-standard-2",
+					Description: "2 vCPU, 8 GiB RAM",
+					CPU:         2,
+					RAM:         8,
+				},
+				{
+					Type:        "c2-standard-4",
+					Description: "4 vCPU, 16 GiB RAM, compute-optimized",
+					CPU:         4,
+					RAM:         16,
+				},
+				{
+					Type:        "c2-standard-8",
+					Description: "8 vCPU, 32 GiB RAM, compute-optimized",
+					CPU:         8,
+					RAM:         32,
+				},
 			},
-			GPU: []InstanceType{
-				{Name: "n1-standard-4-nvidia-tesla-t4", Description: "1 NVIDIA T4 GPU, 4 vCPU, 15 GiB RAM", Default: true},
-				{Name: "n1-standard-8-nvidia-tesla-v100", Description: "1 NVIDIA V100 GPU, 8 vCPU, 30 GiB RAM"},
-				{Name: "a2-highgpu-1g", Description: "1 NVIDIA A100 GPU, 12 vCPU, 85 GiB RAM"},
+			GPU: []*Instance{
+				{
+					Type:        "n1-standard-4-nvidia-tesla-t4",
+					Description: "1 NVIDIA T4 GPU, 4 vCPU, 15 GiB RAM",
+					CPU:         4,
+					GPU:         1,
+					RAM:         15,
+				},
+				{
+					Type:        "n1-standard-8-nvidia-tesla-v100",
+					Description: "1 NVIDIA V100 GPU, 8 vCPU, 30 GiB RAM",
+					CPU:         8,
+					GPU:         1,
+					RAM:         30,
+				},
+				{
+					Type:        "a2-highgpu-1g",
+					Description: "1 NVIDIA A100 GPU, 12 vCPU, 85 GiB RAM",
+					CPU:         12,
+					GPU:         1,
+					RAM:         85,
+				},
 			},
-			Storage: []InstanceType{
-				{Name: "n2-highmem-2", Description: "2 vCPU, 16 GiB RAM, memory-optimized", Default: true},
-				{Name: "n2-highmem-4", Description: "4 vCPU, 32 GiB RAM, memory-optimized"},
-				{Name: "n1-megamem-4", Description: "4 vCPU, 64 GiB RAM, memory-optimized"},
+			RAM: []*Instance{
+				{
+					Type:        "n2-highmem-2",
+					Description: "2 vCPU, 16 GiB RAM, memory-optimized",
+					CPU:         2,
+					RAM:         16,
+				},
+				{
+					Type:        "n2-highmem-4",
+					Description: "4 vCPU, 32 GiB RAM, memory-optimized",
+					CPU:         4,
+					RAM:         32,
+				},
+				{
+					Type:        "n1-megamem-4",
+					Description: "4 vCPU, 64 GiB RAM, memory-optimized",
+					CPU:         4,
+					RAM:         64,
+				},
 			},
 		},
 	}
 }
 
-// GetDefaultInstanceType returns the default instance type for a given cloud provider
-func GetDefaultInstanceType(cloud string) string {
-	types := GetCloudInstanceTypes()
-
-	switch cloud {
-	case "aws":
-		return types.AWS.Compute[0].Name
-	case "azure":
-		return types.Azure.Compute[0].Name
-	case "gcp":
-		return types.GCP.Compute[0].Name
-	default:
-		return types.AWS.Compute[0].Name
-	}
+// GetCheapestInstanceType returns the default instance type for a given cloud provider
+func GetCheapestInstanceType(instances []*Instance) string {
+	return instances[0].Type
 }
 
-// GetInstanceTypesForCloud returns all instance types for a given cloud provider
-func GetInstanceTypesForCloud(cloud string) []InstanceType {
-	types := GetCloudInstanceTypes()
-	var result []InstanceType
+// GetFastestInstanceType naively returns the last instance type in the list, which likely will be fastest
+func GetFastestInstanceType(instances []*Instance) string {
+	return instances[len(instances)-1].Type
+}
 
+// GetMatchingInstances returns all instance types for a given cloud provider
+func GetMatchingInstances(cloud string, filter Instance) []*Instance {
+	types := GetCloudInstanceTypes()
+
+	instanceTypesByCategory := types.AWS
 	switch cloud {
-	case "aws":
-		result = append(result, types.AWS.Compute...)
-		result = append(result, types.AWS.GPU...)
-		result = append(result, types.AWS.Storage...)
 	case "azure":
-		result = append(result, types.Azure.Compute...)
-		result = append(result, types.Azure.GPU...)
-		result = append(result, types.Azure.Storage...)
+		instanceTypesByCategory = types.Azure
 	case "gcp":
-		result = append(result, types.GCP.Compute...)
-		result = append(result, types.GCP.GPU...)
-		result = append(result, types.GCP.Storage...)
-	default:
-		result = append(result, types.AWS.Compute...)
-		result = append(result, types.AWS.GPU...)
-		result = append(result, types.AWS.Storage...)
+		instanceTypesByCategory = types.GCP
 	}
 
-	return result
+	var instances []*Instance
+	instances = append(instances, filterAndMarkRecommended(instanceTypesByCategory.CPU, filter)...)
+	instances = append(instances, filterAndMarkRecommended(instanceTypesByCategory.GPU, filter)...)
+	instances = append(instances, filterAndMarkRecommended(instanceTypesByCategory.RAM, filter)...)
+
+	return instances
+}
+
+func filterAndMarkRecommended(input []*Instance, filter Instance) []*Instance {
+	var output []*Instance
+	isFirst := true
+
+	for _, instance := range input {
+		if instance.IsSupersetOf(filter) {
+			output = append(output, instance)
+			instance.IsRecommended = isFirst
+			isFirst = false
+		}
+	}
+
+	return output
 }
 
 // IsInstanceTypeTooSmall checks if an instance type is too small for proper operation
