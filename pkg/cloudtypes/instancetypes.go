@@ -42,8 +42,7 @@ func GetCloudInstanceTypes() CloudInstanceTypes {
 				{Name: "c5.xlarge", Description: "4 vCPU, 8 GiB RAM, compute-optimized"},
 			},
 			GPU: []InstanceType{
-				{Name: "p3.2xlarge", Description: "1 NVIDIA V100 GPU, 8 vCPU, 16 GiB RAM", Default: true},
-				{Name: "g4dn.xlarge", Description: "1 NVIDIA T4 GPU, 4 vCPU, 16 GiB RAM"},
+				{Name: "g4dn.xlarge", Description: "1 NVIDIA T4 GPU, 4 vCPU, 16 GiB RAM", Default: true},
 				{Name: "g5.xlarge", Description: "1 NVIDIA A10G GPU, 4 vCPU, 16 GiB RAM"},
 			},
 			Storage: []InstanceType{
