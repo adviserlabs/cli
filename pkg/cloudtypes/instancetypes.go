@@ -258,9 +258,9 @@ func GetMatchingInstances(cloud string, filter Instance) []*Instance {
 	}
 
 	var instances []*Instance
-	instances = append(instances, filterAndMarkRecommended(instanceTypesByCategory.GPU, filter)...)
-	instances = append(instances, filterAndMarkRecommended(instanceTypesByCategory.RAM, filter)...)
 	instances = append(instances, filterAndMarkRecommended(instanceTypesByCategory.CPU, filter)...)
+	instances = append(instances, filterAndMarkRecommended(instanceTypesByCategory.RAM, filter)...)
+	instances = append(instances, filterAndMarkRecommended(instanceTypesByCategory.GPU, filter)...)
 
 	return instances
 }
