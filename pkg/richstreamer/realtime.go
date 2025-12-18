@@ -42,7 +42,8 @@ var launchStates = map[string]float64{
 	"Verifying bucket for storage":   0.15,
 	"The cluster will be torn down":  0.2,
 	"Launching on":                   0.25,
-	"Instance is up.":                0.5,
+	"Instance is up.":                0.5, // --num-nodes 1
+	"Instances are up.":              0.5, // --num-nodes N
 	"Syncing files.":                 0.7,
 	"Syncing workdir":                0.75, // adviser cluster create
 	"Mounting":                       0.75, // adviser run
