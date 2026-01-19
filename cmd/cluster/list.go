@@ -201,7 +201,7 @@ func renderClusterOutput(clusters []map[string]any, format string, showingDefaul
 			uptimeVal := timeutil.CalculateDuration(cluster["created_at"], cluster["deleted_at"])
 
 			table.Append([]string{
-				fmt.Sprintf("%v", cluster["id"]),
+				clusterutil.FormatClusterID(cluster["id"]),
 				fmt.Sprintf("%v", cluster["name"]),
 				shortNameVal,
 				fmt.Sprintf("%v", cluster["status"]),

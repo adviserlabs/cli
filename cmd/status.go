@@ -103,7 +103,7 @@ func prepareStatusOutput(colorOption bool) string {
 	maxNodes := 0
 
 	for _, cluster := range clusters {
-		clusterID := fmt.Sprintf("%v", cluster["id"])
+		clusterID := clusterutil.FormatClusterID(cluster["id"])
 		status := fmt.Sprintf("%v", cluster["status"])
 
 		// Filter DELETED clusters - only show if deleted within last 20 minutes
@@ -235,7 +235,7 @@ func getJobCounts() (map[string]int, error) {
 	jobCounts := make(map[string]int)
 	for _, job := range jobs {
 		if clusterID, exists := job["cluster_id"]; exists {
-			id := fmt.Sprintf("%v", clusterID)
+			id := clusterutil.FormatClusterID(clusterID)
 			jobCounts[id]++
 		}
 	}

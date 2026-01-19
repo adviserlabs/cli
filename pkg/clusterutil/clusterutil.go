@@ -93,7 +93,7 @@ func ListClusters(filter ClusterFilter) ([]map[string]any, error) {
 		deduplicatedClusters := make([]map[string]any, 0)
 		for _, cluster := range clusters {
 			if id, exists := cluster["id"]; exists {
-				idStr := fmt.Sprintf("%v", id)
+				idStr := FormatClusterID(id)
 				if !seen[idStr] {
 					seen[idStr] = true
 					deduplicatedClusters = append(deduplicatedClusters, cluster)
@@ -268,6 +268,24 @@ func DeleteCluster(clusterID string) error {
 	log.Info("Cluster deleted successfully")
 
 	return nil
+}
+
+// FormatClusterID formats a cluster ID from any type (float64, int, string) to a string
+// without scientific notation. This is needed because JSON unmarshaling into map[string]any
+// converts numbers to float64, which can be displayed in scientific notation for large values.
+func FormatClusterID(id any) string {
+	switch v := id.(type) {
+	case float64:
+		return fmt.Sprintf("%.0f", v)
+	case int:
+		return fmt.Sprintf("%d", v)
+	case int64:
+		return fmt.Sprintf("%d", v)
+	case string:
+		return v
+	default:
+		return fmt.Sprintf("%v", v)
+	}
 }
 
 // validateAndExtractClusterID extracts numeric cluster ID from input and validates it

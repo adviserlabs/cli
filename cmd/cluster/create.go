@@ -66,6 +66,9 @@ func create(cmd *cobra.Command, args []string) error {
 	stores, _ := cmd.Flags().GetStringSlice("store")
 	numNodes, _ := cmd.Flags().GetInt("num-nodes")
 
+	// Debug: Log the shortName value
+	log.Debug(fmt.Sprintf("short-name flag value: '%s'", shortName))
+
 	// Only prompt for values that weren't provided as flags
 	fields := []input.Field{}
 
@@ -291,6 +294,9 @@ func create(cmd *cobra.Command, args []string) error {
 	// Add short name if provided
 	if shortName != "" {
 		acpRequestFields["short_name"] = shortName
+		log.Debug(fmt.Sprintf("Adding short_name to request fields: '%s'", shortName))
+	} else {
+		log.Debug("short_name is empty, not adding to request fields")
 	}
 
 	// Add image ID if provided
