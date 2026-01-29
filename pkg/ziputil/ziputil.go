@@ -97,7 +97,11 @@ func CreateZipFileWithExclusions(zipPath, rootPath string, exclusions []string) 
 			return nil
 		}
 
-		// Handle files
+		// Handle files, but skip symbolic links
+		if info.Mode()&os.ModeSymlink != 0 {
+			return nil
+		}
+
 		// Create a zip file header
 		header, err := zip.FileInfoHeader(info)
 		if err != nil {
